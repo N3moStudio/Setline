@@ -48,6 +48,22 @@ jobs:
             -destination "platform=iOS Simulator,id=$phone" -parallel-testing-enabled NO \
             -retry-tests-on-failure -test-iterations 2 \
             -resultBundlePath "$RUNNER_TEMP/Setline.xcresult" test
+      - name: Show app stack frames on simulator failure
+        if: failure()
+        run: |
+          python3 - <<'PYTHON'
+          import json, pathlib
+          reports = pathlib.Path.home() / 'Library/Logs/DiagnosticReports'
+          for report in reports.glob('Setline-*.ips'):
+              try:
+                  body = json.loads(report.read_text().split('\n', 1)[1])
+                  for thread in body.get('threads', []):
+                      if thread.get('triggered'):
+                          for frame in thread['frames'][:32]:
+                              print(frame.get('symbol', ''), frame.get('sourceFile', ''), frame.get('sourceLine', ''))
+              except (OSError, ValueError, IndexError, KeyError):
+                  continue
+          PYTHON
       - name: Export screenshots
         if: always()
         run: |

@@ -18,26 +18,31 @@ struct WorkoutSheet: View {
   @State private var discard = false
   @FocusState private var editing: Bool
   var body: some View {
-    @Bindable var store = store
     NavigationStack {
-      if let session = Binding($store.log.current) {
+      if let session = store.log.current {
         ScrollView {
           VStack(alignment: .leading, spacing: 16) {
-            TextField("Workout", text: session.name).font(.title.bold()).focused($editing)
+            TextField(
+              "Workout",
+              text: Binding(
+                get: { store.log.current?.name ?? session.name },
+                set: { if store.log.current?.id == session.id { store.log.current?.name = $0 } }
+              )
+            ).font(.title.bold()).focused($editing)
             HStack {
               TimelineView(.periodic(from: .now, by: 1)) { time in
-                Text(clock(max(0, Int(time.date.timeIntervalSince(session.wrappedValue.start)))))
+                Text(clock(max(0, Int(time.date.timeIntervalSince(session.start)))))
                   .monospacedDigit()
               }
               Spacer()
-              Text("\(session.wrappedValue.completed) sets done")
+              Text(session.completed == 1 ? "1 set done" : "\(session.completed) sets done")
             }.foregroundStyle(.secondary).font(.subheadline)
-            if session.wrappedValue.blocks.isEmpty {
+            if session.blocks.isEmpty {
               ContentUnavailableView(
                 "No Exercises Yet", systemImage: "dumbbell",
                 description: Text("Add exercises to this workout below."))
             }
-            ForEach(session.blocks) { $block in
+            ForEach(session.blocks) { block in
               VStack(alignment: .leading, spacing: 12) {
                 HStack {
                   Button {
@@ -63,9 +68,10 @@ struct WorkoutSheet: View {
                 {
                   Text(notes).font(.callout).foregroundStyle(.secondary)
                 }
-                ForEach($block.sets) { $entry in
+                ForEach(block.sets) { entry in
                   SetRow(
-                    entry: $entry, block: block.id, metric: block.exercise.metric,
+                    entry: entryBinding(entry, block: block.id, session: session.id),
+                    block: block.id, metric: block.exercise.metric,
                     number: (block.sets.firstIndex(where: { $0.id == entry.id }) ?? 0) + 1,
                     editing: $editing)
                   if store.log.settings.options.showPlates && block.exercise.equipment == "Barbell"
@@ -75,7 +81,10 @@ struct WorkoutSheet: View {
                   }
                 }
                 Button("Add Set", systemImage: "plus") {
-                  block.sets.append(block.sets.last?.next() ?? Entry())
+                  if let index = store.log.current?.blocks.firstIndex(where: { $0.id == block.id })
+                  {
+                    store.log.current?.blocks[index].sets.append(block.sets.last?.next() ?? Entry())
+                  }
                 }.buttonStyle(.bordered).frame(maxWidth: .infinity)
               }.card(.raised)
             }
@@ -102,7 +111,7 @@ struct WorkoutSheet: View {
               Button("Finish") {
                 editing = false
                 end = true
-              }.disabled(session.wrappedValue.completed == 0).accessibilityIdentifier(
+              }.disabled(session.completed == 0).accessibilityIdentifier(
                 "finish-workout")
             }
             ToolbarItemGroup(placement: .keyboard) {
@@ -127,7 +136,12 @@ struct WorkoutSheet: View {
       }
     }.confirmationDialog("Save completed sets only?", isPresented: $end, titleVisibility: .visible)
     {
-      Button("Save Workout") { if store.log.finish() { dismiss() } }
+      Button("Save Workout") {
+        var journal = store.log
+        guard journal.finish() else { return }
+        store.log = journal
+        dismiss()
+      }
     }.confirmationDialog("Discard all sets?", isPresented: $discard, titleVisibility: .visible) {
       Button("Discard Workout", role: .destructive) {
         store.log.current = nil
@@ -135,6 +149,23 @@ struct WorkoutSheet: View {
         dismiss()
       }
     }
+  }
+  // SwiftUI can still ask a text field for its value during dismissal. Keep
+  // its last value available and never recreate a finished or removed set.
+  private func entryBinding(_ entry: Entry, block: UUID, session: UUID) -> Binding<Entry> {
+    Binding(
+      get: {
+        guard let current = store.log.current, current.id == session else { return entry }
+        return current.blocks.first { $0.id == block }?.sets.first { $0.id == entry.id } ?? entry
+      },
+      set: { updated in
+        guard var current = store.log.current, current.id == session,
+          let i = current.blocks.firstIndex(where: { $0.id == block }),
+          let j = current.blocks[i].sets.firstIndex(where: { $0.id == entry.id })
+        else { return }
+        current.blocks[i].sets[j] = updated
+        store.log.current = current
+      })
   }
   private func move(_ id: UUID, by offset: Int) {
     guard var session = store.log.current,
