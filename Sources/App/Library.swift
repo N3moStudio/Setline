@@ -232,7 +232,6 @@ struct ExerciseDetails: View {
   var item: Exercise
   @State private var edit = false
   var body: some View {
-    @Bindable var store = store
     let ex = store.exercise(item)
     let stats = store.log.weightStats(item.id)
     let sessions = store.log.history.filter {
@@ -262,7 +261,10 @@ struct ExerciseDetails: View {
           }
           Text("Notes").font(.headline)
           TextField(
-            "Seat height, grip, cues…", text: $store.log.notes[ex.id, default: ""], axis: .vertical
+            "Seat height, grip, cues…",
+            text: Binding(
+              get: { store.log.notes[ex.id] ?? "" }, set: { store.log.notes[ex.id] = $0 }),
+            axis: .vertical
           ).lineLimit(3...6).card(.raised)
           Text("Defaults").font(.headline)
           VStack {
