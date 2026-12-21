@@ -1,0 +1,94 @@
+"""Compile the checked-in movement library and its original icon set."""
+
+import json
+import re
+from pathlib import Path
+from multiprocessing import Pool
+import cairosvg
+from illustrate import draw
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "Resources"
+EQUIP = dict(
+    bb="Barbell",
+    db="Dumbbells",
+    kb="Kettlebell",
+    body="Bodyweight",
+    land="Landmine",
+    bar="Pull-up bar",
+    parallel="Parallel bars",
+    ball="Ball",
+    bag="Heavy bag",
+    pack="Backpack",
+    bike="Stationary bike",
+    pool="Pool",
+    outdoor="Outdoors",
+    wheel="Ab wheel",
+    trap="Trap bar",
+    cable="Cable",
+    bench="Bench / box",
+    ez="EZ-bar",
+    smith="Smith machine",
+    safety="Safety bar",
+    sled="Sled",
+    rope="Rope",
+    plate="Plate",
+    sand="Sandbag",
+    tread="Treadmill",
+    rings="Rings",
+    slider="Sliders",
+    erg="Rowing machine",
+    ghd="GHD",
+    machine="Machine",
+    stairs="Stair climber",
+    skier="Ski ergometer",
+    band="Resistance band",
+    yoke="Yoke",
+    elliptical="Elliptical",
+)
+GROUP = dict(P="Push", T="Pull", L="Legs", C="Core", A="Conditioning")
+LOG = dict(
+    w="weightReps",
+    r="reps",
+    t="time",
+    d="distanceTime",
+    u="weightTime",
+    x="weightDistance",
+)
+
+
+def compile_one(line):
+    spec, display, *rest = line.split("|")
+    category, muscle, kit, mode, pose = spec.split()
+    key = re.sub("[^a-z0-9]+", "-", display.lower().replace("’", "")).strip("-")
+    vector = draw(category, kit, pose, display.lower())
+    cairosvg.svg2png(
+        bytestring=vector.encode(),
+        output_width=160,
+        output_height=160,
+        write_to=str(OUT / "Art" / (key + ".png")),
+    )
+    aliases = [term.strip() for group in rest for term in group.split(",")]
+    return dict(
+        id=key,
+        name=display,
+        category=GROUP[category],
+        equipment=EQUIP[kit],
+        target={"full": "Full body", "abs": "Abs", "quads": "Quads"}.get(
+            muscle, muscle.title()
+        ),
+        metric=LOG[mode],
+        aliases=aliases,
+    )
+
+
+if __name__ == "__main__":
+    (OUT / "Art").mkdir(exist_ok=True, parents=True)
+    rows = (ROOT / "Tools/catalog.txt").read_text().splitlines()
+    with Pool(4) as pool:
+        data = pool.map(compile_one, [r for r in rows if r and not r.startswith("#")])
+    assert len(set(r["id"] for r in data)) == len(data)
+    (OUT / "catalog.json").write_text(
+        json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+    )
+    print(f"Built {len(data)} exercises.")

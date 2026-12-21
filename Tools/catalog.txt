@@ -1,0 +1,517 @@
+# Category, target, equipment, log format and pictogram. Followed by display name and optional search terms.
+C abs wheel r rollout|Kneeling Ab Wheel Rollout|Ab Wheel
+P shoulders db w overhead|Seated Dumbbell Arnold Press|Arnold Press
+A full bike d bike|Air Bike Ride|Assault Bike, fan bike
+L back bench r hinge|45° Bench Back Extension|Back Extension, hyperextension
+T biceps bb w curl|Standing Barbell Biceps Curl|Barbell Curl
+L glutes bb w thrust|Bench-Supported Barbell Hip Thrust|Barbell Hip Thrust
+A full rope t waves|Alternating Battle Rope Waves|Battle Ropes
+L quads machine w squat|Machine Belt Squat|Belt Squat
+P chest bb w press|Flat Barbell Bench Press|Bench Press, bench
+T back bb w row|Overhand Bent-Over Barbell Row|Bent-Over Barbell Row
+T biceps db w curl|Standing Dumbbell Biceps Curl|Bicep Curls
+A legs bike d bike|Stationary Bike Intervals|Bike Intervals, cycling
+L quads bb w squat|Barbell Box Squat|Box Squat
+L quads db w split|Dumbbell Bulgarian Split Squat|Bulgarian Split Squat, rear foot elevated split squat
+A full body t burpee|Bodyweight Burpee Intervals|Burpee Intervals
+C abs cable w crunch|Kneeling Cable Crunch|Cable Crunch
+T biceps cable w curl|Standing Cable Biceps Curl|Cable Curl, straight bar
+P chest cable w fly|Standing Mid-Cable Chest Fly|Cable Fly, crossover
+P triceps cable w kickback|Single-Arm Cable Triceps Kickback|Cable Triceps Kickback
+L calves body r calf|Bodyweight Standing Calf Raise|Calf Raises
+P chest machine w machinepress|Seated Machine Chest Press|Chest Press
+T back db w seal|Chest-Supported Dumbbell Row|Chest-Supported Row
+T back bar r pullup|Underhand Bodyweight Chin-Up|Chin-ups
+P triceps bb w press|Close-Grip Barbell Bench Press|Close Grip Bench
+T biceps db w preacher|Seated Dumbbell Concentration Curl|Concentration Curl
+C abs body r deadbug|Alternating Bodyweight Dead Bug|Dead Bug
+L glutes bb w dead|Conventional Barbell Deadlift|Deadlift
+P chest bb w press|Decline Barbell Bench Press|Decline Bench Press
+L glutes bb w dead|Barbell Deficit Deadlift|Deficit Deadlift
+P triceps parallel r dip|Bodyweight Parallel Bar Dip|Dips
+L calves machine w donkey|Machine Donkey Calf Raise|Donkey Calf Raise
+P chest db w flybench|Flat Dumbbell Chest Fly|Dumbbell Fly
+P chest db w press|Flat Dumbbell Bench Press|Dumbbell Press
+T back db w pullover|Flat Bench Dumbbell Pullover|Dumbbell Pullover
+T back db w row|Bench-Supported Single-Arm Dumbbell Row|Dumbbell Row
+A legs bike d bike|Easy Stationary Bike Ride|Easy Bike, recovery cycling
+A full erg d erg|Easy Rowing Machine Session|Easy Rowing, steady row
+T biceps ez w curl|Standing EZ-Bar Biceps Curl|EZ-Bar Curl
+T shoulders cable w face|Rope Cable Face Pull|Face Pulls, rear delts
+L grip db x carry|Two-Dumbbell Farmer’s Walk|Farmer Carry, farmers carry
+L quads bb w squat|Barbell Front Squat|Front Squat
+L hamstrings ghd r nordic|Glute-Ham Developer Raise|Glute-Ham Raise, GHR
+L quads kb w squat|Kettlebell Goblet Squat|Goblet Squat
+L hamstrings bb w hinge|Barbell Good Morning|Good Morning
+L quads machine w hack|Sled Machine Hack Squat|Hack Squat
+T biceps db w curl|Alternating Dumbbell Hammer Curl|Hammer Curls
+L full bb w clean|Barbell Hang Clean|Hang Clean
+C abs bar r hangen|Straight-Leg Hanging Raise|Hanging Leg Raise
+T shoulders bb w high|Barbell High Pull from Hang|High Pull
+A legs outdoor d hike|Outdoor Trail Hike|Hiking
+A legs outdoor d sprint|Uphill Sprint Intervals|Hill Sprints
+L glutes bench r thrust|Bodyweight Bench Hip Thrust|Hip Thrust
+P chest bb w press|Incline Barbell Bench Press (30°)|Incline Barbell Bench Press
+T biceps db w inclcurl|Incline Bench Dumbbell Biceps Curl|Incline Dumbbell Curl
+P chest db w press|Incline Dumbbell Bench Press|Incline Dumbbell Press
+A legs tread d walk|Incline Treadmill Walk|Incline Walk
+T back bar r inverted|Bodyweight Inverted Bar Row|Inverted Row, australian pull-up
+A full rope t jump|Speed Rope Jump Intervals|Jump Rope Intervals, skipping
+P shoulders land w land|Standing Single-Arm Landmine Press|Landmine Press
+T back cable w pulldown|Wide-Grip Cable Lat Pulldown|Lat Pulldown
+P shoulders db w lateral|Standing Dumbbell Lateral Raise|Lateral Raises, side raise
+L hamstrings machine w legcurl|Lying Machine Leg Curl|Leg Curl
+L quads machine w extension|Seated Machine Leg Extension|Leg Extension
+L quads machine w legpress|45° Sled Leg Press|Leg Press
+L quads body r split|Alternating Bodyweight Forward Lunge|Lunges
+T back machine w machinerow|Seated Machine Row|Machine Row
+P shoulders machine w overhead|Seated Machine Shoulder Press|Machine Shoulder Press
+L hamstrings body r nordic|Bodyweight Nordic Hamstring Curl|Nordic Curl
+P shoulders bb w overhead|Standing Barbell Overhead Press|Overhead Press, OHP, military press
+P triceps db w tri|Two-Hand Dumbbell Overhead Triceps Extension|Overhead Triceps Extension
+C abs cable w pallof|Standing Cable Pallof Press|Pallof Press
+L quads bb w squat|Paused Barbell Back Squat|Pause Squat
+P chest machine w pec|Seated Pec Deck Chest Fly|Pec Deck, butterfly
+T back bb w row|Barbell Pendlay Row|Pendlay Row
+C abs body t plank|Forearm Front Plank|Planks
+L full bb w clean|Barbell Power Clean from Floor|Power Clean
+T biceps ez w preacher|EZ-Bar Preacher Curl|Preacher Curl
+A legs sled x sled|Weighted Sled Push|Prowler Push, prowler
+T back bar r pullup|Overhand Bodyweight Pull-Up|Pull-ups
+P shoulders bb w overhead|Barbell Push Press|Push Press
+P chest body r pushup|Standard Floor Push-Up|Push-ups
+T back bar r rack|Feet-Elevated Rack Chin-Up|Rack Chin
+L back bb w dead|Below-Knee Barbell Rack Pull|Rack Pull
+T shoulders db w reverse|Bent-Over Dumbbell Rear Delt Fly|Rear Delt Fly
+L hamstrings bb w dead|Barbell Romanian Deadlift|Romanian Deadlift, RDL
+A full erg d erg|Rowing Machine Intervals|Rowing Intervals
+A legs pack d hike|Weighted Backpack Ruck Walk|Ruck Walk, rucking
+C abs body r twist|Seated Bodyweight Russian Twist|Russian Twist
+L quads safety w squat|Safety Squat Bar Back Squat|Safety Bar Squat, SSB
+L full sand x carry|Bear-Hug Sandbag Carry|Sandbag Carry
+T back cable w seatedrow|Close-Grip Seated Cable Row|Seated Cable Row
+L calves machine w seatedcalf|Seated Machine Calf Raise|Seated Calf Raise
+P shoulders db w overhead|Seated Dumbbell Overhead Shoulder Press|Seated Dumbbell Shoulder Press
+T traps db w shrug|Standing Dumbbell Shrug|Shrugs
+C obliques body t side|Forearm Side Plank|Side Plank
+T back cable w seatedrow|Seated Single-Arm Cable Row|Single-Arm Cable Row
+P triceps ez w skull|Lying EZ-Bar Skull Crusher|Skull Crushers
+A legs sled x drag|Backward Weighted Sled Drag|Sled Drag
+T biceps db w spider|Chest-Supported Dumbbell Spider Curl|Spider Curl
+A legs outdoor d sprint|Flat-Ground Running Sprints|Sprints
+L quads bb w squat|High-Bar Barbell Back Squat|Squat
+A legs stairs t stairs|Stair Climber Machine Session|Stair Climber, stairmaster
+L calves machine w calf|Standing Machine Calf Raise|Standing Calf Raise
+L quads db w step|Dumbbell Box Step-Up|Step-ups
+L hamstrings bb w dead|Barbell Stiff-Leg Deadlift|Stiff-Leg Deadlift
+T back cable w straight|Straight-Arm Cable Pulldown|Straight-Arm Pulldown
+L grip kb x carry|Single-Kettlebell Suitcase Carry|Suitcase Carry
+L glutes bb w dead|Sumo Barbell Deadlift|Sumo Deadlift
+A full pool d swim|Freestyle Lap Swim|Swim, front crawl
+T back land w row|Close-Grip Landmine T-Bar Row|T-Bar Row
+A legs outdoor d run|Outdoor Tempo Run|Tempo Run
+L glutes trap w dead|High-Handle Trap Bar Deadlift|Trap Bar Deadlift, hex bar
+P triceps db w skull|Lying Dumbbell Triceps Extension|Tricep Extensions
+P triceps cable w pushdown|Rope Cable Triceps Pushdown|Tricep Pushdown, pressdown
+T shoulders bb w upright|Close-Grip Barbell Upright Row|Upright Row
+A legs outdoor d walk|Outdoor Walking Session|Walking
+L full yoke x yoke|Loaded Yoke Walk|Yoke Carry
+# Upper body presses and flyes
+P chest bb w press|Low-Incline Barbell Bench Press (15°)
+P chest bb w press|High-Incline Barbell Bench Press (45°)
+P chest bb w press|Paused Flat Barbell Bench Press
+P chest bb w press|Wide-Grip Barbell Bench Press
+P chest bb w press|Reverse-Grip Barbell Bench Press
+P chest bb w press|Flat Barbell Floor Press
+P chest db w press|Decline Dumbbell Bench Press
+P chest db w press|Flat Dumbbell Floor Press
+P chest db w press|Neutral-Grip Dumbbell Bench Press
+P chest db w press|Single-Arm Dumbbell Bench Press
+P chest db w press|Alternating Dumbbell Bench Press
+P chest db w press|Dumbbell Squeeze Press
+P chest kb w press|Single-Arm Kettlebell Floor Press
+P chest kb w press|Double Kettlebell Bench Press
+P chest smith w press|Flat Smith Machine Bench Press
+P chest smith w press|Incline Smith Machine Bench Press
+P chest smith w press|Decline Smith Machine Bench Press
+P chest machine w machinepress|Incline Machine Chest Press
+P chest machine w machinepress|Decline Machine Chest Press
+P chest machine w machinepress|Single-Arm Machine Chest Press
+P chest cable w standingpress|Standing Cable Chest Press
+P chest cable w standingpress|Split-Stance Single-Arm Cable Chest Press
+P chest cable w press|Flat Cable Bench Press
+P chest cable w press|Incline Cable Bench Press
+P chest band r standingpress|Standing Resistance Band Chest Press
+P chest db w flybench|Incline Dumbbell Chest Fly
+P chest db w flybench|Decline Dumbbell Chest Fly
+P chest cable w fly|High-to-Low Cable Chest Fly
+P chest cable w fly|Low-to-High Cable Chest Fly
+P chest cable w flybench|Flat Bench Cable Fly
+P chest cable w flybench|Incline Bench Cable Fly
+P chest band r fly|Standing Resistance Band Fly
+P chest rings r fly|Suspension Ring Chest Fly
+P chest body r pushup|Wide-Grip Push-Up
+P chest body r pushup|Kneeling Floor Push-Up
+P chest body r pushup|Feet-Elevated Decline Push-Up
+P chest body r pushup|Hands-Elevated Incline Push-Up
+P chest body r pushup|Standing Wall Push-Up
+P chest body r pushup|Archer Push-Up
+P chest body r pushup|Single-Arm Push-Up
+P chest body r pushup|Clapping Push-Up
+P chest body r pushup|Hand-Release Push-Up
+P chest rings r pushup|Gymnastic Ring Push-Up
+P chest band r pushup|Band-Resisted Push-Up
+P chest pack w pushup|Weighted Backpack Push-Up
+P chest parallel w dip|Weighted Chest Dip
+P chest machine w dip|Machine-Assisted Chest Dip
+P chest parallel r dip|Forward-Leaning Chest Dip
+P chest rings r dip|Gymnastic Ring Dip
+# Shoulders
+P shoulders db w overhead|Standing Dumbbell Shoulder Press
+P shoulders db w overhead|Standing Single-Arm Dumbbell Press
+P shoulders db w overhead|Standing Dumbbell Push Press
+P shoulders db w overhead|Half-Kneeling Dumbbell Shoulder Press
+P shoulders db w overhead|Standing Dumbbell Arnold Press
+P shoulders bb w overhead|Seated Barbell Shoulder Press
+P shoulders bb w overhead|Seated Barbell Z Press
+P shoulders bb w overhead|Barbell Push Jerk
+P shoulders smith w overhead|Seated Smith Machine Shoulder Press
+P shoulders kb w overhead|Standing Single-Arm Kettlebell Press
+P shoulders kb w overhead|Double Kettlebell Strict Press
+P shoulders kb w overhead|Half-Kneeling Bottoms-Up Kettlebell Press
+P shoulders kb w overhead|Single-Arm Kettlebell Push Press
+P shoulders land w land|Half-Kneeling Single-Arm Landmine Press
+P shoulders land w land|Standing Two-Hand Landmine Press
+P shoulders band r overhead|Standing Resistance Band Shoulder Press
+P shoulders cable w overhead|Single-Arm Cable Shoulder Press
+P shoulders body r pike|Floor Pike Push-Up
+P shoulders body r pike|Feet-Elevated Pike Push-Up
+P shoulders body r handstand|Wall-Supported Handstand Push-Up
+P shoulders body t handstand|Wall-Supported Handstand Hold
+P shoulders db w lateral|Seated Dumbbell Lateral Raise
+P shoulders cable w lateral|Single-Arm Cable Lateral Raise
+P shoulders cable w lateral|Behind-the-Back Cable Lateral Raise
+P shoulders machine w lateral|Seated Machine Lateral Raise
+P shoulders band r lateral|Resistance Band Lateral Raise
+P shoulders db w front|Alternating Dumbbell Front Raise
+P shoulders plate w front|Two-Hand Plate Front Raise
+P shoulders bb w front|Barbell Front Raise
+P shoulders cable w front|Single-Arm Cable Front Raise
+T shoulders db w reverse|Chest-Supported Dumbbell Reverse Fly
+T shoulders machine w reversepec|Reverse Pec Deck Fly
+T shoulders cable w reversepec|Standing Cable Reverse Fly
+T shoulders band r reversepec|Resistance Band Pull-Apart
+T shoulders band r face|Resistance Band Face Pull
+T shoulders cable w upright|Wide-Grip Cable Upright Row
+T shoulders db w upright|Dumbbell Upright Row
+T shoulders cable w rotate|Single-Arm Cable External Rotation
+P shoulders band r rotate|Resistance Band Internal Rotation
+T shoulders band r rotate|Resistance Band External Rotation
+T traps bb w shrug|Standing Barbell Shrug
+T traps trap w shrug|Trap Bar Shrug
+T traps cable w shrug|Low Cable Shrug
+# Back and vertical pulling
+T back bar r pullup|Wide-Grip Bodyweight Pull-Up
+T back bar r pullup|Neutral-Grip Bodyweight Pull-Up
+T back bar r pullup|Close-Grip Bodyweight Pull-Up
+T back bar r pullup|Chest-to-Bar Pull-Up
+T back bar r pullup|Scapular Pull-Up
+T back bar r pullup|Eccentric Pull-Up
+T back bar w pullup|Weighted Overhand Pull-Up
+T back bar w pullup|Weighted Underhand Chin-Up
+T back band r pullup|Band-Assisted Pull-Up
+T back band r pullup|Band-Assisted Chin-Up
+T back machine w pullup|Machine-Assisted Pull-Up
+T back machine w pullup|Machine-Assisted Chin-Up
+T back rings r pullup|Gymnastic Ring Pull-Up
+T back bar r muscleup|Straight Bar Muscle-Up
+T back rings r muscleup|Gymnastic Ring Muscle-Up
+T grip bar t hang|Straight-Arm Dead Hang
+T grip bar t hang|Single-Arm Dead Hang
+T back cable w pulldown|Close-Grip Cable Lat Pulldown
+T back cable w pulldown|Neutral-Grip Cable Lat Pulldown
+T back cable w pulldown|Underhand Cable Lat Pulldown
+T back cable w pulldown|Kneeling Single-Arm Cable Pulldown
+T back machine w pulldown|Plate-Loaded Machine Lat Pulldown
+T back band r pulldown|Kneeling Resistance Band Lat Pulldown
+T back band r straight|Straight-Arm Resistance Band Pulldown
+T back machine w pullover|Seated Machine Pullover
+T back cable w pullover|Flat Bench Cable Pullover
+T back bb w pullover|Flat Bench Barbell Pullover
+T back bb w row|Underhand Bent-Over Barbell Row
+T back bb w seal|Flat Bench Barbell Seal Row
+T back db w row|Two-Dumbbell Bent-Over Row
+T back db w renegade|Alternating Dumbbell Renegade Row
+T back kb w row|Single-Arm Kettlebell Row
+T back kb w row|Double Kettlebell Bent-Over Row
+T back kb w renegade|Kettlebell Renegade Row
+T back land w row|Single-Arm Landmine Meadows Row
+T back machine w seal|Chest-Supported T-Bar Machine Row
+T back machine w machinerow|Single-Arm Machine High Row
+T back machine w machinerow|Plate-Loaded Machine Low Row
+T back cable w seatedrow|Wide-Grip Seated Cable Row
+T back cable w seatedrow|Underhand Seated Cable Row
+T back cable w row|Standing Single-Arm Cable Row
+T back band r seatedrow|Seated Resistance Band Row
+T back band r row|Bent-Over Resistance Band Row
+T back rings r inverted|Suspension Ring Row
+T back bar r inverted|Feet-Elevated Inverted Row
+T back smith w row|Bent-Over Smith Machine Row
+T back pack w row|Bent-Over Backpack Row
+# Biceps, grip and triceps
+T biceps bb w curl|Overhand Barbell Reverse Curl
+T biceps bb w curl|Wide-Grip Barbell Curl
+T biceps bb w curl|Barbell Drag Curl
+T biceps ez w curl|Close-Grip EZ-Bar Curl
+T biceps ez w curl|Reverse-Grip EZ-Bar Curl
+T biceps db w curl|Seated Alternating Dumbbell Curl
+T biceps db w curl|Cross-Body Dumbbell Hammer Curl
+T biceps db w curl|Standing Dumbbell Zottman Curl
+T biceps db w preacher|Single-Arm Dumbbell Preacher Curl
+T biceps db w inclcurl|Incline Dumbbell Hammer Curl
+T biceps cable w curl|Single-Arm Bayesian Cable Curl
+T biceps cable w curl|Rope Cable Hammer Curl
+T biceps cable w curl|Double High Cable Curl
+T biceps machine w preacher|Machine Preacher Curl
+T biceps band r curl|Standing Resistance Band Curl
+T biceps kb w curl|Two-Hand Kettlebell Horn Curl
+T biceps rings r inverted|Suspension Ring Biceps Curl
+T grip bb w wrist|Seated Barbell Wrist Curl
+T grip db w wrist|Seated Dumbbell Wrist Curl
+T grip db w wrist|Reverse Dumbbell Wrist Curl
+T grip plate u carry|Plate Pinch Hold
+T grip db u carry|Two-Dumbbell Static Hold
+P triceps cable w pushdown|Straight-Bar Cable Triceps Pushdown
+P triceps cable w pushdown|Reverse-Grip Cable Triceps Pushdown
+P triceps cable w pushdown|Single-Arm Cable Triceps Pushdown
+P triceps cable w tri|Overhead Rope Cable Triceps Extension
+P triceps band r pushdown|Resistance Band Triceps Pushdown
+P triceps band r tri|Overhead Band Triceps Extension
+P triceps db w tri|Single-Arm Dumbbell Overhead Triceps Extension
+P triceps db w kickback|Bent-Over Dumbbell Triceps Kickback
+P triceps ez w tri|Seated EZ-Bar Overhead Triceps Extension
+P triceps bb w skull|Lying Barbell Triceps Extension
+P triceps smith w press|Close-Grip Smith Machine Bench Press
+P triceps machine w dip|Seated Machine Triceps Dip
+P triceps bench r dip|Bodyweight Bench Dip
+P triceps body r pushup|Diamond Push-Up
+P triceps body r pushup|Close-Grip Push-Up
+P triceps body r tricep|Floor Bodyweight Triceps Extension
+# Squats, lunges and leg machines
+L quads body r squat|Bodyweight Air Squat
+L quads body r squat|Bodyweight Sumo Squat
+L quads body r squat|Bodyweight Jump Squat
+L quads body r squat|Chair Sit-to-Stand
+L quads body t wall|Bodyweight Wall Sit
+L quads body r pistol|Single-Leg Pistol Squat
+L quads bench r pistol|Single-Leg Box Squat
+L quads body r cossack|Bodyweight Cossack Squat
+L quads bb w squat|Low-Bar Barbell Back Squat
+L quads bb w squat|Barbell Zercher Squat
+L quads bb w squat|Barbell Overhead Squat
+L quads bb w squat|Paused Barbell Front Squat
+L quads bb w squat|Heel-Elevated Barbell Back Squat
+L quads db w squat|Dumbbell Goblet Squat
+L quads db w squat|Double Dumbbell Front Squat
+L quads db w squat|Dumbbell Sumo Squat
+L quads kb w squat|Double Kettlebell Front Squat
+L quads kb w squat|Single-Arm Kettlebell Front Squat
+L quads kb w squat|Kettlebell Sumo Squat
+L quads band r squat|Banded Bodyweight Squat
+L quads pack w squat|Loaded Backpack Squat
+L quads sand w squat|Bear-Hug Sandbag Squat
+L quads land w squat|Two-Hand Landmine Squat
+L quads smith w squat|Smith Machine Back Squat
+L quads smith w squat|Smith Machine Front Squat
+L quads machine w hack|Pendulum Squat Machine
+L quads machine w legpress|Horizontal Seated Leg Press
+L quads machine w legpress|Single-Leg Sled Leg Press
+L quads machine w legpress|Narrow-Stance Sled Leg Press
+L glutes machine w legpress|High-Foot Sled Leg Press
+L quads machine w extension|Single-Leg Machine Leg Extension
+L quads band r extension|Seated Band Leg Extension
+L quads body r split|Stationary Bodyweight Split Squat
+L quads body r split|Bodyweight Bulgarian Split Squat
+L quads body r split|Alternating Bodyweight Reverse Lunge
+L quads body r split|Bodyweight Walking Lunge
+L quads body r split|Alternating Jump Lunge
+L quads body r cossack|Bodyweight Lateral Lunge
+L glutes body r split|Bodyweight Curtsy Lunge
+L quads bb w split|Barbell Bulgarian Split Squat
+L glutes bb w split|Barbell Reverse Lunge
+L quads bb w split|Barbell Walking Lunge
+L quads db w split|Stationary Dumbbell Split Squat
+L quads db w split|Dumbbell Walking Lunge
+L glutes db w split|Dumbbell Reverse Lunge
+L quads db w split|Dumbbell Forward Lunge
+L glutes db w cossack|Dumbbell Lateral Lunge
+L quads kb w split|Goblet Kettlebell Reverse Lunge
+L quads smith w split|Smith Machine Bulgarian Split Squat
+L quads bench r step|Bodyweight Box Step-Up
+L glutes bench r step|Bodyweight Lateral Step-Up
+L quads bb w step|Barbell Box Step-Up
+# Posterior chain
+L hamstrings db w dead|Dumbbell Romanian Deadlift|dumbbell RDL
+L hamstrings db w singledead|Single-Leg Dumbbell Romanian Deadlift|single leg RDL
+L hamstrings bb w singledead|Single-Leg Barbell Romanian Deadlift
+L hamstrings body r singledead|Bodyweight Single-Leg Hip Hinge
+L hamstrings kb w singledead|Single-Leg Kettlebell Romanian Deadlift
+L hamstrings kb w dead|Double Kettlebell Romanian Deadlift
+L glutes kb w dead|Single Kettlebell Deadlift
+L glutes db w dead|Two-Dumbbell Deadlift
+L glutes db w dead|Dumbbell Sumo Deadlift
+L glutes trap w dead|Low-Handle Trap Bar Deadlift
+L glutes bb w dead|Paused Conventional Barbell Deadlift
+L back bb w dead|Snatch-Grip Barbell Deadlift
+L hamstrings smith w dead|Smith Machine Romanian Deadlift
+L hamstrings band r hinge|Resistance Band Good Morning
+L hamstrings band r dead|Resistance Band Romanian Deadlift
+L hamstrings cable w hinge|Rope Cable Pull-Through
+L glutes kb w swing|Two-Hand Kettlebell Swing
+L glutes kb w swing|Single-Arm Kettlebell Swing
+L glutes db w swing|Two-Hand Dumbbell Swing
+L glutes body r bridge|Bodyweight Floor Glute Bridge
+L glutes body r bridge|Single-Leg Floor Glute Bridge
+L glutes band r bridge|Mini-Band Glute Bridge
+L glutes bb w bridge|Barbell Floor Glute Bridge
+L glutes db w thrust|Dumbbell Bench Hip Thrust
+L glutes bench r thrust|Single-Leg Bodyweight Hip Thrust
+L glutes smith w thrust|Smith Machine Hip Thrust
+L glutes machine w thrust|Hip Thrust Machine
+L glutes body r donkeykick|Quadruped Donkey Kick
+L glutes body r hydrant|Quadruped Fire Hydrant
+L glutes cable w glute|Standing Cable Glute Kickback
+L glutes machine w glute|Machine Glute Kickback
+L glutes band r glute|Standing Band Glute Kickback
+L glutes body r clam|Side-Lying Clamshell
+L glutes band r clam|Mini-Band Clamshell
+L glutes band r lateralwalk|Lateral Mini-Band Walk
+L glutes band r lateralwalk|Forward Monster Walk
+L glutes cable w abduction|Standing Cable Hip Abduction
+L glutes machine w abductor|Seated Machine Hip Abduction
+L adductors cable w abduction|Standing Cable Hip Adduction
+L adductors machine w abductor|Seated Machine Hip Adduction
+L hamstrings machine w legcurl|Seated Machine Leg Curl
+L hamstrings machine w legcurl|Single-Leg Lying Machine Curl
+L hamstrings machine w legcurl|Standing Single-Leg Machine Curl
+L hamstrings band r legcurl|Prone Resistance Band Leg Curl
+L hamstrings ball r ballcurl|Stability Ball Hamstring Curl
+L hamstrings slider r ballcurl|Sliding Floor Hamstring Curl
+L back body r superman|Prone Superman Raise
+L back bench w hinge|Weighted Bench Back Extension
+L back machine w reversehyper|Reverse Hyperextension Machine
+L calves body r calf|Single-Leg Bodyweight Calf Raise
+L calves db w calf|Standing Dumbbell Calf Raise
+L calves db w seatedcalf|Seated Dumbbell Calf Raise
+L calves smith w calf|Smith Machine Standing Calf Raise
+L calves machine w legpress|Sled Leg Press Calf Raise
+L calves body r wall|Wall-Supported Tibialis Raise
+# Olympic lifts and full-body training
+L full bb w clean|Barbell Squat Clean
+L full bb w clean|Barbell Hang Power Clean
+L full bb w snatch|Barbell Power Snatch
+L full bb w snatch|Barbell Squat Snatch
+L full bb w snatch|Barbell Hang Snatch
+L full bb w jerk|Barbell Clean and Jerk
+L full bb w jerk|Barbell Split Jerk
+L full db w snatch|Single-Arm Dumbbell Snatch
+L full db w clean|Double Dumbbell Clean
+L full kb w clean|Single-Arm Kettlebell Clean
+L full kb w snatch|Single-Arm Kettlebell Snatch
+L full kb w jerk|Kettlebell Clean and Press
+L full sand w clean|Sandbag Clean to Shoulder
+L full bb w thruster|Barbell Thruster
+L full db w thruster|Double Dumbbell Thruster
+L full kb w thruster|Double Kettlebell Thruster
+C full kb w getup|Kettlebell Turkish Get-Up|TGU
+C obliques kb w windmill|Standing Kettlebell Windmill
+C abs kb w halo|Standing Kettlebell Halo
+L grip kb x carry|Double Kettlebell Farmer’s Walk
+L grip db x carry|Single-Dumbbell Suitcase Carry
+L grip trap x carry|Trap Bar Farmer’s Walk
+C full kb x carry|Single-Arm Overhead Kettlebell Carry
+C full db x carry|Double Dumbbell Front Rack Carry
+# Core
+C abs body r crunch|Bodyweight Floor Crunch
+C abs body r crunch|Reverse Floor Crunch
+C abs body r situp|Bodyweight Floor Sit-Up
+C abs plate w situp|Weighted Plate Sit-Up
+C abs body r bikecrunch|Alternating Bicycle Crunch
+C abs body r vup|Bodyweight V-Up
+C abs body r legraise|Lying Straight-Leg Raise
+C abs body r flutter|Alternating Flutter Kick
+C abs body r deadbug|Alternating Heel Tap
+C abs body t hollow|Hollow Body Hold
+C abs body r hollow|Hollow Body Rock
+C abs body r bird|Alternating Bird Dog
+C abs body t bear|Bear Plank Hold
+C abs body t plank|High Plank Hold
+C abs body r plank|High Plank Shoulder Tap
+C abs body r plank|Plank Up-Down
+C abs plate u plank|Weighted Forearm Plank
+C obliques body r side|Side Plank Hip Dip
+C obliques body t side|Straight-Arm Side Plank
+C adductors bench t side|Copenhagen Side Plank
+C abs bar r hangen|Hanging Bent-Knee Raise
+C abs bar r hangen|Hanging Toes-to-Bar
+C abs parallel r hangen|Captain’s Chair Knee Raise
+C abs parallel t lsit|Parallel Bar L-Sit Hold
+C abs machine w crunch|Seated Machine Ab Crunch
+C abs ball r crunch|Stability Ball Crunch
+C abs ball r rollout|Stability Ball Rollout
+C abs bb w rollout|Kneeling Barbell Rollout
+C abs band r pallof|Standing Band Pallof Press
+C obliques cable w chop|High-to-Low Cable Wood Chop
+C obliques cable w chop|Low-to-High Cable Wood Chop
+C obliques land w chop|Standing Landmine Rotation
+C obliques db w bend|Standing Dumbbell Side Bend
+C obliques ball w twist|Medicine Ball Russian Twist
+C abs body r climber|Alternating Mountain Climber
+C obliques body r climber|Cross-Body Mountain Climber
+# Conditioning and home movements
+A legs outdoor d run|Outdoor Easy Run
+A legs outdoor d run|Outdoor Distance Run
+A legs outdoor d run|Outdoor Run-Walk Intervals
+A legs outdoor d sprint|Shuttle Run Intervals
+A legs tread d walk|Flat Treadmill Walk
+A legs tread d run|Treadmill Distance Run
+A legs tread d sprint|Treadmill Sprint Intervals
+A legs bike d bike|Steady Stationary Bike Ride
+A legs bike d bike|Recumbent Stationary Bike Ride
+A legs outdoor d cycle|Outdoor Road Cycling
+A legs outdoor d cycle|Mountain Bike Ride
+A full bike t bike|Air Bike Sprint Intervals
+A full erg d erg|Steady Rowing Machine Session
+A full skier d ski|Ski Ergometer Intervals|skierg
+A full elliptical t elliptical|Elliptical Trainer Session
+A legs outdoor d stairs|Outdoor Stair Climb
+A legs outdoor d hike|Uphill Trail Hike
+A full pool d swim|Backstroke Lap Swim
+A full pool d swim|Breaststroke Lap Swim
+A full pool d swim|Butterfly Lap Swim
+A full pool t treadwater|Treading Water
+A full sled x drag|Forward Sled Harness Drag
+A full sled x sled|Low-Handle Sled Push
+A full rope t waves|Double-Arm Battle Rope Slams
+A full rope r jump|Jump Rope Double-Under
+A full rope t jump|Alternating-Foot Jump Rope
+A full body t jack|Bodyweight Jumping Jacks
+A full body t jack|Low-Impact Step Jacks
+A full body t highknees|Running High Knees in Place
+A full body t highknees|Marching in Place
+A full body t jog|Jogging in Place
+A legs body t jog|Alternating Butt Kicks
+A full body r burpee|Full Burpee with Push-Up
+A full body r burpee|Step-Back Burpee
+A full body t bear|Forward Bear Crawl
+A full body t crab|Crab Walk
+A full body t box|Shadow Boxing
+A full bag t box|Heavy Bag Boxing Rounds
+A legs bench r boxjump|Two-Foot Box Jump
+A legs body r broad|Standing Broad Jump
+A legs body r tuck|Bodyweight Tuck Jump
+A legs body r skate|Lateral Skater Jump
+A legs body r hop|Single-Leg Forward Hop
+A full ball w slam|Overhead Medicine Ball Slam
+A full ball w throw|Medicine Ball Wall Throw
+A full body r inchworm|Bodyweight Inchworm Walkout
