@@ -43,6 +43,7 @@ struct WorkoutHome: View {
           }.card()
           HStack(spacing: 12) {
             tile("Exercises", "books.vertical.fill", "\(store.library.count) exercises", .exercises)
+              .accessibilityIdentifier("exercises")
             tile(
               "Log Weight", "scalemass.fill",
               weight.map { display(store.unit.display($0.value)) + " " + store.unit.rawValue }

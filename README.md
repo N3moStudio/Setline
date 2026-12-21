@@ -42,7 +42,7 @@ swift test
 xcodebuild -project Setline.xcodeproj -scheme Setline -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
 
-The first two checks work on Linux with Python 3 and Swift 5.9 or newer. The last step uses Xcode on macOS. The [workflow](.github/workflows/verify.yml) also launches the app and captures a simulator image.
+The first two checks work on Linux with Python 3 and Swift 5.9 or newer. The last step uses Xcode on macOS. The [workflow](.github/workflows/verify.yml) also builds and launches the iPhone app, checks tab navigation and exercise selection, and saves simulator screenshots as an artifact.
 
 ## Resources
 

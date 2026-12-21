@@ -132,7 +132,7 @@ struct Library: View {
               dismiss()
             } label: {
               Text("Add \(selected.count) selected").blueButton()
-            }.padding()
+            }.accessibilityIdentifier("add-selected").padding()
           }
         }
         .sheet(item: $sheet, onDismiss: { items = store.library }) { destination in

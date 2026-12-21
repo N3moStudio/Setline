@@ -73,7 +73,7 @@ struct WorkoutSheet: View {
               route = .library
             } label: {
               Label("Add Exercise", systemImage: "plus").blueButton()
-            }.frame(maxWidth: .infinity)
+            }.accessibilityIdentifier("add-exercise").frame(maxWidth: .infinity)
             Button("Discard Workout", role: .destructive) { discard = true }.padding().frame(
               maxWidth: .infinity)
           }.padding()
