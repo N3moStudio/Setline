@@ -2,16 +2,6 @@ import Charts
 import PhotosUI
 import SwiftUI
 
-private func suffix(_ kind: String, _ unit: Unit) -> String {
-  switch kind {
-  case "Body Weight": unit.rawValue
-  case "Body Fat %": "%"
-  default: "cm"
-  }
-}
-private func converted(_ m: Measurement, _ unit: Unit) -> Double {
-  m.kind == "Body Weight" ? unit.display(m.value) : m.value
-}
 struct MeasurementTile: View {
   @Environment(Store.self) var store
   let kind: String
@@ -24,7 +14,9 @@ struct MeasurementTile: View {
       }
       if let item = store.log.measurements.filter({ $0.kind == kind }).max(by: { $0.when < $1.when }
       ) {
-        Text(display(converted(item, store.unit)) + " " + suffix(kind, store.unit))
+        Text(
+          display(store.log.settings.options.displayed(item, weight: store.unit)) + " "
+            + store.log.settings.options.measurementUnit(kind, weight: store.unit))
       } else {
         Label("Add", systemImage: "plus").foregroundStyle(.secondary)
       }
@@ -45,7 +37,10 @@ struct BodyTrend: View {
             description: Text("Add a measurement to see your trend."))
         } else {
           Chart(entries.reversed()) { m in
-            LineMark(x: .value("Date", m.when), y: .value(kind, converted(m, store.unit))).symbol(
+            LineMark(
+              x: .value("Date", m.when),
+              y: .value(kind, store.log.settings.options.displayed(m, weight: store.unit))
+            ).symbol(
               .circle
             ).foregroundStyle(Color.sky)
           }.frame(height: 180)
@@ -56,7 +51,8 @@ struct BodyTrend: View {
         ForEach(entries) { m in
           LabeledContent(
             m.when.formatted(date: .abbreviated, time: .shortened),
-            value: display(converted(m, store.unit)) + " " + suffix(kind, store.unit))
+            value: display(store.log.settings.options.displayed(m, weight: store.unit)) + " "
+              + store.log.settings.options.measurementUnit(kind, weight: store.unit))
         }.onDelete { offsets in
           let ids = Set(offsets.map { entries[$0].id })
           store.log.measurements.removeAll { ids.contains($0.id) }
@@ -78,7 +74,8 @@ struct MeasurementForm: View {
       Form {
         HStack {
           TextField("Amount", value: $value, format: .number).keyboardType(.decimalPad)
-          Text(suffix(kind, store.unit)).foregroundStyle(.secondary)
+          Text(store.log.settings.options.measurementUnit(kind, weight: store.unit))
+            .foregroundStyle(.secondary)
         }
         DatePicker("Date", selection: $when, in: ...Date.now)
       }.navigationTitle(kind).navigationBarTitleDisplayMode(.inline)
@@ -87,7 +84,8 @@ struct MeasurementForm: View {
           ToolbarItem(placement: .confirmationAction) {
             Button("Save") {
               guard let value else { return }
-              let amount = kind == "Body Weight" ? store.unit.kilos(value) : value
+              let amount = store.log.settings.options.storedValue(
+                value, kind: kind, weight: store.unit)
               store.log.measurements.insert(
                 Measurement(when: when, kind: kind, value: amount), at: 0)
               dismiss()

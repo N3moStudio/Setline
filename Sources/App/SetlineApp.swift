@@ -29,6 +29,7 @@ struct Root: View {
         tabs
       #endif
     }
+    .task(id: store.log.alerts) { await Alerts.update(store.log.alerts) }
     .alert(
       "Setline",
       isPresented: Binding(get: { store.message != nil }, set: { if !$0 { store.message = nil } })
@@ -50,14 +51,33 @@ final class Store {
     didSet {
       guard canSave else { return }
       do {
-        try JSONEncoder().encode(log).write(
-          to: directory.appendingPathComponent("journal.json"),
-          options: [.atomic, .completeFileProtection])
+        try persist(log)
       } catch { message = "Could not save changes. " + error.localizedDescription }
     }
   }
+  private func persist(_ value: Journal) throws {
+    try JSONEncoder().encode(value).write(
+      to: directory.appendingPathComponent("journal.json"),
+      options: [.atomic, .completeFileProtection])
+  }
+  func restore(_ backup: JournalBackup) throws {
+    guard canSave else { throw CocoaError(.fileWriteNoPermission) }
+    let restored = backup.restoring(over: log)
+    try persist(restored)
+    canSave = false
+    log = restored
+    canSave = true
+  }
   init(preview: Bool = false) {
-    directory = URL.applicationSupportDirectory.appendingPathComponent("Setline", isDirectory: true)
+    var folder = "Setline"
+    #if DEBUG
+      if let name = ProcessInfo.processInfo.environment["SETLINE_TEST_JOURNAL"],
+        let id = UUID(uuidString: name)
+      {
+        folder = "UITests-" + id.uuidString
+      }
+    #endif
+    directory = URL.applicationSupportDirectory.appendingPathComponent(folder, isDirectory: true)
     canSave = !preview
     do {
       guard let url = Bundle.main.url(forResource: "catalog", withExtension: "json") else {
@@ -81,7 +101,8 @@ final class Store {
   var unit: Unit { log.settings.unit }
   var calendar: Calendar {
     var cal = Calendar.current
-    if log.settings.monday { cal.firstWeekday = 2 }
+    let first = log.settings.options.firstDay
+    if (1...7).contains(first) { cal.firstWeekday = first }
     return cal
   }
   func exercise(_ item: Exercise) -> Exercise { log.overrides[item.id] ?? item }

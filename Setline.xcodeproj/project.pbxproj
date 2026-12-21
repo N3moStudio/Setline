@@ -4,8 +4,12 @@
 	classes = {};
 	objectVersion = 56;
 	objects = {
+		8E1927B785DEC9378E182638 /* BackupScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/BackupScreen.swift"; sourceTree = "<group>"; };
+		8734C8F0586D45A64BBFA2C3 /* BackupScreen.swift in build */ = {isa = PBXBuildFile; fileRef = 8E1927B785DEC9378E182638; };
 		1EEC02FBB47219659D733045 /* BodyLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/BodyLog.swift"; sourceTree = "<group>"; };
 		B895772012F63FEF4235EC11 /* BodyLog.swift in build */ = {isa = PBXBuildFile; fileRef = 1EEC02FBB47219659D733045; };
+		B3A8F376C22ACA19B5402507 /* Equipment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/Equipment.swift"; sourceTree = "<group>"; };
+		BFEF3C2D5BD38D30EF015865 /* Equipment.swift in build */ = {isa = PBXBuildFile; fileRef = B3A8F376C22ACA19B5402507; };
 		4116EE27E03230A284A1C390 /* Library.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/Library.swift"; sourceTree = "<group>"; };
 		B9E8840E8B7BA6C07CF2FE8E /* Library.swift in build */ = {isa = PBXBuildFile; fileRef = 4116EE27E03230A284A1C390; };
 		3BFBD6F84FC13C7A5D6D4682 /* Preferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/Preferences.swift"; sourceTree = "<group>"; };
@@ -18,6 +22,8 @@
 		7A1154C1E9BAB32E67C2E0E4 /* WorkoutHome.swift in build */ = {isa = PBXBuildFile; fileRef = 78B6125E7257F2B058C58694; };
 		5116739B0B4DF29A57379DD7 /* WorkoutSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/WorkoutSheet.swift"; sourceTree = "<group>"; };
 		864DBDC5243C8292BBE82039 /* WorkoutSheet.swift in build */ = {isa = PBXBuildFile; fileRef = 5116739B0B4DF29A57379DD7; };
+		6B541EF2FC32FCE5DFA61CE5 /* Backup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Core/Backup.swift"; sourceTree = "<group>"; };
+		A126E34B50E42CAFF0EB74E2 /* Backup.swift in build */ = {isa = PBXBuildFile; fileRef = 6B541EF2FC32FCE5DFA61CE5; };
 		DF05960B0C937153984ADCA2 /* Exercise.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Core/Exercise.swift"; sourceTree = "<group>"; };
 		0F912155ACF7210E534B4C7B /* Exercise.swift in build */ = {isa = PBXBuildFile; fileRef = DF05960B0C937153984ADCA2; };
 		A1D13E28FB22144A52970677 /* Training.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Core/Training.swift"; sourceTree = "<group>"; };
@@ -36,13 +42,16 @@
 		187FEC4D11C58723F745AF29 /* Setline.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Setline.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		4EDC8BFAFC6BD936B849F38C /* Products */ = {isa = PBXGroup; children = (187FEC4D11C58723F745AF29,31459B27C3FB0C5094629F1C,); name = Products; sourceTree = "<group>"; };
 		44CB005EE2E65D9CC817B0A0 /* Root */ = {isa = PBXGroup; children = (
+				8E1927B785DEC9378E182638,
 				1EEC02FBB47219659D733045,
+				B3A8F376C22ACA19B5402507,
 				4116EE27E03230A284A1C390,
 				3BFBD6F84FC13C7A5D6D4682,
 				11C662762C70A5A7EF7347E1,
 				317BDF365064CEBB6FFF6FBD,
 				78B6125E7257F2B058C58694,
 				5116739B0B4DF29A57379DD7,
+				6B541EF2FC32FCE5DFA61CE5,
 				DF05960B0C937153984ADCA2,
 				A1D13E28FB22144A52970677,
 				8935AF50A5613FE40F742553,
@@ -53,13 +62,16 @@
 				4EDC8BFAFC6BD936B849F38C,
 			); sourceTree = "<group>"; };
 		CAF85B0888D78F1F83771A07 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
+				8734C8F0586D45A64BBFA2C3,
 				B895772012F63FEF4235EC11,
+				BFEF3C2D5BD38D30EF015865,
 				B9E8840E8B7BA6C07CF2FE8E,
 				69B3BE7ABDCD641147736CA3,
 				21F3710780541B6AE407A2BB,
 				0ED61DE72FD3A1F918F65F9E,
 				7A1154C1E9BAB32E67C2E0E4,
 				864DBDC5243C8292BBE82039,
+				A126E34B50E42CAFF0EB74E2,
 				0F912155ACF7210E534B4C7B,
 				9E22F0FBCB3C13DF6EA37D01,
 				4D2897B229A1F7318090FA89,

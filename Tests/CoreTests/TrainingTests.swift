@@ -165,3 +165,123 @@ extension TrainingTests {
     XCTAssertNil(PlateLoad.calculate(total: 10, bar: 15, unit: .kg))
   }
 }
+
+extension TrainingTests {
+  func testTimedSetRestartsAndOvertime() {
+    var s = Entry(seconds: 30, started: when)
+    XCTAssertEqual(s.elapsed(at: when.addingTimeInterval(-1)), 0)
+    XCTAssertFalse(s.valid(for: .time))
+    XCTAssertNil(s.next().started)
+    var overtime = s
+    s.stop(at: when.addingTimeInterval(47), cap: true)
+    XCTAssertEqual(s.seconds, 30)
+    XCTAssertTrue(s.valid(for: .time))
+    overtime.stop(at: when.addingTimeInterval(47), cap: false)
+    XCTAssertEqual(overtime.seconds, 47)
+    var countUp = Entry(started: when)
+    countUp.stop(at: when.addingTimeInterval(22), cap: true)
+    XCTAssertEqual(countUp.seconds, 22)
+  }
+
+  func testMeasurementConversions() {
+    var options = TrainingOptions()
+    let waist = Measurement(
+      kind: "Waist", value: options.storedValue(32, kind: "Waist", weight: .lb))
+    XCTAssertEqual(waist.value, 81.28, accuracy: 0.0001)
+    XCTAssertEqual(options.displayed(waist, weight: .kg), 32, accuracy: 0.0001)
+    options.inches = false
+    XCTAssertEqual(options.displayed(waist, weight: .lb), 81.28, accuracy: 0.0001)
+    let fat = Measurement(kind: "Body Fat %", value: 15)
+    XCTAssertEqual(options.displayed(fat, weight: .kg), 15)
+    let weight = Measurement(
+      kind: "Body Weight", value: options.storedValue(180, kind: "Body Weight", weight: .lb))
+    XCTAssertEqual(options.displayed(weight, weight: .lb), 180, accuracy: 0.0001)
+    XCTAssertEqual(options.displayed(weight, weight: .kg), 81.6466, accuracy: 0.0001)
+  }
+
+  func testGymSelectionAndExactPairs() {
+    let gym = Gym(name: "Home", unit: .lb, bar: 45, plates: [45, 35])
+    var settings = Settings(unit: .kg)
+    settings.options.gyms = [gym]
+    settings.options.selectedGym = gym.id
+    XCTAssertEqual(settings.gym.name, "Home")
+    let result = settings.gym.load(kg: Unit.lb.kilos(185))
+    XCTAssertEqual(result?.plates, [35: 2])
+    XCTAssertEqual(result?.unloaded ?? -1, 0, accuracy: 0.001)
+    XCTAssertEqual(settings.gym.load(kg: Unit.lb.kilos(195))?.unloaded ?? -1, 10, accuracy: 0.001)
+    settings.options.gyms.removeAll()
+    XCTAssertEqual(settings.gym, Gym.standard(.kg))
+    XCTAssertEqual(settings.gym.load(kg: 62.5)?.plates, [20: 1, 1.25: 1])
+    XCTAssertNil(settings.gym.load(kg: 10))
+  }
+
+  func testReminderPreferences() {
+    let session = Session(start: when)
+    var log = Journal(restUntil: when, scheduled: [session])
+    XCTAssertTrue(log.alerts.isEmpty)
+    log.settings.options.reminders = true
+    log.settings.options.restAlert = true
+    XCTAssertEqual(log.alerts.count, 2)
+    XCTAssertEqual(log.alerts.first?.fire, when)
+    XCTAssertEqual(log.alerts.last?.fire, when.addingTimeInterval(-900))
+    log.restUntil = nil
+    XCTAssertEqual(log.alerts.map(\.id), [session.id.uuidString])
+    log.scheduled = []
+    XCTAssertTrue(log.alerts.isEmpty)
+  }
+
+  func testBackupKeepsLocalPhotosAndPermissions() throws {
+    var source = Journal(
+      current: Session(blocks: [Block(exercise: bench)]), notes: ["bench": "Level 3"],
+      photos: ["source.jpg"])
+    source.settings.options.restAlert = true
+    let data = try JournalBackup(source, date: when).encoded()
+    XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("source.jpg"))
+    let backup = try JournalBackup.read(data)
+    var device = Journal(photos: ["device.jpg"])
+    device.settings.options.reminders = true
+    let restored = backup.restoring(over: device)
+    XCTAssertEqual(backup.created, when)
+    XCTAssertEqual(restored.current, source.current)
+    XCTAssertEqual(restored.notes, source.notes)
+    XCTAssertEqual(restored.photos, device.photos)
+    XCTAssertTrue(restored.settings.options.reminders)
+    XCTAssertFalse(restored.settings.options.restAlert)
+  }
+
+  func testInvalidBackupRejectedBeforeReplacement() throws {
+    let session = Session(blocks: [Block(exercise: bench)])
+    let original = Journal(history: [session])
+    var device = original
+    func restore(_ data: Data) throws {
+      let backup = try JournalBackup.read(data)
+      device = backup.restoring(over: device)
+    }
+    let encoded = try JournalBackup(original).encoded()
+    XCTAssertThrowsError(try restore(encoded.dropLast(8)))
+    var invalid = Journal(history: [session, session])
+    XCTAssertThrowsError(try restore(JournalBackup(invalid).encoded()))
+    invalid.history.removeLast()
+    invalid.history[0].blocks[0].exercise.artwork = "../image"
+    XCTAssertThrowsError(try restore(JournalBackup(invalid).encoded()))
+    XCTAssertEqual(device, original)
+  }
+
+  func testEarlierSettingsStillOpen() throws {
+    let earlier = Settings(unit: .kg, monday: true)
+    let bytes = try JSONEncoder().encode(earlier)
+    let settings = try JSONDecoder().decode(Settings.self, from: bytes)
+    XCTAssertEqual(settings.options.firstDay, 2)
+    XCTAssertEqual(settings.unit, .kg)
+    XCTAssertEqual(settings.options.timeStep, 15)
+  }
+
+  func testCompletedSetsKeepOriginalUnit() {
+    let item = Block(exercise: bench, sets: [Entry(kg: 45, reps: 10, done: true)])
+    var journal = Journal(current: Session(blocks: [item]), settings: Settings(unit: .kg))
+    XCTAssertTrue(journal.finish())
+    journal.settings.unit = .lb
+    XCTAssertEqual(journal.history.first?.loggedUnit, .kg)
+    XCTAssertEqual(journal.history.first?.blocks.first?.sets.first?.kg, 45)
+  }
+}

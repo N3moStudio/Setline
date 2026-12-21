@@ -21,16 +21,21 @@ The repository includes compiled exercise artwork and the library JSON. The iPho
 ## Features in this build
 
 - Browse 507 illustrated movements by name, muscle, equipment, category or alias. Add an exercise or edit its name, illustration, notes and tracking defaults. Try searching for RDL.
-- Track reps, weight and reps, time, distance and time, weight and distance, or weight and time. Set separate warm-up and working rest durations. In a session, tap a set number to mark it as a warm-up or remove it. Check off a completed set and use Finish to save.
+- Track reps, weight and reps, time, distance and time, weight and distance, or weight and time. Set separate warm-up and working rest durations. Tap a set number to adjust values, mark it as a warm-up or remove it. For timed sets, enter a target or start with a blank field to count up. Check off a completed set and use Finish to save.
 - Minimize and resume the current session. Schedule a named workout, view monthly history, or start another copy of a past workout. Scheduled items appear in Calendar.
 - Customize six Progress sections. Review estimated one-rep max, volume by exercise or target, sets by muscle group, and personal records from 1 to 20 reps. Record body measurements and compare photos selected from the photo library.
-- Change pounds and kilograms, use the plate calculator and export completed sets to CSV. Distances are in meters and circumferences are in centimeters.
+- Choose pounds or kilograms and inches or centimeters. Distances are in meters. Each saved workout keeps its weight unit when you change the display setting.
+- Add a gym under Settings → Equipment. Select its bar and available plate sizes. See plates per side for your next barbell set or use the plate calculator in the exercise menu.
+- Turn on optional local notifications for rest and scheduled workouts. Notifications require permission. Setline requests it only when you turn on a reminder.
+- Save a manual journal backup to Files, restore a Setline backup with confirmation, or export completed sets to CSV.
 
 ## Calculation and storage choices
 
 Completed working sets count toward charts. Weight-based volume sums load multiplied by reps. The estimated max uses the logged load for a single rep and the Epley estimate for multiple reps. Muscle totals count the primary target once per working set. A streak extends through the previous week when the current week has no completed session yet.
 
-The journal and selected photo copies live in the application’s private storage. CSV uses kilograms and excludes progress photos. Removing the app can remove local data. This version has no Health integration, cloud restore, third-party history import, alerts, Live Activities or program builder. The rest clock uses a deadline and updates when the app is visible.
+The journal and selected photo copies live in the application’s private storage. Keep a backup before removing the app. The JSON backup includes measurements, workouts and notes in readable form. Save it to a private location, such as your own iCloud Drive. The app validates the backup before a confirmed restore replaces the journal. Photos and notification preferences stay on the current device. CSV weights use kilograms.
+
+This version has no Health integration, automatic iCloud sync, third-party history import, Live Activities or program builder. The timers use timestamps so time spent outside the app counts. Notification delivery depends on iPhone settings.
 
 ## Verify
 
@@ -42,7 +47,7 @@ swift test
 xcodebuild -project Setline.xcodeproj -scheme Setline -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
 
-The first two checks work on Linux with Python 3 and Swift 5.9 or newer. The last step uses Xcode on macOS. The [workflow](.github/workflows/verify.yml) also builds and launches the iPhone app, checks tab navigation and exercise selection, and saves simulator screenshots as an artifact.
+The first two checks work on Linux with Python 3 and Swift 5.9 or newer. The last step uses Xcode on macOS. The [workflow](.github/workflows/verify.yml) also builds and launches the iPhone app, checks tab navigation, exercise selection, logging a set, saving a workout and opening gym settings, and saves simulator screenshots as an artifact.
 
 ## Resources
 

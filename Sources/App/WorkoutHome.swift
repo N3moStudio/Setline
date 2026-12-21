@@ -67,7 +67,8 @@ struct WorkoutHome: View {
       .toolbar {
         ToolbarItem(placement: .primaryAction) {
           Button("Settings", systemImage: "gearshape") { sheet = .settings }.foregroundStyle(
-            .primary)
+            .primary
+          ).accessibilityIdentifier("open-settings")
         }
       }
       .sheet(item: $sheet) { item in
@@ -277,7 +278,7 @@ struct SessionSummary: View {
           VStack(alignment: .leading, spacing: 10) {
             MovementLabel(exercise: b.exercise)
             ForEach(b.sets) { s in
-              let unit = store.unit
+              let unit = session.loggedUnit ?? store.unit
               let values = [
                 s.kg > 0 ? display(unit.display(s.kg)) + " " + unit.rawValue : nil,
                 s.reps > 0 ? "\(s.reps) reps" : nil, s.meters > 0 ? display(s.meters) + " m" : nil,

@@ -8,9 +8,22 @@ struct Entry: Identifiable, Codable, Equatable {
   var meters = 0.0
   var done = false
   var warmup = false
+  var started: Date?
+
+  func elapsed(at date: Date) -> Int {
+    guard let started else { return 0 }
+    return Int(min(9_999_999, max(0, date.timeIntervalSince(started))))
+  }
+  mutating func stop(at date: Date, cap: Bool) {
+    guard started != nil else { return }
+    let duration = elapsed(at: date)
+    seconds = cap && seconds > 0 ? min(seconds, duration) : duration
+    started = nil
+  }
 
   func valid(for metric: Metric) -> Bool {
-    kg.isFinite && meters.isFinite && kg >= 0 && reps >= 0 && seconds >= 0 && meters >= 0
+    started == nil && kg.isFinite && meters.isFinite && kg >= 0 && reps >= 0 && seconds >= 0
+      && meters >= 0
       && (!metric.repsRequired || reps > 0)
       && (!metric.timeRequired || seconds > 0)
       && (!metric.distance || meters > 0)
@@ -20,6 +33,7 @@ struct Entry: Identifiable, Codable, Equatable {
     var copy = self
     copy.id = UUID()
     copy.done = false
+    copy.started = nil
     return copy
   }
   var estimatedMax: Double {
@@ -39,6 +53,7 @@ struct Session: Identifiable, Codable, Equatable {
   var end: Date?
   var name = "Quick Workout"
   var blocks = [Block]()
+  var loggedUnit: Unit?
   var completed: Int { blocks.flatMap(\.sets).filter(\.done).count }
   func repeated(at date: Date) -> Self {
     var copy = Session(start: date, name: name)
@@ -97,6 +112,7 @@ struct Journal: Codable, Equatable {
     }
     guard !session.blocks.isEmpty else { return false }
     session.end = end
+    session.loggedUnit = settings.unit
     history.insert(session, at: 0)
     current = nil
     restUntil = nil
@@ -164,16 +180,53 @@ struct Journal: Codable, Equatable {
 struct PlateLoad {
   var plates = [Double: Int]()
   var unloaded = 0.0
-  static func calculate(total: Double, bar: Double, unit: Unit) -> Self? {
-    guard bar >= 0, total >= bar, total <= 1_000_000 else { return nil }
-    let sizes: [Double] = unit == .kg ? [25, 20, 15, 10, 5, 2.5, 1.25] : [45, 35, 25, 10, 5, 2.5]
-    var left = (total - bar) / 2
-    var result = Self()
-    for size in sizes where size <= left {
-      result.plates[size] = Int(left / size)
-      left = left.truncatingRemainder(dividingBy: size)
+  static func calculate(total: Double, bar: Double, unit: Unit, available: [Double]? = nil) -> Self?
+  {
+    guard bar >= 0, total >= bar - 0.00001, total <= 10000 else { return nil }
+    let sizes = (available ?? Gym.standard(unit).plates)
+      .filter { $0 >= 0.25 && $0 <= 1000 && ($0 * 4).rounded() == $0 * 4 }
+      .map { Int($0 * 4) }.sorted(by: >)
+    let target = max(0, Int(((total - bar) * 2 + 0.00001).rounded(.down)))
+    // Work in quarter units on one side. Taking the largest plate first can miss
+    // an exact load when the gym only has a subset of the standard sizes.
+    var count = Array(repeating: target + 1, count: target + 1)
+    var pick = Array(repeating: 0, count: target + 1)
+    count[0] = 0
+    for size in sizes where size <= target {
+      for n in size...target where count[n - size] + 1 < count[n] {
+        count[n] = count[n - size] + 1
+        pick[n] = size
+      }
     }
-    result.unloaded = left * 2
+    var n = target
+    while n > 0 && pick[n] == 0 { n -= 1 }
+    var result = Self()
+    result.unloaded = max(0, total - bar - Double(n) / 2)
+    while n > 0 {
+      result.plates[Double(pick[n]) / 4, default: 0] += 1
+      n -= pick[n]
+    }
+    return result
+  }
+}
+
+struct TrainingReminder: Equatable, Identifiable {
+  var id: String
+  var fire: Date
+  var rest: Bool
+}
+extension Journal {
+  var alerts: [TrainingReminder] {
+    var result = [TrainingReminder]()
+    if settings.options.restAlert && settings.timer, let restUntil {
+      result.append(.init(id: "rest", fire: restUntil, rest: true))
+    }
+    if settings.options.reminders {
+      let lead = TimeInterval(settings.options.minutesBefore) * 60
+      result += scheduled.map {
+        .init(id: $0.id.uuidString, fire: $0.start.addingTimeInterval(-lead), rest: false)
+      }
+    }
     return result
   }
 }

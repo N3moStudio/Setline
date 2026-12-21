@@ -2,11 +2,17 @@ import XCTest
 
 final class NavigationTests: XCTestCase {
   @MainActor
-  func testWorkoutAndProgress() throws {
+  private func launch() -> XCUIApplication {
     continueAfterFailure = false
     let app = XCUIApplication()
     app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+    app.launchEnvironment["SETLINE_TEST_JOURNAL"] = UUID().uuidString
     app.launch()
+    return app
+  }
+  @MainActor
+  func testWorkoutAndProgress() throws {
+    let app = launch()
     let start = app.buttons["start-workout"]
     XCTAssertTrue(start.waitForExistence(timeout: 25))
     XCTAssertFalse(app.buttons["Programs"].exists)
@@ -30,10 +36,7 @@ final class NavigationTests: XCTestCase {
   }
   @MainActor
   func testPickExercise() {
-    continueAfterFailure = false
-    let app = XCUIApplication()
-    app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-    app.launch()
+    let app = launch()
     let start = app.buttons["start-workout"]
     XCTAssertTrue(start.waitForExistence(timeout: 25))
     start.tap()
@@ -48,6 +51,35 @@ final class NavigationTests: XCTestCase {
     selected.tap()
     XCTAssertTrue(app.buttons["Complete set"].firstMatch.waitForExistence(timeout: 10))
     snapshot("05-Session")
+    let reps = app.textFields["reps"].firstMatch
+    XCTAssertTrue(reps.waitForExistence(timeout: 10))
+    reps.tap()
+    reps.typeText("12")
+    let complete = app.buttons["Complete set"].firstMatch
+    complete.tap()
+    XCTAssertTrue(app.buttons["Undo set"].firstMatch.waitForExistence(timeout: 10))
+    snapshot("06-Rest")
+    app.buttons["Finish"].firstMatch.tap()
+    let save = app.buttons["Save Workout"].firstMatch
+    XCTAssertTrue(save.waitForExistence(timeout: 10))
+    save.tap()
+    XCTAssertTrue(start.waitForExistence(timeout: 10))
+    app.tabBars.buttons["Progress"].tap()
+    XCTAssertTrue(app.navigationBars["Progress"].waitForExistence(timeout: 10))
+    snapshot("07-Logged")
+  }
+  @MainActor
+  func testEquipment() {
+    let app = launch()
+    let settings = app.buttons["open-settings"]
+    XCTAssertTrue(settings.waitForExistence(timeout: 25))
+    settings.tap()
+    let equipment = app.buttons["equipment-settings"].firstMatch
+    XCTAssertTrue(equipment.waitForExistence(timeout: 10))
+    snapshot("08-Settings")
+    equipment.tap()
+    XCTAssertTrue(app.navigationBars["Equipment"].waitForExistence(timeout: 10))
+    snapshot("09-Equipment")
   }
   @MainActor
   private func snapshot(_ title: String) {
