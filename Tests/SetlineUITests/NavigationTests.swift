@@ -51,15 +51,17 @@ final class NavigationTests: XCTestCase {
     selected.tap()
     XCTAssertTrue(app.buttons["Complete set"].firstMatch.waitForExistence(timeout: 10))
     snapshot("05-Session")
-    let reps = app.textFields["reps"].firstMatch
+    let reps = app.textFields["set-input-reps"].firstMatch
     XCTAssertTrue(reps.waitForExistence(timeout: 10))
     reps.tap()
     reps.typeText("12")
+    let done = app.toolbars.buttons["Done"].firstMatch
+    if done.exists && done.isHittable { done.tap() }
     let complete = app.buttons["Complete set"].firstMatch
     complete.tap()
     XCTAssertTrue(app.buttons["Undo set"].firstMatch.waitForExistence(timeout: 10))
     snapshot("06-Rest")
-    app.buttons["Finish"].firstMatch.tap()
+    app.buttons["finish-workout"].firstMatch.tap()
     let save = app.buttons["Save Workout"].firstMatch
     XCTAssertTrue(save.waitForExistence(timeout: 10))
     save.tap()
@@ -74,7 +76,8 @@ final class NavigationTests: XCTestCase {
     let settings = app.buttons["open-settings"]
     XCTAssertTrue(settings.waitForExistence(timeout: 25))
     settings.tap()
-    let equipment = app.buttons["equipment-settings"].firstMatch
+    let equipment = app.descendants(matching: .any).matching(identifier: "equipment-settings")
+      .firstMatch
     XCTAssertTrue(equipment.waitForExistence(timeout: 10))
     snapshot("08-Settings")
     equipment.tap()

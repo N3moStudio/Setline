@@ -102,7 +102,8 @@ struct WorkoutSheet: View {
               Button("Finish") {
                 editing = false
                 end = true
-              }.disabled(session.wrappedValue.completed == 0)
+              }.disabled(session.wrappedValue.completed == 0).accessibilityIdentifier(
+                "finish-workout")
             }
             ToolbarItemGroup(placement: .keyboard) {
               Spacer()
@@ -240,7 +241,8 @@ private struct SetRow: View {
           }), format: .number.precision(.fractionLength(0...2))
       )
       .keyboardType(integer ? .numberPad : .decimalPad).focused(editing)
-      .multilineTextAlignment(.center).accessibilityLabel(title)
+      .multilineTextAlignment(.center).accessibilityLabel(title).accessibilityIdentifier(
+        "set-input-" + title)
       Text(title).font(.caption).foregroundStyle(.secondary)
     }.padding(.horizontal, 8).frame(minHeight: 44).background(
       .white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
