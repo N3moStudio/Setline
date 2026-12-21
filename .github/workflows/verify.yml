@@ -15,7 +15,7 @@ jobs:
       - name: Test session, storage and progress behavior
         run: swift test
   iphone:
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -24,7 +24,19 @@ jobs:
       - name: Build, launch and test the iPhone app
         run: |
           set -euo pipefail
-          phone=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; devices=json.load(sys.stdin)["devices"]; print(next(d["udid"] for k in sorted(devices, reverse=True) if "iOS" in k for d in devices[k] if d["name"].startswith("iPhone")))')
+          xcodebuild -version
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/devices.json"
+          phone=$(python3 - "$RUNNER_TEMP/devices.json" <<'PYTHON'
+          import json, re, sys
+          devices = json.load(open(sys.argv[1]))['devices']
+          def version(key):
+              return tuple(map(int, re.findall(r'[0-9]+', key)))
+          choices = [d for k in sorted(devices, key=version, reverse=True) if 'iOS' in k
+                     for d in devices[k] if d['name'].startswith('iPhone')]
+          phone = next((d for d in choices if 'Pro Max' in d['name']), choices[0])
+          print(phone['udid'])
+          PYTHON
+          )
           xcodebuild -project Setline.xcodeproj -scheme Setline -configuration Debug \
             -destination "platform=iOS Simulator,id=$phone" -parallel-testing-enabled NO \
             -resultBundlePath "$RUNNER_TEMP/Setline.xcresult" test
