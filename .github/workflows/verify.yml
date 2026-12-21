@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Check exercises and icons
@@ -15,10 +15,10 @@ jobs:
       - name: Test session, storage and progress behavior
         run: swift test
   iphone:
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Build, launch and test the iPhone app
@@ -46,7 +46,7 @@ jobs:
           if [ -d "$RUNNER_TEMP/Setline.xcresult" ]; then
             xcrun xcresulttool export attachments --path "$RUNNER_TEMP/Setline.xcresult" --output-path "$RUNNER_TEMP/screens"
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: Setline-simulator
