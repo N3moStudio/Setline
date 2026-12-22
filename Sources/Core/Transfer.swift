@@ -55,20 +55,32 @@ struct SetlinePack: Codable, Equatable {
       throw TransferError("Choose a file of 32 MB or less, or split it into smaller exports.")
     }
     guard
-      let text = String(data: data, encoding: .utf8)?.trimmingCharacters(
+      var text = String(data: data, encoding: .utf8)?.trimmingCharacters(
         in: CharacterSet(charactersIn: "\u{feff}")
       ).nonBlank
     else {
       throw TransferError("Choose a nonempty UTF-8 CSV or Setline JSON file.")
     }
+    if text.hasPrefix("```") && text.hasSuffix("```"),
+      let breakAt = text.firstIndex(where: \.isNewline)
+    {
+      text = String(text[breakAt...].dropLast(3)).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
     if text.first == "{" || text.first == "[" {
       let bytes = Data(text.utf8)
-      guard let package = try? JSONDecoder().decode(Self.self, from: bytes) else {
-        if (try? JSONSerialization.jsonObject(with: bytes) as? [String: Any])?["journal"] != nil {
+      let package: SetlinePack
+      if let full = try? JSONDecoder().decode(Self.self, from: bytes) {
+        package = full
+      } else {
+        let object = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any]
+        if object?["journal"] != nil {
           throw TransferError(
             "That’s a full journal backup. Open Backup and Restore in Settings to restore it.")
         }
-        throw TransferError("This JSON isn’t a Setline export. Check the file and try again.")
+        guard object?["workouts"] != nil, object?["format"] == nil else {
+          throw TransferError("Use Setline JSON or the workout format in Copy ChatGPT Prompt.")
+        }
+        package = try ChatHistory.decode(bytes, library: library)
       }
       try package.validate()
       return package
@@ -122,14 +134,21 @@ struct ImportPlan {
   var matched = 0
   var skipped = 0
   var pinnedCount: Int { cues.values.reduce(0) { $0 + $1.items.count } }
+  var workoutNotes: Int { workouts.filter { $0.note?.nonBlank != nil }.count }
+  var exerciseNotes: Int {
+    workouts.flatMap(\.blocks).reduce(0) { $0 + ($1.note?.nonBlank?.items.count ?? 0) }
+  }
   var changes: Int {
     exercises.count + edited.count + routines.count + workouts.count + pinnedCount
   }
 
   init(
-    _ package: SetlinePack, into journal: Journal, catalog: [Exercise], updateMatches: Bool = false
+    _ incoming: SetlinePack, into journal: Journal, catalog: [Exercise],
+    updateMatches: Bool = false,
+    selection: HistorySelection = HistorySelection()
   ) throws {
-    try package.validate()
+    try incoming.validate()
+    let package = selection.selected(from: incoming)
     let library = journal.library(catalog)
     var byID = Dictionary(uniqueKeysWithValues: library.map { ($0.id, $0) })
     var names = Dictionary(
@@ -178,7 +197,7 @@ struct ImportPlan {
         edited.append(item)
       }
       mapped[incoming.id] = item
-      if let cue = package.cues[incoming.id]?.nonBlank,
+      if selection.keepPins, let cue = package.cues[incoming.id]?.nonBlank,
         journal.notes[item.id]?.nonBlank == nil, cues[item.id] == nil
       {
         cues[item.id] = cue
@@ -227,12 +246,29 @@ struct ImportPlan {
       }
       workouts.append(workout)
     }
+    if selection.keepPins {
+      // Only promote notes from workouts actually being added. Historical
+      // snapshots are retained even if the user opts out of future reminders.
+      var seen = [String: Set<String>]()
+      for workout in workouts.sorted(by: { $0.start > $1.start }) {
+        for block in workout.blocks {
+          guard let pins = block.pinnedAtFinish?.nonBlank else { continue }
+          let id = block.exercise.id
+          if seen[id] == nil {
+            seen[id] = Set((journal.notes[id]?.nonBlank?.texts ?? []) + (cues[id]?.texts ?? []))
+          }
+          for text in pins.texts where seen[id, default: []].insert(text).inserted {
+            _ = cues[id, default: NoteList()].add(.init(text))
+          }
+        }
+      }
+    }
   }
 
   func applying(to journal: Journal) -> Journal {
     var result = journal
     for item in exercises + edited { result.saveExercise(item) }
-    result.notes.merge(cues) { current, next in current.nonBlank ?? next }
+    result.notes.merge(cues) { current, next in next.appendingTo(current.nonBlank) }
     result.routines.append(contentsOf: routines)
     if !workouts.isEmpty {
       result.history.append(contentsOf: workouts)

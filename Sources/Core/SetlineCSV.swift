@@ -133,7 +133,11 @@ enum SetlineCSV {
       throw TransferError("Please remove duplicate column names.")
     }
     let hevy = keys.contains("exercise title") && keys.contains("start time")
-    let workout = hevy || (keys.contains("start") && keys.contains("workout"))
+    let workout =
+      hevy || keys.contains("date") || keys.contains("start") || keys.contains("start time")
+    if !workout && (keys.contains("reps") || keys.contains("workout") || keys.contains("rpe")) {
+      throw TransferError("Add a Date column with a day like 2026-03-14 for each workout.")
+    }
     guard hevy || keys.contains("exercise") || keys.contains("name") else {
       throw TransferError("Use an exercise library CSV or a Setline or Hevy workout CSV.")
     }
@@ -158,7 +162,8 @@ enum SetlineCSV {
   }
 }
 
-private struct CSVBuilder {
+/// Common validation and exercise resolution for spreadsheets and chat logs.
+struct CSVBuilder {
   var pack = SetlinePack()
   var lookup = [String: Exercise]()
   var used = Set<String>()
@@ -183,6 +188,14 @@ private struct CSVBuilder {
   }
   mutating func date(_ text: String) throws -> Date {
     if let saved = dates[text] { return saved }
+    if text.count == 10
+      || ((text.count == 16 || text.count == 19) && text.prefix(10).contains("-")
+        && [" ", "T"].contains(String(text.dropFirst(10).prefix(1))))
+    {
+      let found = try HistoryDate.local(String(text.prefix(10)), time: String(text.dropFirst(11)))
+      dates[text] = found
+      return found
+    }
     let parsed = try? Date(text, strategy: .iso8601)
     if let found = parsed ?? dateFormats.lazy.compactMap({ $0.date(from: text) }).first {
       dates[text] = found
@@ -221,14 +234,24 @@ private struct CSVBuilder {
       throw TransferError("Missing exercise name.")
     }
     let id = field("exercise id", "id")
-    let kg =
-      try number(field("kg", "weight kg", "weight lbs"))
-      * (row["weight lbs"] != nil ? 0.45359237 : 1)
+    let suppliedUnit = try Unit.imported(field("unit", "weight unit"))
+    let pounds = field("weight lbs", "weight lb", "lb", "lbs")
+    let kilos = field("kg", "weight kg")
+    let raw = field("weight")
+    if raw != nil && suppliedUnit == nil {
+      throw TransferError("Include a Unit of lb or kg when using Weight.")
+    }
+    guard [raw, kilos, pounds].compactMap({ $0 }).count <= 1 else {
+      throw TransferError("Use only one weight column per set.")
+    }
+    let unit = suppliedUnit ?? (pounds != nil || (hevy && row["weight lbs"] != nil) ? .lb : .kg)
+    let weightUnit: Unit = pounds != nil ? .lb : kilos != nil ? .kg : unit
+    let kg = weightUnit.kilos(try number(kilos ?? pounds ?? raw))
     let reps = try number(field("reps"))
     let seconds = try number(field("duration seconds", "seconds"))
     let meters =
       try number(field("meters", "distance km", "distance miles"))
-      * (row["distance miles"] != nil ? 1609.344 : row["distance km"] != nil ? 1000 : 1)
+      * (field("meters") != nil ? 1 : field("distance km") != nil ? 1000 : 1609.344)
     let explicit = field("track", "exercise type", "metric")
     var mode: Metric?
     if let explicit {
@@ -237,7 +260,8 @@ private struct CSVBuilder {
       }
       if mode == nil { throw TransferError("Unknown tracking mode “\(explicit)”.") }
     }
-    let hasLoad = kg > 0 || field("weight kg", "weight lbs") != nil
+    let hasLoad =
+      kg > 0 || field("weight kg", "weight lbs", "weight", "weight lb", "lb", "lbs") != nil
     let inferred: Metric =
       meters > 0
       ? (seconds > 0 ? .distanceTime : .weightDistance)
@@ -256,7 +280,7 @@ private struct CSVBuilder {
     exercise.target = field("target", "primary muscle", "primary muscle group") ?? exercise.target
     exercise.equipment = field("equipment", "equipment or setting") ?? exercise.equipment
     exercise.metric = mode ?? exercise.metric
-    if hevy, kg > 0 && exercise.metric == .reps { exercise.metric = .weightReps }
+    if kg > 0 && exercise.metric == .reps && mode == nil { exercise.metric = .weightReps }
     if let rest = field("rest seconds") {
       guard let n = Int(rest), (0...3600).contains(n) else {
         throw TransferError("Invalid rest time.")
@@ -283,11 +307,22 @@ private struct CSVBuilder {
       pack.cues[exercise.id] = try notes(field("pinned cue", "notes"), extras: "more pinned cues")
       return
     }
-    let name = field("workout", "title") ?? "Workout"
-    let start = try date(field("start", "start time") ?? "")
-    let end = try date(field("end", "end time") ?? field("start", "start time") ?? "")
-    let unit =
-      field("unit").flatMap { Unit(rawValue: $0) } ?? (row["weight lbs"] != nil ? .lb : .kg)
+    let name = field("workout", "title", "workout name") ?? "Workout"
+    let start: Date
+    if let day = field("date") {
+      let time = field("time", "start time")
+      start = try date(day + (time.map { " " + $0 } ?? ""))
+    } else {
+      start = try date(field("start", "start time") ?? "")
+    }
+    let end: Date
+    if let explicit = field("end", "end time") {
+      end = try date(explicit)
+    } else {
+      let minutes = try number(field("duration minutes", "workout minutes"))
+      end = start.addingTimeInterval(minutes * 60)
+    }
+    guard end >= start else { throw TransferError("The workout ends before it starts.") }
     let workoutID = try uuid("workout id")
     let key = workoutID?.uuidString ?? (name + " " + start.ISO8601Format())
     let index = sessions[key] ?? pack.workouts.count
@@ -296,28 +331,70 @@ private struct CSVBuilder {
       pack.workouts.append(
         Session(
           id: workoutID ?? UUID(), start: start, end: end, name: name, loggedUnit: unit,
-          note: field("description", "workout note"), routineID: try uuid("routine id")))
+          routineID: try uuid("routine id")))
+    } else {
+      guard pack.workouts[index].start == start && pack.workouts[index].name == name else {
+        throw TransferError("One workout ID has different dates or names.")
+      }
+      if end != start {
+        guard pack.workouts[index].end == start || pack.workouts[index].end == end else {
+          throw TransferError("Two rows disagree about when this workout ended.")
+        }
+        pack.workouts[index].end = end
+      }
+    }
+    if let note = field("description", "workout note", "workout notes", "session note") {
+      if let saved = pack.workouts[index].note {
+        if saved != note && !saved.components(separatedBy: "\n").contains(note) {
+          pack.workouts[index].note = saved + "\n" + note
+        }
+      } else {
+        pack.workouts[index].note = note
+      }
     }
     let blockID = try uuid("block id")
     let same = pack.workouts[index].blocks.last
     let newBlock =
       blockID.map { $0 != same?.id }
       ?? (same?.exercise.id != exercise.id || field("set index") == "0" || field("set") == "1")
+    let local = try notes(
+      field("exercise notes", "exercise note", "notes", "note"), extras: "more exercise notes")
+    let pinned = try notes(
+      field("pinned cue", "pinned note", "pinned notes", "pinned exercise note"),
+      extras: "more pinned cues")
     if newBlock {
       pack.workouts[index].blocks.append(
         Block(
           id: blockID ?? UUID(), exercise: exercise, sets: [],
-          note: try notes(field("exercise notes", "exercise note"), extras: "more exercise notes"),
-          pinnedAtFinish: try notes(field("pinned cue"), extras: "more pinned cues")))
+          note: local, pinnedAtFinish: pinned))
+    } else if let same {
+      guard same.exercise.id == exercise.id else {
+        throw TransferError("Conflicting exercises in one block.")
+      }
+      let last = pack.workouts[index].blocks.count - 1
+      if let local { pack.workouts[index].blocks[last].note = local.appendingTo(same.note) }
+      if let pinned {
+        pack.workouts[index].blocks[last].pinnedAtFinish = pinned.appendingTo(same.pinnedAtFinish)
+      }
     }
     let b = pack.workouts[index].blocks.count - 1
-    let kind = field("set type")?.lowercased() ?? (field("warmup") == "true" ? "warmup" : "normal")
+    if let note = field("set note", "set notes") {
+      let position = pack.workouts[index].blocks[b].sets.count + 1
+      let saved = pack.workouts[index].blocks[b].note
+      pack.workouts[index].blocks[b].note = NoteList(["Set \(position) · " + note]).appendingTo(
+        saved)
+    }
+    let kind =
+      field("set type")?.matchKey.replacingOccurrences(of: " ", with: "")
+      ?? (field("warmup") == "true" ? "warmup" : "normal")
     guard let style = SetType(rawValue: kind), reps.rounded() == reps else {
       throw TransferError("Invalid set type or rep count.")
     }
     var entry = Entry(
       kg: kg, reps: Int(reps), seconds: Int(seconds.rounded()), meters: meters, done: true)
-    if kg == 0 && exercise.metric.weight { entry.zeroLoad = true }
+    if kg == 0 && exercise.metric.weight && (hevy || raw != nil || kilos != nil || pounds != nil) {
+      entry.zeroLoad = true
+    }
     if let effort = field("rpe") { entry.rpe = try number(effort) }
     entry.type = style
     guard entry.valid(for: exercise.metric) && entry.inRange else {

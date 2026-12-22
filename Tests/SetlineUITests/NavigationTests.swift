@@ -213,6 +213,44 @@ final class NavigationTests: XCTestCase {
     transfer.tap()
     XCTAssertTrue(app.navigationBars["Import & Export"].waitForExistence(timeout: 10))
     snapshot("21-Transfer")
+    app.buttons["paste-workout-history"].firstMatch.tap()
+    let input = app.textViews.firstMatch
+    XCTAssertTrue(input.waitForExistence(timeout: 10))
+    snapshot("30-Paste")
+    input.tap()
+    input.typeText(
+      """
+      Date,Workout,Exercise,Weight,Unit,Reps,Workout note,Exercise note,Pinned note
+      2025-02-04,Upper Day,Bench Press,115,lb,6,Early start,Smooth,Pause
+      2025-02-08,Lower Day,Squat,135,lb,8,Quiet gym,Felt good,Brace
+      """)
+    app.buttons["review-history"].firstMatch.tap()
+    let dates = app.buttons["choose-dates"].firstMatch
+    XCTAssertTrue(dates.waitForExistence(timeout: 12))
+    dates.tap()
+    let lower = app.buttons["select-history-Lower Day"].firstMatch
+    XCTAssertTrue(lower.waitForExistence(timeout: 10))
+    lower.tap()
+    let details = app.descendants(matching: .any).matching(identifier: "history-details-Upper Day")
+      .firstMatch
+    if details.exists && details.isHittable { details.tap() }
+    snapshot("31-Dates")
+    app.buttons["save-dates"].firstMatch.tap()
+    let apply = app.buttons["apply-import"].firstMatch
+    XCTAssertTrue(apply.waitForExistence(timeout: 10))
+    snapshot("32-Review")
+    apply.tap()
+    let ok = app.alerts.buttons["OK"].firstMatch
+    XCTAssertTrue(ok.waitForExistence(timeout: 10))
+    ok.tap()
+    app.navigationBars["Import & Export"].buttons.firstMatch.tap()
+    let saved = app.descendants(matching: .any).matching(identifier: "session-Upper Day").firstMatch
+    XCTAssertTrue(saved.waitForExistence(timeout: 10))
+    XCTAssertFalse(
+      app.descendants(matching: .any).matching(identifier: "session-Lower Day").firstMatch.exists)
+    saved.tap()
+    XCTAssertTrue(app.navigationBars["Upper Day"].waitForExistence(timeout: 10))
+    snapshot("33-History")
   }
   @MainActor
   func testHistoryToNextRoutine() {

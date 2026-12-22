@@ -306,7 +306,7 @@ struct SessionLink: View {
             + " · \(session.completed) sets"
         ).font(.subheadline).foregroundStyle(palette.muted)
       }.card()
-    }.buttonStyle(.plain)
+    }.buttonStyle(.plain).accessibilityIdentifier("session-" + session.name)
   }
 }
 struct SessionSummary: View {

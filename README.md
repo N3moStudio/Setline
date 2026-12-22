@@ -32,6 +32,42 @@ The repository includes compiled exercise artwork and the library JSON. The iPho
 
 ## Import and sharing
 
+### Workouts logged in ChatGPT
+
+1. Open **Profile → Import & Export → Paste Workout History**. Tap **Copy ChatGPT Prompt**. Paste it into the conversation where you recorded your workouts and add the dates you want.
+2. Paste the JSON reply into Setline and tap **Review**. You can also use **Choose File** for a saved JSON or CSV file. Setline reads the text locally and never requests access to your conversations.
+3. Open **Choose workouts & dates** to select sessions, correct dates and times, and check the exercises, sets and notes. Choosing a subset leaves unrelated library items and routines out of the import. Moving a session preserves its duration.
+4. **Keep pins for next time** adds distinct pinned reminders to the exercise without deleting existing ones. Turn it off to keep pins in the imported history only. Workout notes stay with the session. Exercise notes stay with that exercise on that day. Set comments appear as exercise notes labeled with the set number.
+5. Tap **Import Changes**. Find the workouts under **Profile → Calendar** or in your workout history. The importer skips existing workout IDs and sessions with the same name and start time. Give same-name workouts on one date different times in the review.
+
+Dates use `YYYY-MM-DD` in local time. A missing time defaults to noon. A missing duration adds zero training minutes. A time with a UTC offset in the original Setline CSV keeps its absolute timestamp. Optional fields can be omitted. The following example contains fictional data.
+
+```json
+{
+  "workouts": [{
+    "date": "2026-03-14",
+    "time": "18:30",
+    "durationMinutes": 45,
+    "name": "Upper Day",
+    "unit": "lb",
+    "note": "Trained after work.",
+    "exercises": [{
+      "name": "Flat Barbell Bench Press",
+      "notes": ["Last set felt heavy."],
+      "pinnedNotes": ["Keep shoulder blades together."],
+      "sets": [
+        {"weight": 95, "reps": 8, "type": "warmup"},
+        {"weight": 115, "reps": 6, "rpe": 9.5, "note": "Paused the last rep."}
+      ]
+    }]
+  }]
+}
+```
+
+For a dated CSV, use one row per completed set. Use Date, Workout, Exercise and the appropriate numeric fields from Weight, Unit, Reps, Seconds and Meters. Specify lb or kg with Weight. Optional columns include Time, Duration minutes, Set, Set type, RPE, Workout note, Exercise note, Pinned note and Set note. Repeat the same workout, date and time on its rows.
+
+### Files and backups
+
 Open **Settings → Import & Export** to choose a UTF-8 Hevy workout CSV, Setline workout CSV, library spreadsheet saved as CSV or TSV, or a Setline JSON export up to 32 MB. The preview lists additions, changes and skipped duplicates. Confirm to merge. Exercise IDs and names link to the library. Existing notes are preserved. Updates to matching exercise definitions require the update toggle. Empty rest defaults can be filled from the file. Check automatically matched exercises after importing a new library.
 
 For library CSV use Exercise, Category, Target, Equipment and Track columns. Export the current library for a template with optional IDs, search aliases, secondary muscles, rest duration, pinned cues and illustration IDs. For multiple notes, the first entry stays in its original CSV column. The remaining entries use JSON arrays in the additional note columns. The JSON format also supports routines with linked exercises and full set targets.

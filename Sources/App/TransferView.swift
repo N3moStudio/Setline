@@ -33,6 +33,10 @@ struct TransferView: View {
   @State private var scope = ExportScope.all
   @State private var includeNotes = false
   @State private var importing = false
+  @State private var pasting = false
+  @State private var pastedText = ""
+  @State private var choosingDays = false
+  @State private var selection = HistorySelection()
   @State private var reading = false
   @State private var package: SetlinePack?
   @State private var preview: ImportPlan?
@@ -56,6 +60,8 @@ struct TransferView: View {
     Form {
       if !single {
         Section {
+          Button("Paste Workout History", systemImage: "doc.on.clipboard") { pasting = true }
+            .accessibilityIdentifier("paste-workout-history").disabled(reading)
           Button("Choose File", systemImage: "square.and.arrow.down") { importing = true }.disabled(
             reading)
           if reading { ProgressView("Checking file…") }
@@ -63,13 +69,42 @@ struct TransferView: View {
           Text("Import")
         } footer: {
           Text(
-            "Choose a Hevy workout CSV, a Setline export or an exercise spreadsheet saved as CSV or TSV. Review the changes before importing."
+            "Paste dated workouts from ChatGPT or choose a Setline, Hevy, CSV or TSV file. Review dates and notes before saving."
           )
         }.listRowBackground(palette.surface)
         if let package {
           Section("Review import") {
-            Toggle("Update matching exercise IDs", isOn: $update)
-              .onChange(of: update) { _, _ in plan(package) }
+            if !package.workouts.isEmpty {
+              Button {
+                choosingDays = true
+              } label: {
+                HStack {
+                  Label("Choose workouts & dates", systemImage: "calendar")
+                  Spacer()
+                  Text(
+                    "\(package.workouts.count - selection.excluded.count) of \(package.workouts.count)"
+                  )
+                  .foregroundStyle(palette.muted)
+                  Image(systemName: "chevron.right").font(.caption)
+                }
+              }.accessibilityIdentifier("choose-dates")
+              if package.workouts.contains(where: {
+                $0.blocks.contains { $0.pinnedAtFinish?.nonBlank != nil }
+              }) {
+                Toggle(isOn: $selection.keepPins) {
+                  Text("Keep pins for next time")
+                  Text(
+                    "Adds new reminders without replacing your own. Each workout keeps its original notes either way."
+                  )
+                  .font(.footnote).foregroundStyle(palette.muted)
+                }
+                .onChange(of: selection.keepPins) { _, _ in plan(package) }
+              }
+            }
+            if selection.excluded.isEmpty && !package.exercises.isEmpty {
+              Toggle("Update matching exercise IDs", isOn: $update)
+                .onChange(of: update) { _, _ in plan(package) }
+            }
             if let preview {
               importSummary(preview)
               Button("Import Changes") { apply(package) }
@@ -79,35 +114,38 @@ struct TransferView: View {
           }.listRowBackground(palette.surface)
         }
       }
-      Section {
-        if let item = singleRoutine {
-          Text(item.name)
-        } else if let item = singleExercise {
-          Text(item.name)
-        } else {
-          Picker("Include", selection: $scope) {
-            ForEach(ExportScope.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-          }
-        }
-        Toggle("Include notes & instructions", isOn: $includeNotes)
-        Button("Save Setline File", systemImage: "doc.badge.arrow.up") { save(csv: false) }
-          .disabled(disabled)
-        if singleExercise != nil || (!single && scope.supportsCSV) {
-          Button("Save CSV", systemImage: "tablecells") { save(csv: true) }.disabled(disabled)
-        }
-      } header: {
-        Text("Export")
-      } footer: {
-        Text(
-          "Setline JSON preserves sets, exercise links and rest settings. Photos, body measurements and profile details stay private. For a full journal, use Backup and Restore."
-        )
-      }.listRowBackground(palette.surface)
-      if !single {
+      if package == nil {
         Section {
-          Button("Prepare Workout Review", systemImage: "text.document") { report = true }.disabled(
-            store.log.history.isEmpty)
+          if let item = singleRoutine {
+            Text(item.name)
+          } else if let item = singleExercise {
+            Text(item.name)
+          } else {
+            Picker("Include", selection: $scope) {
+              ForEach(ExportScope.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+          }
+          Toggle("Include notes & instructions", isOn: $includeNotes)
+          Button("Save Setline File", systemImage: "doc.badge.arrow.up") { save(csv: false) }
+            .disabled(disabled)
+          if singleExercise != nil || (!single && scope.supportsCSV) {
+            Button("Save CSV", systemImage: "tablecells") { save(csv: true) }.disabled(disabled)
+          }
+        } header: {
+          Text("Export")
         } footer: {
-          Text("Preview a report for ChatGPT. Nothing is sent automatically.")
+          Text(
+            "Setline JSON preserves sets, exercise links and rest settings. Photos, body measurements and profile details stay private. For a full journal, use Backup and Restore."
+          )
+        }.listRowBackground(palette.surface)
+        if !single {
+          Section {
+            Button("Prepare Workout Review", systemImage: "text.document") { report = true }
+              .disabled(
+                store.log.history.isEmpty)
+          } footer: {
+            Text("Preview a report for ChatGPT. Nothing is sent automatically.")
+          }
         }
       }
     }.pageSurface().navigationTitle(single ? "Export" : "Import & Export")
@@ -126,6 +164,18 @@ struct TransferView: View {
         if case let .failure(error) = result { notice = error.localizedDescription }
       }
       .sheet(isPresented: $report) { ReportView(workouts: store.log.history) }
+      .sheet(isPresented: $pasting) {
+        PasteWorkoutHistory(text: $pastedText) { accept($0) }
+      }
+      .sheet(isPresented: $choosingDays) {
+        if let package {
+          WorkoutDateReview(workouts: package.workouts, initial: selection) { draft in
+            selection = draft
+            if !draft.excluded.isEmpty { update = false }
+            plan(package)
+          }
+        }
+      }
       .alert(
         "Setline", isPresented: Binding(get: { !notice.isEmpty }, set: { if !$0 { notice = "" } })
       ) {
@@ -135,12 +185,18 @@ struct TransferView: View {
       }
   }
   @ViewBuilder private func importSummary(_ plan: ImportPlan) -> some View {
-    LabeledContent("New exercises", value: "\(plan.exercises.count)")
-    LabeledContent("Updated exercises & timers", value: "\(plan.edited.count)")
-    LabeledContent("New pinned notes", value: "\(plan.pinnedCount)")
-    LabeledContent("Routines", value: "\(plan.routines.count)")
-    LabeledContent("Completed workouts", value: "\(plan.workouts.count)")
-    LabeledContent("Completed sets", value: "\(plan.workouts.reduce(0){$0 + $1.completed})")
+    if !plan.workouts.isEmpty {
+      LabeledContent("Completed workouts", value: "\(plan.workouts.count)")
+      LabeledContent("Completed sets", value: "\(plan.workouts.reduce(0){$0 + $1.completed})")
+      if plan.workoutNotes > 0 { LabeledContent("Workout notes", value: "\(plan.workoutNotes)") }
+      if plan.exerciseNotes > 0 { LabeledContent("Exercise notes", value: "\(plan.exerciseNotes)") }
+    }
+    if plan.pinnedCount > 0 { LabeledContent("New pinned notes", value: "\(plan.pinnedCount)") }
+    if !plan.exercises.isEmpty { LabeledContent("New exercises", value: "\(plan.exercises.count)") }
+    if !plan.edited.isEmpty {
+      LabeledContent("Updated exercises & timers", value: "\(plan.edited.count)")
+    }
+    if !plan.routines.isEmpty { LabeledContent("Routines", value: "\(plan.routines.count)") }
     if !plan.routines.isEmpty || !plan.exercises.isEmpty || !plan.edited.isEmpty
       || !plan.workouts.isEmpty
     {
@@ -154,7 +210,7 @@ struct TransferView: View {
       }
     }
     Text(
-      "\(plan.matched) exercises matched. \(plan.skipped) duplicate routines or workouts skipped. Empty cues and rest defaults can be filled. Existing notes stay unchanged."
+      "\(plan.matched) exercises matched. \(plan.skipped) duplicate routines or workouts skipped. Existing notes stay unchanged."
     ).font(.footnote).foregroundStyle(palette.muted)
   }
   private func read(_ url: URL) throws {
@@ -172,8 +228,7 @@ struct TransferView: View {
         let incoming = try await Task.detached(priority: .userInitiated) {
           try SetlinePack.read(data, library: library)
         }.value
-        package = incoming
-        plan(incoming)
+        accept(incoming)
       } catch { notice = error.localizedDescription }
     }
   }
@@ -181,10 +236,17 @@ struct TransferView: View {
     package = nil
     preview = nil
     update = false
+    selection = HistorySelection()
+  }
+  private func accept(_ incoming: SetlinePack) {
+    reset()
+    package = incoming
+    plan(incoming)
   }
   private func plan(_ pack: SetlinePack) {
     do {
-      preview = try ImportPlan(pack, into: store.log, catalog: store.base, updateMatches: update)
+      preview = try ImportPlan(
+        pack, into: store.log, catalog: store.base, updateMatches: update, selection: selection)
     } catch {
       preview = nil
       notice = error.localizedDescription
@@ -192,11 +254,21 @@ struct TransferView: View {
   }
   private func apply(_ pack: SetlinePack) {
     do {
-      let next = try ImportPlan(pack, into: store.log, catalog: store.base, updateMatches: update)
+      let next = try ImportPlan(
+        pack, into: store.log, catalog: store.base, updateMatches: update, selection: selection)
+      guard next.changes > 0 else { return }
       try store.replaceJournal(next.applying(to: store.log))
       reset()
-      notice =
-        "Import complete. Added \(next.workouts.count) workouts, \(next.routines.count) routines and \(next.exercises.count) new exercises."
+      pastedText = ""
+      let counts = [
+        (next.workouts.count, "workout"), (next.routines.count, "routine"),
+        (next.exercises.count, "new exercise"), (next.edited.count, "exercise update"),
+        (next.pinnedCount, "pinned note"),
+      ]
+      let added = counts.compactMap { count, name in
+        count > 0 ? "\(count) " + name + (count == 1 ? "" : "s") : nil
+      }
+      notice = "Imported " + added.formatted(.list(type: .and)) + "."
     } catch { notice = error.localizedDescription }
   }
   private func save(csv: Bool) {
