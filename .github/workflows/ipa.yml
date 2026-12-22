@@ -1,0 +1,56 @@
+name: Package unsigned iPhone IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/ipa.yml]
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build Setline for physical iPhones
+        run: |
+          set -euo pipefail
+          for version in 26.6 26.5 26.4.1 26.3 26.2 26.1.1 26.0.1; do
+            if [[ -d "/Applications/Xcode_${version}.app" ]]; then
+              export DEVELOPER_DIR="/Applications/Xcode_${version}.app/Contents/Developer"
+              break
+            fi
+          done
+          xcodebuild -version
+          python3 Tools/check.py
+          xcodebuild -project Setline.xcodeproj -scheme Setline -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/BuildData" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Verify and package the device build for signing
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          mkdir Payload
+          app=Payload/Setline.app
+          ditto --norsrc --noextattr BuildData/Build/Products/Release-iphoneos/Setline.app "$app"
+          test -x "$app/Setline"
+          test -s "$app/Assets.car"
+          test -s "$app/catalog.json"
+          test "$(plutil -extract DTPlatformName raw "$app/Info.plist")" = iphoneos
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = studio.n3mo.setline
+          xcrun lipo "$app/Setline" -verify_arch arm64
+          xcrun vtool -show-build "$app/Setline"
+          /usr/bin/zip -qryX Setline-unsigned.ipa Payload
+          unzip -tq Setline-unsigned.ipa
+          shasum -a 256 Setline-unsigned.ipa
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Setline-unsigned-iphoneos
+          path: ${{ runner.temp }}/Setline-unsigned.ipa
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
