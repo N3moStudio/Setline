@@ -26,9 +26,10 @@ struct WorkoutSheet: View {
   var body: some View {
     NavigationStack {
       if let session = store.log.current {
+        let sessionCursor = NoteCursor(block: nil, note: session.id)
         ScrollView {
           VStack(alignment: .leading, spacing: 15) {
-            if showingWorkoutNote || session.note?.nonBlank != nil {
+            if showingWorkoutNote || noteFocus == sessionCursor || session.note?.nonBlank != nil {
               HStack(alignment: .firstTextBaseline) {
                 Image(systemName: "note.text").foregroundStyle(palette.muted)
                 TextField(
@@ -37,7 +38,14 @@ struct WorkoutSheet: View {
                     get: { store.log.current?.note ?? "" },
                     set: { store.log.setSessionNote($0, sessionID: session.id) }), axis: .vertical
                 )
+                .focused($noteFocus, equals: sessionCursor)
                 .font(.body).accessibilityIdentifier("workout-note")
+                .onAppear {
+                  if showingWorkoutNote { noteFocus = sessionCursor }
+                }
+                .onChange(of: noteFocus) { previous, next in
+                  if previous == sessionCursor, next != sessionCursor { showingWorkoutNote = false }
+                }
               }
             }
             if let id = session.routineID,
@@ -96,8 +104,14 @@ struct WorkoutSheet: View {
                 "Workout note",
                 systemImage: session.note?.nonBlank == nil ? "note.text.badge.plus" : "note.text"
               ) {
-                showingWorkoutNote.toggle()
-              }
+                if noteFocus == sessionCursor {
+                  noteFocus = nil
+                } else if session.note?.nonBlank != nil {
+                  noteFocus = sessionCursor
+                } else {
+                  showingWorkoutNote = true
+                }
+              }.accessibilityIdentifier("edit-workout-note")
 
               Button("Rest Timer", systemImage: "timer") { route = .rest(nil) }
             }

@@ -121,6 +121,8 @@ final class NavigationTests: XCTestCase {
     effort.tap()
     XCTAssertTrue(app.buttons["effort-clear"].waitForExistence(timeout: 10))
     app.buttons["effort-clear"].tap()
+    XCTAssertTrue(effort.waitForExistence(timeout: 10))
+    XCTAssertEqual(effort.value as? String, "Not set")
     let note = app.buttons["exercise-note"].firstMatch
     XCTAssertTrue(note.waitForExistence(timeout: 10))
     note.tap()
@@ -145,6 +147,15 @@ final class NavigationTests: XCTestCase {
     if keyboardDone.exists && keyboardDone.isHittable { keyboardDone.tap() }
     XCTAssertTrue(pinned.exists && box.exists)
     snapshot("28-Inline")
+    let workoutNote = app.buttons["edit-workout-note"].firstMatch
+    workoutNote.tap()
+    let overall = app.descendants(matching: .any).matching(identifier: "workout-note").firstMatch
+    XCTAssertTrue(overall.waitForExistence(timeout: 10))
+    overall.typeText("Morning training.")
+    if keyboardDone.exists && keyboardDone.isHittable { keyboardDone.tap() }
+    XCTAssertEqual(overall.value as? String, "Morning training.")
+    XCTAssertEqual(pinned.value as? String, "Keep shoulder blades together.")
+    XCTAssertEqual(box.value as? String, "Last set felt smooth.")
   }
   @MainActor
   func testSetupAndAppearance() {
