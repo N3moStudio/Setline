@@ -26,6 +26,8 @@
 		84FA7F4020588B9F08E7EF3E /* Routines.swift in build */ = {isa = PBXBuildFile; fileRef = 4AF1ECEFC5906B0E86E1A691; };
 		317BDF365064CEBB6FFF6FBD /* SetlineApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/SetlineApp.swift"; sourceTree = "<group>"; };
 		0ED61DE72FD3A1F918F65F9E /* SetlineApp.swift in build */ = {isa = PBXBuildFile; fileRef = 317BDF365064CEBB6FFF6FBD; };
+		A692898D4BC00D85278FB424 /* SetupPager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/SetupPager.swift"; sourceTree = "<group>"; };
+		485ADAF03E7EB5FA6BB3EBE1 /* SetupPager.swift in build */ = {isa = PBXBuildFile; fileRef = A692898D4BC00D85278FB424; };
 		B44C4E6EEC2744A126EA15D7 /* TrainingInsights.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/TrainingInsights.swift"; sourceTree = "<group>"; };
 		CD2FAF3CCCCA07C35992B28C /* TrainingInsights.swift in build */ = {isa = PBXBuildFile; fileRef = B44C4E6EEC2744A126EA15D7; };
 		0F3E6C3738032C31008B887B /* TransferView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/TransferView.swift"; sourceTree = "<group>"; };
@@ -83,6 +85,7 @@
 				11C662762C70A5A7EF7347E1,
 				4AF1ECEFC5906B0E86E1A691,
 				317BDF365064CEBB6FFF6FBD,
+				A692898D4BC00D85278FB424,
 				B44C4E6EEC2744A126EA15D7,
 				0F3E6C3738032C31008B887B,
 				4C644756450DB82DD47CE589,
@@ -118,6 +121,7 @@
 				21F3710780541B6AE407A2BB,
 				84FA7F4020588B9F08E7EF3E,
 				0ED61DE72FD3A1F918F65F9E,
+				485ADAF03E7EB5FA6BB3EBE1,
 				CD2FAF3CCCCA07C35992B28C,
 				EE2E7C1A9085D0D4FA54487F,
 				4E5D617C39DEE899D900A183,

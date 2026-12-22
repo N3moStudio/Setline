@@ -2,12 +2,13 @@ import XCTest
 
 final class NavigationTests: XCTestCase {
   @MainActor
-  private func launch(onboarding: Bool = false) -> XCUIApplication {
+  private func launch(onboarding: Bool = false, importing: String? = nil) -> XCUIApplication {
     continueAfterFailure = false
     let app = XCUIApplication()
     app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
     app.launchEnvironment["SETLINE_TEST_JOURNAL"] = UUID().uuidString
     if onboarding { app.launchEnvironment["SETLINE_ONBOARD"] = "1" }
+    if let importing { app.launchEnvironment["SETLINE_TEST_IMPORT"] = importing }
     app.launch()
     return app
   }
@@ -174,6 +175,85 @@ final class NavigationTests: XCTestCase {
     transfer.tap()
     XCTAssertTrue(app.navigationBars["Import & Export"].waitForExistence(timeout: 10))
     snapshot("21-Transfer")
+  }
+  @MainActor
+  func testHistoryToNextRoutine() {
+    var csv =
+      "title,start_time,end_time,exercise_title,exercise_notes,set_index,set_type,weight_lbs,reps,rpe\n"
+    let anchor = Date.now.addingTimeInterval(-6000)
+    for n in 0..<12 {
+      let start = anchor.addingTimeInterval(-Double(n) * 7 * 86400)
+      let end = start.addingTimeInterval(Double(23 + (n * 13) % 44) * 60)
+      let times = start.ISO8601Format() + "," + end.ISO8601Format()
+      for j in 0..<3 {
+        csv +=
+          "Studio Session,\(times),Bench Press (Barbell),,\(j),normal,\(90-n*5),\(10-j),\(7+j)\n"
+        if j == 2 {
+          csv += "Studio Session,\(times),Bicep Curl (Dumbbell),,0,normal,20,12,7\n"
+        }
+      }
+    }
+    let stamp = anchor.ISO8601Format()
+    csv +=
+      "TEMPLATE - Studio Session - NOT COMPLETED,\(stamp),\(stamp),Bench Press (Barbell),Pause briefly on each rep.,0,normal,0,10,\n"
+    let app = launch(importing: csv)
+    XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 25))
+    app.tabBars.buttons["Profile"].tap()
+    XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 10))
+    snapshot("22-Progress")
+    let stats = app.descendants(matching: .any).matching(identifier: "statistics").firstMatch
+    XCTAssertTrue(stats.waitForExistence(timeout: 10))
+    stats.tap()
+    XCTAssertTrue(app.navigationBars["Statistics"].waitForExistence(timeout: 10))
+    snapshot("23-Muscles")
+    app.tabBars.buttons["Routines"].tap()
+    let start = app.buttons["start-Upper Day"]
+    XCTAssertTrue(start.waitForExistence(timeout: 10))
+    start.tap()
+    let first = app.buttons["Select RPE"].firstMatch
+    XCTAssertTrue(first.waitForExistence(timeout: 12))
+    snapshot("24-Previous")
+    let minimize = app.buttons["Minimize"].firstMatch
+    XCTAssertTrue(minimize.waitForExistence(timeout: 10))
+    minimize.tap()
+    app.tabBars.buttons["Home"].tap()
+    let resume = app.buttons["resume-workout"].firstMatch
+    XCTAssertTrue(resume.waitForExistence(timeout: 10))
+    resume.tap()
+    XCTAssertTrue(first.waitForExistence(timeout: 10))
+  }
+  @MainActor
+  func testExploreAndCreate() {
+    let app = launch()
+    XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 25))
+    app.tabBars.buttons["Routines"].tap()
+    let create = app.buttons["new-routine"].firstMatch
+    XCTAssertTrue(create.waitForExistence(timeout: 10))
+    create.tap()
+    let field = app.textFields["routine-title"]
+    XCTAssertTrue(field.waitForExistence(timeout: 10))
+    field.tap()
+    field.typeText("Travel Day")
+    let add = app.buttons["routine-add"].firstMatch
+    XCTAssertTrue(add.waitForExistence(timeout: 10))
+    add.tap()
+    let first = app.buttons["pick-45-bench-back-extension"]
+    XCTAssertTrue(first.waitForExistence(timeout: 10))
+    snapshot("25-Select")
+    first.tap()
+    let accept = app.buttons["add-selected"].firstMatch
+    XCTAssertTrue(accept.waitForExistence(timeout: 10))
+    accept.tap()
+    let save = app.buttons["save-routine"].firstMatch
+    XCTAssertTrue(save.waitForExistence(timeout: 10))
+    snapshot("26-Edit")
+    save.tap()
+    XCTAssertTrue(app.buttons["start-Travel Day"].waitForExistence(timeout: 10))
+    let explore = app.descendants(matching: .any).matching(identifier: "explore-routines")
+      .firstMatch
+    explore.tap()
+    XCTAssertTrue(app.navigationBars["Explore Routines"].waitForExistence(timeout: 10))
+    snapshot("27-Explore")
   }
   @MainActor
   private func snapshot(_ title: String) {

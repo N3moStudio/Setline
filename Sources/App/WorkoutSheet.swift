@@ -18,6 +18,7 @@ struct WorkoutSheet: View {
   @Environment(\.palette) private var palette
   @Environment(Store.self) var store
   @Environment(\.dismiss) var dismiss
+  @Environment(\.dynamicTypeSize) private var type
   @State private var route: EditorRoute?
   @State private var end = false
   @State private var discard = false
@@ -156,7 +157,7 @@ struct WorkoutSheet: View {
         Button("Note", systemImage: "note.text.badge.plus") {
           route = .notes(session.id, block, false)
         }.accessibilityIdentifier("exercise-note")
-      }.buttonStyle(.bordered).controlSize(.small)
+      }.buttonStyle(.bordered).controlSize(.regular)
       if store.log.settings.showNotes {
         if let cue = store.log.notes[block.exercise.id]?.nonBlank {
           Button {
@@ -184,7 +185,7 @@ struct WorkoutSheet: View {
           }.frame(maxWidth: .infinity, alignment: .leading)
         }.font(.caption)
       }
-      SetHeading(metric: block.exercise.metric)
+      if !type.isAccessibilitySize { SetHeading(metric: block.exercise.metric) }
       ForEach(block.sets) { entry in
         let index = block.sets.prefix { $0.id != entry.id }.filter { !$0.warmup }.count
         SetRow(
@@ -274,15 +275,15 @@ private struct SetHeading: View {
   @Environment(Store.self) var store
   let metric: Metric
   var body: some View {
-    HStack(spacing: 5) {
-      Text("SET").frame(width: 26)
-      Text("PREVIOUS").frame(width: 68)
+    HStack(spacing: 4) {
+      Text("SET").frame(width: 44)
+      Text("PREVIOUS").frame(width: 58)
       if metric.weight { Text(store.unit.rawValue.uppercased()).frame(maxWidth: .infinity) }
       if metric.distance { Text("M").frame(maxWidth: .infinity) }
       if metric.repsRequired { Text("REPS").frame(maxWidth: .infinity) }
       if metric.timeRequired { Text("SEC").frame(maxWidth: .infinity) }
-      Text("RPE").frame(width: 38)
-      Image(systemName: "checkmark").frame(width: 35)
+      Text("RPE").frame(width: 44)
+      Image(systemName: "checkmark").frame(width: 44)
     }.font(.caption2.weight(.medium)).lineLimit(1).minimumScaleFactor(0.65).foregroundStyle(
       palette.muted)
   }
@@ -290,6 +291,7 @@ private struct SetHeading: View {
 private struct SetRow: View {
   @Environment(\.palette) private var palette
   @Environment(Store.self) var store
+  @Environment(\.dynamicTypeSize) private var type
   @Binding var entry: Entry
   let block: UUID
   let metric: Metric
@@ -300,7 +302,11 @@ private struct SetRow: View {
   @State private var adjusting = false
   var body: some View {
     let unit = store.unit
-    HStack(spacing: 5) {
+    let layout =
+      type.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+      : AnyLayout(HStackLayout(spacing: 4))
+    layout {
       Menu {
         if !entry.done && entry.started == nil {
           Button("Adjust Values", systemImage: "slider.horizontal.3") {
@@ -322,16 +328,28 @@ private struct SetRow: View {
           }
         }
       } label: {
-        Text(entry.type == .normal ? String(number) : String(entry.type.title.prefix(1)))
-          .font(.subheadline.bold()).frame(width: 26, height: 44).background(
-            palette.raised, in: RoundedRectangle(cornerRadius: 7))
+        Text(
+          type.isAccessibilitySize
+            ? "Set \(number) · " + entry.type.title
+            : (entry.type == .normal ? String(number) : String(entry.type.title.prefix(1)))
+        )
+        .font(.subheadline.bold()).frame(minWidth: 44, minHeight: 44).background(
+          palette.raised, in: RoundedRectangle(cornerRadius: 7))
       }
-      PreviousSetButton(previous: previous, entry: $entry).frame(width: 68)
+      PreviousSetButton(previous: previous, entry: $entry).frame(
+        width: type.isAccessibilitySize ? nil : 58)
       Group {
         if metric.weight {
           field(
             unit.rawValue,
-            Binding(get: { unit.display(entry.kg) }, set: { entry.kg = unit.kilos($0) }))
+            Binding(
+              get: { unit.display(entry.kg) },
+              set: {
+                if (0...9_999_999).contains($0) {
+                  entry.kg = unit.kilos($0)
+                  entry.zeroLoad = nil
+                }
+              }))
         }
         if metric.distance { field("m", $entry.meters) }
         if metric.repsRequired {
@@ -355,7 +373,7 @@ private struct SetRow: View {
           } else {
             Image(systemName: "gauge.with.needle").font(.callout)
           }
-        }.frame(width: 38, height: 44).background(
+        }.frame(minWidth: 44, minHeight: 44).background(
           palette.raised, in: RoundedRectangle(cornerRadius: 8))
       }.buttonStyle(.plain).accessibilityLabel("Select RPE")
       Button {
@@ -363,7 +381,7 @@ private struct SetRow: View {
         store.log.mark(block, entry.id)
       } label: {
         Image(systemName: entry.done ? "checkmark.circle.fill" : "checkmark.circle").font(.title2)
-          .foregroundStyle(entry.done ? Color.green : palette.muted).frame(width: 35, height: 44)
+          .foregroundStyle(entry.done ? Color.green : palette.muted).frame(width: 44, height: 44)
       }.accessibilityLabel(entry.done ? "Undo set" : "Complete set").disabled(
         !entry.valid(for: metric) && !entry.done)
     }.background(
@@ -380,6 +398,7 @@ private struct SetRow: View {
   private func field(_ title: String, _ value: Binding<Double>, integer: Bool = false) -> some View
   {
     HStack(spacing: 2) {
+      if type.isAccessibilitySize { Text(title).foregroundStyle(palette.muted) }
       TextField(
         "0",
         value: Binding<Double?>(
@@ -417,7 +436,13 @@ struct AdjustSet: View {
         }
         if metric.weight {
           let weight = Binding<Double>(
-            get: { unit.display(entry.kg) }, set: { entry.kg = unit.kilos($0) })
+            get: { unit.display(entry.kg) },
+            set: {
+              if (0...9_999_999).contains($0) {
+                entry.kg = unit.kilos($0)
+                entry.zeroLoad = nil
+              }
+            })
           TextField(
             "Weight in " + unit.rawValue, value: weight,
             format: .number.precision(.fractionLength(0...2))

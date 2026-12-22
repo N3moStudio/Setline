@@ -236,7 +236,7 @@ struct Statistics: View {
         }.foregroundStyle(palette.muted)
         if kind == .volume {
           Text(metric.rawValue + " · " + breakdown.rawValue).font(.caption).foregroundStyle(
-            .secondary)
+            palette.muted)
         }
         if kind == .records {
           let best = store.log.bests(target)

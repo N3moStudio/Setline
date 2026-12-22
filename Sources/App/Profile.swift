@@ -67,11 +67,7 @@ struct ProfileEditor: View {
           case .photo:
             Text("Choose a photo for your profile on this iPhone, or continue without one.")
               .foregroundStyle(palette.muted)
-            if active {
-              photoButton
-            } else {
-              Portrait(bytes: avatar, size: 100).frame(maxWidth: .infinity)
-            }
+            photoButton.allowsHitTesting(active)
           case .unit:
             Text("You can switch units at any time in Settings.").foregroundStyle(palette.muted)
             VStack(spacing: 0) {

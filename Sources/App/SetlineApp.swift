@@ -42,8 +42,10 @@ struct Root: View {
       if store.log.profileName == nil {
         ProfileEditor(onboarding: true).transition(.opacity)
       } else {
-        #if compiler(>=6.2)
-          if #available(iOS 26, *) {
+        #if compiler(>=6.2.1)
+          if #available(iOS 26.1, *) {
+            tabs.tabViewBottomAccessory(isEnabled: store.log.current != nil) { accessory }
+          } else if #available(iOS 26, *) {
             tabs.tabViewBottomAccessory { accessory }
           } else {
             legacy(tabs)
@@ -183,6 +185,13 @@ final class Store {
           ProcessInfo.processInfo.environment["SETLINE_ONBOARD"] == nil
         {
           log.profileName = "Alex"
+          if let csv = ProcessInfo.processInfo.environment["SETLINE_TEST_IMPORT"],
+            log.history.isEmpty
+          {
+            let pack = try SetlinePack.read(Data(csv.utf8), library: base)
+            let plan = try ImportPlan(pack, into: log, catalog: base)
+            log = plan.applying(to: log)
+          }
         }
       #endif
     } catch {

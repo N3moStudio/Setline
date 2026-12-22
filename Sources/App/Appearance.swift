@@ -91,7 +91,6 @@ struct AppearanceView: View {
 
 struct ThemeChoices: View {
   @AppStorage("setline.theme") private var selected = "setline"
-  @AppStorage("setline.display") private var mode = DisplayChoice.suggested
   @Environment(\.palette) private var palette
   @Environment(\.dynamicTypeSize) private var type
   var body: some View {

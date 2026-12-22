@@ -69,7 +69,7 @@ def compile_one(line):
         write_to=str(OUT / "Art" / (key + ".png")),
     )
     aliases = [term.strip() for group in rest for term in group.split(",")]
-    return dict(
+    item = dict(
         id=key,
         name=display,
         category=GROUP[category],
@@ -80,6 +80,19 @@ def compile_one(line):
         metric=LOG[mode],
         aliases=aliases,
     )
+    name = display.lower()
+    if muscle == "chest" and any(term in name for term in ["press", "push-up", "dip"]):
+        item["secondary"] = ["Shoulders", "Triceps"]
+    elif muscle == "shoulders" and "press" in name:
+        item["secondary"] = ["Triceps"]
+    elif muscle == "back" and any(term in name for term in ["row", "pull-up", "pulldown", "chin-up"]):
+        item["secondary"] = ["Biceps", "Lats"]
+    elif category == "L" and muscle != "glutes":
+        if any(term in name for term in ["squat", "lunge", "leg press"]):
+            item["secondary"] = ["Glutes"]
+        elif "deadlift" in name:
+            item["secondary"] = ["Glutes", "Lower back"]
+    return item
 
 
 if __name__ == "__main__":

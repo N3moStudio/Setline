@@ -27,7 +27,7 @@ struct MovementLabel: View {
       VStack(alignment: .leading, spacing: 2 + spacing.extraTextSpacing) {
         Text(exercise.name).font(.body.weight(.medium)).foregroundStyle(palette.text)
         Text(exercise.category + " · " + exercise.equipment).font(.footnote).foregroundStyle(
-          .secondary)
+          palette.muted)
       }.multilineTextAlignment(.leading)
     }
   }

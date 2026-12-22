@@ -170,6 +170,7 @@ struct MonthGrid: View {
 }
 
 struct CalendarScreen: View {
+  @Environment(\.palette) private var palette
   @Environment(Store.self) var store
   @State var date: Date
   @State private var showAll = false
@@ -219,7 +220,7 @@ struct CalendarScreen: View {
             VStack(alignment: .leading, spacing: 10) {
               Text(s.name).font(.headline)
               Text(s.start, format: .dateTime.month().day().hour().minute()).foregroundStyle(
-                .secondary)
+                palette.muted)
               HStack {
                 Button("Start Workout") {
                   store.log.current = s.repeated(at: .now)

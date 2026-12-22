@@ -2,32 +2,41 @@
 
 # Setline
 
-An iPhone workout log with two tabs, Workout and Progress. Start a session, add exercises in the order you want, and check off sets as you go. Repeat a completed session from history. Setline works without an account.
+An iPhone training journal that works without an account. **Home** starts a quick workout, **Routines** saves repeatable sessions, and **Profile** keeps your stats, measurements and workout history together.
 
-## Design previews
+## First run
 
-These are design mockups. The exercise illustrations and names come from the bundled library. The simulator renders system controls using the installed iOS version.
-
-| Workout and Progress | Exercise library and notes |
-| --- | --- |
-| ![Workout and Progress design previews](Design/Workout.png) | ![Exercise picker and details](Design/Library.png) |
+Choose an optional name and photo, select pounds or kilograms, then pick your colors. Setline’s original sky blue and black are the default. Under **Settings → Appearance**, try any of nine additional themes in light or dark mode. The seven-position size slider starts at Ultra compact. Reset to Standard changes only the size. System accessibility categories pass through unchanged.
 
 ## Run
 
-Open [Setline.xcodeproj](Setline.xcodeproj) in Xcode 16 or newer. Select the **Setline** scheme and an iPhone simulator running iOS 17 or newer. For a physical iPhone, choose your development team and an available bundle identifier in Signing & Capabilities.
+Open [Setline.xcodeproj](Setline.xcodeproj) in Xcode 26 or newer. Select the **Setline** scheme and an iPhone simulator running iOS 17 or newer. For a physical iPhone, choose your development team and an available bundle identifier in Signing & Capabilities.
 
 The repository includes compiled exercise artwork and the library JSON. The iPhone target uses Apple frameworks and has no external package dependencies. The Swift package in the root is for testing the platform-independent model.
 
 ## Features in this build
 
+- Start Upper Day or Full Body A, edit set targets and exercise order, or choose from 37 customizable sample sessions. These are single-session examples with no automatic weekly progression. Save a finished workout as a routine or schedule a routine from Calendar.
 - Browse 507 illustrated movements by name, muscle, equipment, category or alias. Add an exercise or edit its name, illustration, notes and tracking defaults. Try searching for RDL.
 - Track reps, weight and reps, time, distance and time, weight and distance, or weight and time. Set separate warm-up and working rest durations. Tap a set number to adjust values, mark it as a warm-up or remove it. For timed sets, enter a target or start with a blank field to count up. Check off a completed set and use Finish to save.
+- Check previous working sets and RPE. Tap a previous performance to use its weight and rep values. For a quick workout the exercise starts with up to three previous working sets. Add Set recalls the next one when available. A fresh set never carries over an effort rating.
+- Pin a note for the next time you use an exercise. Add a separate note to a single block or a whole workout. Historical notes keep the pinned cue as it was when you finished.
 - Minimize and resume the current session. Schedule a named workout, view monthly history, or start another copy of a past workout. Scheduled items appear in Calendar.
-- Customize six Progress sections. Review estimated one-rep max, volume by exercise or target, sets by muscle group, and personal records from 1 to 20 reps. Record body measurements and compare photos selected from the photo library.
+- Open Profile → Statistics for a weekly muscle map, distribution charts, main lifts and a monthly report. Customize six additional sections. Review estimated one-rep max, volume by exercise or target, sets by muscle group, and personal records from 1 to 20 reps. Record body measurements and compare photos selected from the photo library.
 - Choose pounds or kilograms and inches or centimeters. Distances are in meters. Each saved workout keeps its weight unit when you change the display setting.
 - Add a gym under Settings → Equipment. Select its bar and available plate sizes. See plates per side for your next barbell set or use the plate calculator in the exercise menu.
 - Turn on optional local notifications for rest and scheduled workouts. Notifications require permission. Setline requests it only when you turn on a reminder.
 - Save a manual journal backup to Files, restore a Setline backup with confirmation, or export completed sets to CSV.
+
+## Import and sharing
+
+Open **Settings → Import & Export** to choose a UTF-8 Hevy workout CSV, Setline workout CSV, library spreadsheet saved as CSV or TSV, or a Setline JSON export up to 32 MB. The preview lists additions, changes and skipped duplicates. Confirm to merge. Exercise IDs and names link to the library. Existing notes are preserved. Updates to matching exercise definitions require the update toggle. Empty rest defaults can be filled from the file. Check automatically matched exercises after importing a new library.
+
+For library CSV use Exercise, Category, Target, Equipment and Track columns. Export the current library for a template with optional IDs, search aliases, secondary muscles, rest duration, pinned cues and illustration IDs. The JSON format also supports routines with linked exercises and full set targets.
+
+Hevy rows explicitly named “TEMPLATE - Name - NOT COMPLETED” become routines, keeping their placeholder sets out of history. Template cues supply missing pinned notes. Rest durations in those cues can become exercise defaults. Imported zero-weight sets can retain their reps without contributing to strength records. Dates without an offset use the device’s local time zone.
+
+Use a workout’s review action or the full-history review to preview text you can copy, save or share with ChatGPT. Notes are opt-in for these reports and portable exports. Nothing is sent to an AI service automatically.
 
 ## Calculation and storage choices
 
@@ -35,7 +44,7 @@ Completed working sets count toward charts. Weight-based volume sums load multip
 
 The journal and selected photo copies live in the application’s private storage. Keep a backup before removing the app. The JSON backup includes measurements, workouts and notes in readable form. Save it to a private location, such as your own iCloud Drive. The app validates the backup before a confirmed restore replaces the journal. Photos and notification preferences stay on the current device. CSV weights use kilograms.
 
-This version has no Health integration, automatic iCloud sync, third-party history import, Live Activities or program builder. The timers use timestamps so time spent outside the app counts. Notification delivery depends on iPhone settings.
+This build has no Health integration, automatic iCloud sync, live service connections or public leaderboards. The timers use timestamps so time spent outside the app counts. Notification delivery depends on iPhone settings.
 
 ## Verify
 
@@ -53,4 +62,9 @@ The first two checks work on Linux with Python 3 and Swift 5.9 or newer. The las
 
 [Tools/catalog.txt](Tools/catalog.txt) defines the exercise names, aliases, categories, targets, equipment and illustrations. [Tools/illustrate.py](Tools/illustrate.py) draws the pictograms. To regenerate them with Python and CairoSVG installed, run `python3 Tools/build.py` followed by `python3 Tools/check.py`. Bundled IDs are derived from the display names at generation time. Preserve existing IDs when migrating a released library. In-app edits retain the original IDs.
 
-The mockups use [Lucide](Design/Lucide-LICENSE.txt) and [Inter](Design/Inter-LICENSE.txt). The native app uses SF Symbols and system text.
+The original concept images in Design predate the current three tabs. Those mockups use [Lucide](Design/Lucide-LICENSE.txt) and [Inter](Design/Inter-LICENSE.txt). The native app uses SF Symbols and system text.
+
+
+## Presentation credits
+
+Theme palettes, interface sizing and onboarding presentation are based on Elsepin by N3mo Studio. The [MIT notice](Resources/Credits/Elsepin-MIT.txt) and [Elsepin Source License](Resources/Credits/Elsepin-Source-License.txt) are bundled under Settings → Credits. The latter includes a restriction on paid distribution of covered additions.

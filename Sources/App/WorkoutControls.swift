@@ -119,46 +119,54 @@ struct EffortPicker: View {
   @Environment(\.palette) private var palette
   @Environment(\.dismiss) var dismiss
   @Binding var entry: Entry
+  @Environment(\.dynamicTypeSize) private var type
   @State private var rating = 0.0
   var body: some View {
-    VStack(spacing: 14) {
-      Text(rating == 0 ? "–" : display(rating)).font(
-        .system(size: 49, weight: .bold, design: .rounded)
-      ).monospacedDigit()
-      Text("Select RPE").font(.headline)
-      Text("Slide or tap to rate your effort").foregroundStyle(palette.muted).font(.subheadline)
-      Slider(value: $rating, in: 0...10, step: 0.5).onChange(of: rating) { _, n in
-        if n == 0.5 { rating = 1 }
-      }
-      HStack(spacing: 3) {
-        ForEach([6.0, 7, 7.5, 8, 8.5, 9, 9.5, 10], id: \.self) { score in
-          Button {
-            rating = score
-          } label: {
-            Text(display(score)).font(.subheadline.weight(.medium)).minimumScaleFactor(0.7).frame(
-              maxWidth: .infinity, minHeight: 40
-            )
-            .background(
-              rating == score ? palette.accent : palette.raised,
-              in: RoundedRectangle(cornerRadius: 9))
-          }.buttonStyle(.plain).accessibilityIdentifier("effort-" + String(score))
+    ScrollView {
+      VStack(spacing: 14) {
+        Text(rating == 0 ? "–" : display(rating)).font(
+          .system(size: 49, weight: .bold, design: .rounded)
+        ).monospacedDigit()
+        Text("Select RPE").font(.headline)
+        Text("Slide or tap to rate your effort").foregroundStyle(palette.muted).font(.subheadline)
+        Slider(value: $rating, in: 0...10, step: 0.5).onChange(of: rating) { _, n in
+          if n == 0.5 { rating = 1 }
         }
-      }
-      HStack {
-        Button("Clear") {
-          entry.rpe = nil
-          dismiss()
-        }.padding(.horizontal)
-        Button {
-          entry.rpe = rating == 0 ? nil : rating
-          dismiss()
-        } label: {
-          Label("Done", systemImage: "checkmark").font(.headline).frame(
-            maxWidth: .infinity, minHeight: 48
-          ).background(Color.green, in: Capsule())
-        }.buttonStyle(.plain).accessibilityIdentifier("effort-save")
-      }
-    }.padding().onAppear { rating = entry.rpe ?? 0 }.presentationDetents([.height(365), .medium])
+        LazyVGrid(
+          columns: Array(
+            repeating: GridItem(.flexible(minimum: 44), spacing: 4),
+            count: type.isAccessibilitySize ? 2 : 4), spacing: 4
+        ) {
+          ForEach([6.0, 7, 7.5, 8, 8.5, 9, 9.5, 10], id: \.self) { score in
+            Button {
+              rating = score
+            } label: {
+              Text(display(score)).font(.subheadline.weight(.medium)).minimumScaleFactor(0.7).frame(
+                maxWidth: .infinity, minHeight: 44
+              )
+              .foregroundStyle(rating == score ? palette.onAccent : palette.text)
+              .background(
+                rating == score ? palette.accent : palette.raised,
+                in: RoundedRectangle(cornerRadius: 9))
+            }.buttonStyle(.plain).accessibilityIdentifier("effort-" + String(score))
+          }
+        }
+        HStack {
+          Button("Clear") {
+            entry.rpe = nil
+            dismiss()
+          }.padding(.horizontal)
+          Button {
+            entry.rpe = rating == 0 ? nil : rating
+            dismiss()
+          } label: {
+            Label("Done", systemImage: "checkmark").font(.headline).frame(
+              maxWidth: .infinity, minHeight: 48
+            ).background(Color.green, in: Capsule())
+          }.buttonStyle(.plain).accessibilityIdentifier("effort-save")
+        }
+      }.padding()
+    }.pageSurface().onAppear { rating = entry.rpe ?? 0 }.presentationDetents([.height(430), .large])
       .presentationDragIndicator(.visible)
   }
 }
@@ -210,7 +218,7 @@ struct PreviousSetButton: View {
           Text("—")
         }
       }.font(.caption.monospacedDigit()).foregroundStyle(palette.muted).frame(
-        maxWidth: .infinity, minHeight: 40)
+        maxWidth: .infinity, minHeight: 44)
     }.buttonStyle(.plain).disabled(previous == nil || entry.done || entry.started != nil)
       .accessibilityLabel(
         previous.map { "Previous " + $0.summary(store.unit) } ?? "No previous set")
