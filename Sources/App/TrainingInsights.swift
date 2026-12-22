@@ -82,7 +82,7 @@ private struct WeekDiagram: View {
           }
         }
       }
-      MuscleMap(muscles: muscles).frame(height: 186)
+      MuscleMap(muscles: muscles).frame(height: 260)
       Text(muscles.isEmpty ? "No working sets logged" : muscles.sorted().joined(separator: " · "))
         .font(.footnote).foregroundStyle(palette.muted)
         .multilineTextAlignment(.center)

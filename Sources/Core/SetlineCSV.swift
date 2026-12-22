@@ -9,18 +9,27 @@ enum SetlineCSV {
   private static func encode(_ rows: [[String]]) -> String {
     rows.map { $0.map(cell).joined(separator: ",") }.joined(separator: "\r\n") + "\r\n"
   }
+  // The original CSV columns remain plain text, with subsequent notes in
+  // separate columns so quoted and multiline notes retain their boundaries.
+  private static func remainder(_ notes: NoteList?) -> String {
+    guard let texts = notes?.nonBlank?.texts, texts.count > 1,
+      let data = try? JSONEncoder().encode(Array(texts.dropFirst()))
+    else { return "" }
+    return String(decoding: data, as: UTF8.self)
+  }
   static func library(_ pack: SetlinePack) -> String {
     var rows = [
       [
         "Exercise", "Category", "Target", "Equipment", "Track", "ID", "Aliases", "Secondary",
-        "Rest seconds", "Pinned cue", "Artwork",
+        "Rest seconds", "Pinned cue", "Artwork", "More pinned cues",
       ]
     ]
     for e in pack.exercises {
       rows.append([
         e.name, e.category, e.target, e.equipment, e.metric.title, e.id,
         e.aliases.joined(separator: "|"), e.secondary?.joined(separator: "|") ?? "",
-        e.restSeconds.map(String.init) ?? "", pack.cues[e.id] ?? "", e.artwork ?? "",
+        e.restSeconds.map(String.init) ?? "", pack.cues[e.id]?.nonBlank?.texts.first ?? "",
+        e.artwork ?? "", remainder(pack.cues[e.id]),
       ])
     }
     return encode(rows)
@@ -31,7 +40,7 @@ enum SetlineCSV {
         "Start", "Workout", "Exercise", "Set", "Warmup", "kg", "Reps", "Seconds", "Meters",
         "Set type", "RPE", "Workout note", "Exercise note", "Pinned cue", "End", "Unit",
         "Workout ID", "Block ID", "Exercise ID", "Track", "Category", "Target", "Equipment",
-        "Routine ID",
+        "Routine ID", "More exercise notes", "More pinned cues",
       ]
     ]
     for s in history {
@@ -44,12 +53,15 @@ enum SetlineCSV {
           ]
           fields += [
             set.type.rawValue, set.rpe.map { String($0) } ?? "", includeNotes ? s.note ?? "" : "",
-            includeNotes ? block.note ?? "" : "", includeNotes ? block.pinnedAtFinish ?? "" : "",
+            includeNotes ? block.note?.nonBlank?.texts.first ?? "" : "",
+            includeNotes ? block.pinnedAtFinish?.nonBlank?.texts.first ?? "" : "",
           ]
           fields += [
             (s.end ?? s.start).ISO8601Format(), s.loggedUnit?.rawValue ?? "kg", s.id.uuidString,
             block.id.uuidString, e.id,
             e.metric.title, e.category, e.target, e.equipment, s.routineID?.uuidString ?? "",
+            includeNotes ? remainder(block.note) : "",
+            includeNotes ? remainder(block.pinnedAtFinish) : "",
           ]
           rows.append(fields)
         }
@@ -183,6 +195,16 @@ private struct CSVBuilder {
       for k in keys { if let value = row[k]?.nonBlank { return value } }
       return nil
     }
+    func notes(_ first: String?, extras: String) throws -> NoteList? {
+      var list = [first].compactMap { $0 }
+      if let raw = field(extras), !hevy {
+        guard let rest = try? JSONDecoder().decode([String].self, from: Data(raw.utf8)) else {
+          throw TransferError("Check the additional notes in \(extras).")
+        }
+        list += rest
+      }
+      return NoteList(list).nonBlank
+    }
     func number(_ value: String?) throws -> Double {
       guard let value else { return 0 }
       guard let x = Double(value), x.isFinite, (0...9_999_999).contains(x) else {
@@ -258,7 +280,7 @@ private struct CSVBuilder {
       throw TransferError("Two rows disagree about the same exercise.")
     }
     guard workout else {
-      if let cue = field("pinned cue", "notes") { pack.cues[exercise.id] = cue }
+      pack.cues[exercise.id] = try notes(field("pinned cue", "notes"), extras: "more pinned cues")
       return
     }
     let name = field("workout", "title") ?? "Workout"
@@ -285,7 +307,8 @@ private struct CSVBuilder {
       pack.workouts[index].blocks.append(
         Block(
           id: blockID ?? UUID(), exercise: exercise, sets: [],
-          note: field("exercise notes", "exercise note"), pinnedAtFinish: field("pinned cue")))
+          note: try notes(field("exercise notes", "exercise note"), extras: "more exercise notes"),
+          pinnedAtFinish: try notes(field("pinned cue"), extras: "more pinned cues")))
     }
     let b = pack.workouts[index].blocks.count - 1
     let kind = field("set type")?.lowercased() ?? (field("warmup") == "true" ? "warmup" : "normal")
@@ -384,7 +407,9 @@ extension SetlinePack {
         for j in template.blocks[i].sets.indices { template.blocks[i].sets[j].zeroLoad = nil }
         guard let note = b.note?.nonBlank else { continue }
         if cues[b.exercise.id] == nil { cues[b.exercise.id] = note }
-        if let raw = capture(timer, note), let rest = Int(raw), rest <= 3600 {
+        if let raw = capture(timer, note.texts.joined(separator: " ")), let rest = Int(raw),
+          rest <= 3600
+        {
           template.blocks[i].exercise.restSeconds = rest
           if let index = exercises.firstIndex(where: { $0.id == b.exercise.id }),
             exercises[index].restSeconds == nil

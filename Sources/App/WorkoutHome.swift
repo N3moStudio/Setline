@@ -334,22 +334,14 @@ struct SessionSummary: View {
         ForEach(session.blocks) { b in
           VStack(alignment: .leading, spacing: 10) {
             MovementLabel(exercise: b.exercise)
-            if let cue = b.pinnedAtFinish {
-              Label(cue, systemImage: "pin").font(.footnote).foregroundStyle(palette.muted)
+            ForEach(b.pinnedAtFinish?.items ?? []) { item in
+              Label(item.text, systemImage: "pin").font(.footnote).foregroundStyle(palette.muted)
             }
             ForEach(b.sets) { entry in
               Text(entry.summary(session.loggedUnit ?? store.unit)).font(
                 .subheadline.monospacedDigit())
             }
-            TextField(
-              "Note for this exercise",
-              text: Binding(
-                get: {
-                  session.blocks.first { $0.id == b.id }?.note ?? ""
-                }, set: { store.log.setSessionNote($0, sessionID: snapshot.id, blockID: b.id) }),
-              axis: .vertical
-            )
-            .font(.subheadline)
+            SavedNoteFields(location: .workout(session: snapshot.id, block: b.id))
           }.card()
         }
         Button("Prepare ChatGPT Review", systemImage: "square.and.arrow.up") { report = true }

@@ -1,83 +1,302 @@
 import SwiftUI
 
-/// Each region is drawn once on either side of a figure's sagittal axis.
-/// The front and rear use the same pose, with separate muscle groups.
+/// Coordinates are in the illustration's 1254 pt square. The two halves of
+/// each region follow the same contours around the front and rear midlines.
+private enum Anatomy {
+  struct Region {
+    let muscles: Set<String>
+    let shape: Path
+  }
+  typealias Curve = (CGFloat, CGFloat, CGFloat, CGFloat, CGFloat, CGFloat)
+  static func pair(_ axis: CGFloat, _ x: CGFloat, _ y: CGFloat, _ curves: [Curve]) -> Path {
+    var left = Path()
+    left.move(to: CGPoint(x: x, y: y))
+    for (x1, y1, x2, y2, endX, endY) in curves {
+      left.addCurve(
+        to: CGPoint(x: endX, y: endY), control1: CGPoint(x: x1, y: y1),
+        control2: CGPoint(x: x2, y: y2))
+    }
+    left.closeSubpath()
+    var both = left
+    both.addPath(left, transform: CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: axis * 2, ty: 0))
+    return both
+  }
+  static func front(_ x: CGFloat, _ y: CGFloat, _ curves: [Curve]) -> Path {
+    pair(336, x, y, curves)
+  }
+  static func back(_ x: CGFloat, _ y: CGFloat, _ curves: [Curve]) -> Path {
+    pair(916, x, y, curves)
+  }
+
+  // The silhouettes also clip the halo around the edges of the illustration.
+  static let silhouette: Path = {
+    var outline = front(
+      336, 14,
+      [
+        (297, 14, 284, 43, 287, 81), (275, 74, 281, 111, 293, 118),
+        (295, 135, 301, 167, 289, 177), (263, 194, 231, 210, 208, 217),
+        (173, 226, 155, 265, 161, 315), (137, 352, 150, 374, 137, 403),
+        (96, 440, 99, 547, 83, 581), (77, 619, 64, 664, 83, 684),
+        (99, 706, 130, 723, 121, 698), (110, 678, 101, 658, 114, 631),
+        (119, 633, 119, 679, 136, 659), (130, 634, 142, 617, 118, 587),
+        (130, 510, 182, 533, 185, 430), (193, 412, 211, 398, 221, 355),
+        (234, 388, 255, 409, 249, 450), (245, 492, 233, 545, 226, 574),
+        (200, 642, 192, 710, 216, 785), (222, 805, 210, 843, 212, 864),
+        (163, 958, 206, 995, 195, 1119), (201, 1162, 155, 1181, 170, 1204),
+        (187, 1223, 241, 1226, 240, 1193), (260, 1172, 231, 1156, 247, 1128),
+        (242, 1087, 256, 1020, 267, 995), (298, 953, 275, 908, 279, 864),
+        (293, 841, 300, 788, 310, 729), (329, 690, 331, 650, 333, 620),
+        (334, 620, 335, 621, 336, 622),
+      ])
+    outline.addPath(
+      back(
+        916, 14,
+        [
+          (883, 13, 861, 41, 865, 78), (850, 76, 862, 119, 873, 118),
+          (875, 146, 880, 169, 868, 178), (843, 192, 808, 211, 784, 218),
+          (747, 229, 732, 274, 740, 319), (718, 346, 727, 375, 715, 404),
+          (676, 438, 681, 525, 662, 580), (661, 620, 643, 657, 667, 687),
+          (684, 705, 709, 726, 700, 698), (689, 677, 683, 652, 691, 636),
+          (693, 670, 713, 676, 710, 649), (707, 628, 714, 610, 697, 591),
+          (711, 532, 754, 538, 766, 433), (771, 406, 792, 395, 799, 349),
+          (813, 389, 838, 408, 827, 451), (817, 519, 805, 563, 793, 614),
+          (775, 670, 781, 740, 799, 790), (803, 815, 794, 852, 792, 868),
+          (752, 938, 764, 984, 784, 1021), (791, 1056, 771, 1102, 771, 1138),
+          (767, 1169, 753, 1169, 738, 1183), (727, 1206, 802, 1222, 820, 1205),
+          (827, 1183, 816, 1134, 823, 1117), (816, 1087, 824, 1027, 838, 996),
+          (875, 958, 861, 920, 859, 873), (871, 840, 878, 785, 892, 730),
+          (907, 683, 911, 668, 912, 621), (913, 622, 914, 622, 916, 622),
+        ]))
+    return outline
+  }()
+
+  static let regions: [Region] = [
+    Region(
+      muscles: ["Chest"],
+      shape: front(
+        333, 240,
+        [
+          (326, 219, 303, 223, 274, 225), (249, 237, 230, 262, 217, 289),
+          (228, 310, 243, 342, 287, 334), (328, 328, 341, 324, 333, 240),
+        ])),
+    Region(
+      muscles: ["Shoulders"],
+      shape: front(
+        269, 225,
+        [
+          (220, 198, 148, 229, 161, 310), (163, 321, 169, 329, 173, 338),
+          (180, 304, 202, 303, 218, 286), (234, 261, 247, 240, 269, 225),
+        ])),
+    Region(
+      muscles: ["Shoulders"],
+      shape: back(
+        797, 216,
+        [
+          (757, 218, 728, 267, 741, 318), (752, 303, 814, 270, 851, 237),
+          (836, 228, 817, 224, 797, 216),
+        ])),
+    Region(
+      muscles: ["Biceps"],
+      shape: front(
+        217, 292,
+        [
+          (187, 306, 159, 366, 163, 417), (188, 437, 232, 344, 224, 311),
+          (223, 303, 220, 296, 217, 292),
+        ])),
+    Region(
+      muscles: ["Triceps"],
+      shape: back(
+        786, 290,
+        [
+          (748, 306, 721, 353, 725, 394), (735, 371, 747, 365, 758, 363),
+          (789, 358, 811, 364, 786, 290),
+        ])),
+    Region(
+      muscles: ["Triceps"],
+      shape: front(
+        162, 317,
+        [
+          (146, 346, 144, 382, 142, 400), (158, 386, 161, 356, 172, 334),
+          (167, 329, 165, 323, 162, 317),
+        ])),
+    Region(
+      muscles: ["Grip", "Forearms"],
+      shape: front(
+        151, 386,
+        [
+          (101, 428, 102, 514, 86, 575), (95, 571, 103, 569, 118, 575),
+          (141, 514, 179, 521, 184, 428), (158, 454, 148, 440, 151, 386),
+        ])),
+    Region(
+      muscles: ["Grip", "Forearms"],
+      shape: back(
+        722, 394,
+        [
+          (687, 439, 681, 511, 664, 577), (676, 583, 686, 581, 697, 583),
+          (715, 539, 750, 509, 762, 442), (737, 463, 718, 454, 722, 394),
+        ])),
+    Region(
+      muscles: ["Abs"],
+      shape: front(
+        336, 323,
+        [
+          (311, 330, 294, 332, 278, 334), (291, 359, 286, 378, 290, 408),
+          (291, 467, 305, 507, 316, 546), (321, 560, 329, 565, 336, 568),
+        ])),
+    Region(
+      muscles: ["Obliques"],
+      shape: front(
+        249, 329,
+        [
+          (244, 367, 256, 394, 249, 439), (240, 483, 253, 492, 308, 545),
+          (296, 491, 282, 425, 283, 373), (275, 349, 259, 336, 249, 329),
+        ])),
+    Region(
+      muscles: ["Neck"],
+      shape: front(
+        296, 133,
+        [
+          (303, 150, 327, 156, 336, 156), (335, 188, 336, 213, 336, 228),
+          (315, 215, 287, 214, 273, 217), (301, 190, 296, 169, 296, 133),
+        ])),
+    Region(
+      muscles: ["Neck"],
+      shape: back(
+        875, 113,
+        [
+          (891, 110, 901, 107, 916, 107), (916, 132, 915, 144, 916, 163),
+          (903, 168, 886, 175, 871, 179), (878, 167, 875, 132, 875, 113),
+        ])),
+    Region(
+      muscles: ["Upper back", "Back", "Traps"],
+      shape: back(
+        916, 144,
+        [
+          (901, 174, 851, 189, 806, 214), (841, 234, 851, 225, 862, 251),
+          (868, 343, 902, 303, 916, 418),
+        ])),
+    Region(
+      muscles: ["Upper back", "Back"],
+      shape: back(
+        853, 239,
+        [
+          (836, 247, 810, 267, 788, 289), (813, 321, 842, 322, 872, 303),
+          (864, 280, 867, 251, 853, 239),
+        ])),
+    Region(
+      muscles: ["Lats", "Back"],
+      shape: back(
+        791, 295,
+        [
+          (798, 385, 837, 408, 873, 459), (881, 413, 915, 386, 902, 350),
+          (894, 327, 879, 320, 871, 301), (856, 323, 815, 320, 791, 295),
+        ])),
+    Region(
+      muscles: ["Lower back", "Back"],
+      shape: back(
+        916, 416,
+        [
+          (910, 390, 907, 369, 903, 367), (866, 434, 876, 466, 879, 494),
+          (895, 500, 909, 521, 916, 538),
+        ])),
+    Region(
+      muscles: ["Glutes"],
+      shape: back(
+        915, 553,
+        [
+          (906, 508, 863, 492, 821, 517), (810, 555, 821, 594, 799, 669),
+          (827, 633, 881, 651, 911, 626), (918, 610, 915, 568, 915, 553),
+        ])),
+    Region(
+      muscles: ["Legs", "Quads"],
+      shape: front(
+        267, 518,
+        [
+          (224, 570, 185, 694, 215, 766), (231, 805, 239, 784, 247, 748),
+          (254, 784, 269, 814, 280, 831), (311, 786, 299, 716, 281, 647),
+          (272, 607, 287, 577, 267, 518),
+        ])),
+    Region(
+      muscles: ["Legs", "Adductors"],
+      shape: front(
+        270, 522,
+        [
+          (295, 548, 302, 581, 330, 620), (329, 671, 323, 704, 308, 739),
+          (305, 654, 279, 597, 270, 522),
+        ])),
+    Region(
+      muscles: ["Legs", "Hamstrings"],
+      shape: back(
+        797, 674,
+        [
+          (801, 648, 839, 640, 906, 638), (906, 696, 881, 752, 872, 837),
+          (854, 840, 851, 808, 840, 778), (827, 823, 820, 832, 801, 849),
+          (802, 777, 769, 710, 797, 674),
+        ])),
+    Region(
+      muscles: ["Legs", "Calves"],
+      shape: back(
+        791, 871,
+        [
+          (736, 963, 777, 1010, 796, 1011), (809, 996, 811, 981, 816, 964),
+          (839, 1035, 886, 975, 853, 878), (839, 844, 815, 846, 791, 871),
+        ])),
+    Region(
+      muscles: ["Legs", "Calves"],
+      shape: front(
+        219, 867,
+        [
+          (173, 939, 197, 979, 207, 1008), (214, 953, 230, 905, 219, 867),
+        ])),
+    Region(
+      muscles: ["Legs", "Calves"],
+      shape: front(
+        274, 872,
+        [
+          (249, 912, 243, 978, 256, 1013), (285, 975, 286, 917, 274, 872),
+        ])),
+  ]
+}
+
 struct MuscleMap: View {
   let muscles: Set<String>
-  @Environment(\.colorScheme) var scheme
   var body: some View {
     Canvas { context, size in
-      let scale = min(size.width / 228, size.height / 202)
-      context.translateBy(x: (size.width - 228 * scale) / 2, y: (size.height - 202 * scale) / 2)
-      context.scaleBy(x: scale, y: scale)
-      for rear in [false, true] {
-        var figure = context
-        figure.translateBy(x: rear ? 171 : 57, y: 0)
-        let base = scheme == .dark ? Color(white: 0.59) : Color(white: 0.64)
-        figure.fill(
-          Path(ellipseIn: CGRect(x: -10, y: 1, width: 20, height: 25)), with: .color(base))
-        for side: CGFloat in [-1, 1] {
-          var half = figure
-          half.scaleBy(x: side, y: 1)
-          func region(_ groups: [String], _ coords: [CGFloat]) {
-            var outline = Path()
-            outline.move(to: CGPoint(x: coords[0], y: coords[1]))
-            for i in stride(from: 2, to: coords.count, by: 2) {
-              outline.addLine(to: CGPoint(x: coords[i], y: coords[i + 1]))
-            }
-            outline.closeSubpath()
-            let active =
-              !groups.isEmpty
-              && (muscles.contains("Full body") || !muscles.isDisjoint(with: groups))
-            let tint = active ? Color(red: 0.12, green: 0.58, blue: 1) : base
-            half.fill(
-              outline,
-              with: .linearGradient(
-                Gradient(colors: [tint, tint.opacity(0.68)]), startPoint: .zero,
-                endPoint: CGPoint(x: 30, y: 0)))
-            half.stroke(
-              outline, with: .color(scheme == .dark ? .black.opacity(0.7) : .white.opacity(0.8)),
-              lineWidth: 0.8)
-          }
-          region(["Neck"], [0, 24, 6, 20, 7, 28, 0, 36])
-          region(["Traps", "Upper back"], [0, 35, 7, 26, 12, 29, 24, 33, 14, 38, 0, 42])
-          region(["Shoulders"], [16, 36, 23, 32, 30, 34, 34, 39, 36, 49, 27, 47, 22, 44])
-          region(
-            rear ? ["Triceps"] : ["Biceps"],
-            [25, 45, 34, 47, 38, 59, 37, 66, 33, 70, 28, 61, 26, 53])
-          region(
-            ["Grip", "Forearms"], [34, 68, 38, 62, 43, 70, 46, 83, 49, 92, 44, 94, 36, 82, 33, 74])
-          region(["Grip"], [44, 93, 49, 91, 54, 98, 53, 105, 47, 106, 43, 101, 41, 99])
-          if rear {
-            region(["Upper back", "Back", "Traps"], [0, 35, 16, 36, 24, 45, 15, 53, 0, 66])
-            region(["Lats", "Back"], [0, 67, 15, 52, 25, 44, 23, 59, 18, 72, 9, 79, 0, 75])
-            region(["Lower back", "Back"], [0, 72, 9, 76, 18, 69, 18, 86, 0, 94])
-            region(["Glutes"], [0, 91, 12, 84, 18, 85, 22, 93, 22, 103, 11, 109, 1, 104])
-          } else {
-            region(["Chest"], [0, 37, 14, 35, 21, 40, 25, 46, 21, 54, 12, 58, 2, 56, 0, 53])
-            region(["Obliques"], [10, 57, 23, 52, 18, 70, 18, 85, 9, 92, 7, 75])
-            for i in 0..<3 {
-              let y: CGFloat = 56 + CGFloat(i) * 9
-              region(["Abs"], [0, y, 10, y + 1, 9, y + 9, 0, y + 9])
-            }
-            region(["Abs"], [0, 83, 9, 82, 18, 85, 0, 105])
-            region(["Adductors", "Legs"], [0, 105, 18, 85, 10, 115, 5, 130])
-          }
-          region(
-            rear ? ["Hamstrings", "Legs"] : ["Quads", "Legs"],
-            rear
-              ? [1, 105, 12, 108, 22, 102, 22, 119, 17, 144, 9, 144, 4, 128]
-              : [17, 85, 22, 94, 23, 112, 18, 138, 14, 145, 8, 141, 5, 125, 10, 111])
-          region(["Legs"], [8, 140, 17, 140, 19, 151, 9, 154])
-          region(
-            ["Calves", "Legs"],
-            [9, 151, 18, 149, 21, 161, 19, 173, 16, 190, 11, 190, 10, 177, 7, 163])
-          region([], [11, 189, 16, 189, 19, 194, 24, 197, 23, 200, 10, 199])
-        }
+      let side = min(size.width, size.height)
+      context.translateBy(x: (size.width - side) / 2, y: (size.height - side) / 2)
+      context.scaleBy(x: side / 1254, y: side / 1254)
+      context.clip(to: Anatomy.silhouette)
+      context.draw(Image("Anatomy"), in: CGRect(x: 0, y: 0, width: 1254, height: 1254))
+      let all = muscles.contains("Full body")
+      var highlighted = Path()
+      for region in Anatomy.regions where all || !region.muscles.isDisjoint(with: muscles) {
+        highlighted.addPath(region.shape)
       }
+      context.blendMode = .multiply
+      context.fill(highlighted, with: .color(Color(red: 0.13, green: 0.60, blue: 1)))
     }.accessibilityElement(children: .ignore)
       .accessibilityLabel(
         muscles.isEmpty
           ? "No working sets yet" : "Muscles worked, " + muscles.sorted().joined(separator: ", "))
+  }
+}
+
+struct WorkedMuscles: View {
+  @Environment(\.palette) private var palette
+  let muscles: Set<String>
+  var body: some View {
+    NavigationStack {
+      ScrollView {
+        VStack(spacing: 20) {
+          MuscleMap(muscles: muscles).aspectRatio(1, contentMode: .fit)
+          Text(
+            muscles.isEmpty
+              ? "Complete a working set to highlight the muscles you trained."
+              : muscles.sorted().joined(separator: " · ")
+          ).multilineTextAlignment(.center).foregroundStyle(palette.muted)
+        }.padding(22)
+      }.pageSurface().navigationTitle("Muscles Worked").navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .confirmationAction) { Close() } }
+    }.presentationDetents([.large])
   }
 }

@@ -307,13 +307,8 @@ struct ExerciseDetails: View {
             }
             Counter(title: "Workouts", value: String(stats.count), color: palette.raised)
           }
-          Text("Pinned Exercise Note").font(.headline)
-          TextField(
-            "Seat height, grip, cues…",
-            text: Binding(
-              get: { store.log.notes[ex.id] ?? "" }, set: { store.log.notes[ex.id] = $0 }),
-            axis: .vertical
-          ).lineLimit(3...6).card(palette.raised)
+          Text("Pinned Exercise Notes").font(.headline)
+          SavedNoteFields(location: .pinned(exercise: ex.id))
           Text("Defaults").font(.headline)
           VStack {
             LabeledContent("Track", value: ex.metric.title)

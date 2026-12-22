@@ -5,12 +5,10 @@ private enum EditorRoute: Identifiable {
   case details(Exercise)
   case calculator(Double)
   case rest(Exercise?)
-  case notes(UUID, Block, Bool)
   var id: String {
     if case let .details(e) = self { return e.id }
     if case .calculator = self { return "calculator" }
     if case .rest = self { return "timer" }
-    if case .notes = self { return "notes" }
     return "picker"
   }
 }
@@ -23,26 +21,25 @@ struct WorkoutSheet: View {
   @State private var end = false
   @State private var discard = false
   @FocusState private var editing: Bool
+  @FocusState private var noteFocus: NoteCursor?
+  @State private var showingWorkoutNote = false
   var body: some View {
     NavigationStack {
       if let session = store.log.current {
         ScrollView {
-          VStack(alignment: .leading, spacing: 16) {
-            TextField(
-              "Workout",
-              text: Binding(
-                get: { store.log.current?.name ?? session.name },
-                set: { if store.log.current?.id == session.id { store.log.current?.name = $0 } }
-              )
-            ).font(.title.bold()).focused($editing)
-            WorkoutMetrics(session: session)
-            TextField(
-              "Workout note",
-              text: Binding(
-                get: { store.log.current?.note ?? "" },
-                set: { store.log.setSessionNote($0, sessionID: session.id) }), axis: .vertical
-            )
-            .focused($editing).font(.subheadline).accessibilityIdentifier("workout-note")
+          VStack(alignment: .leading, spacing: 15) {
+            if showingWorkoutNote || session.note?.nonBlank != nil {
+              HStack(alignment: .firstTextBaseline) {
+                Image(systemName: "note.text").foregroundStyle(palette.muted)
+                TextField(
+                  "Note for the whole workout",
+                  text: Binding(
+                    get: { store.log.current?.note ?? "" },
+                    set: { store.log.setSessionNote($0, sessionID: session.id) }), axis: .vertical
+                )
+                .font(.body).accessibilityIdentifier("workout-note")
+              }
+            }
             if let id = session.routineID,
               let text = store.log.routines.first(where: { $0.id == id })?.instructions?.nonBlank
             {
@@ -54,18 +51,27 @@ struct WorkoutSheet: View {
                 description: Text("Add exercises to this workout below."))
             }
             ForEach(session.blocks) { block in
+              if block.id != session.blocks.first?.id { Divider() }
               workoutBlock(block, session: session)
             }
             Button {
               editing = false
               route = .library
             } label: {
-              Label("Add Exercise", systemImage: "plus").blueButton()
+              Label("Add Exercise", systemImage: "plus").font(.body.weight(.semibold))
+                .foregroundStyle(palette.accent).frame(maxWidth: .infinity, minHeight: 44)
+                .overlay(RoundedRectangle(cornerRadius: 9).stroke(palette.text.opacity(0.18)))
             }.accessibilityIdentifier("add-exercise").frame(maxWidth: .infinity)
-            Button("Discard Workout", role: .destructive) { discard = true }.padding().frame(
-              maxWidth: .infinity)
-          }.padding()
+            Button("Discard Workout", role: .destructive) { discard = true }.font(.subheadline)
+              .foregroundStyle(.red).frame(maxWidth: .infinity, minHeight: 44)
+          }.padding(.horizontal, 16).padding(.vertical, 12)
         }.pageSurface().scrollDismissesKeyboard(.interactively)
+          .safeAreaInset(edge: .top, spacing: 0) {
+            VStack(spacing: 2) {
+              WorkoutMetrics(session: session).padding(.horizontal, 16)
+              Divider()
+            }.background(palette.canvas)
+          }
           .safeAreaInset(edge: .bottom) {
             if let target = store.log.restUntil, store.log.settings.timer {
               RestBanner(target: target)
@@ -75,7 +81,24 @@ struct WorkoutSheet: View {
             ToolbarItem(placement: .cancellationAction) {
               Button("Minimize", systemImage: "chevron.down") { dismiss() }.labelStyle(.iconOnly)
             }
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .principal) {
+              TextField(
+                "Workout",
+                text: Binding(
+                  get: { store.log.current?.name ?? session.name },
+                  set: { if store.log.current?.id == session.id { store.log.current?.name = $0 } })
+              )
+              .focused($editing).font(.headline).lineLimit(1).multilineTextAlignment(.leading)
+              .accessibilityLabel("Workout title")
+            }
+            ToolbarItemGroup(placement: .topBarTrailing) {
+              Button(
+                "Workout note",
+                systemImage: session.note?.nonBlank == nil ? "note.text.badge.plus" : "note.text"
+              ) {
+                showingWorkoutNote.toggle()
+              }
+
               Button("Rest Timer", systemImage: "timer") { route = .rest(nil) }
             }
             ToolbarItem(placement: .confirmationAction) {
@@ -87,7 +110,10 @@ struct WorkoutSheet: View {
             }
             ToolbarItemGroup(placement: .keyboard) {
               Spacer()
-              Button("Done") { editing = false }
+              Button("Done") {
+                editing = false
+                noteFocus = nil
+              }
             }
           }
       }
@@ -100,8 +126,6 @@ struct WorkoutSheet: View {
           store.log.current?.blocks.append(contentsOf: blocks)
         }
       case .rest(let item): ExerciseRest(exercise: item)
-      case .notes(let id, let block, let pinned):
-        ExerciseNotes(session: id, block: block, pinned: pinned)
       case .details(let item): ExerciseDetails(item: item)
       case .calculator(let kg):
         NavigationStack {
@@ -128,19 +152,21 @@ struct WorkoutSheet: View {
   private func workoutBlock(_ block: Block, session: Session) -> some View {
     let last = store.log.previous(for: block.exercise, before: session.start)
     let previous = last?.sets ?? []
-    let seconds = store.log.rest(for: block.exercise)
-    let rest =
-      store.log.settings.timer && store.log.settings.startRest && seconds > 0
-      ? clock(seconds) : "Off"
-    return VStack(alignment: .leading, spacing: 12) {
-      HStack {
+    return VStack(alignment: .leading, spacing: 4) {
+      HStack(spacing: 12) {
         Button {
           route = .details(block.exercise)
         } label: {
-          MovementLabel(exercise: block.exercise)
+          HStack(spacing: 10) {
+            Art(exercise: block.exercise, size: 40).saturation(0).contrast(1.28)
+            Text(store.exercise(block.exercise).name).font(.headline).foregroundStyle(
+              palette.accent
+            )
+            .multilineTextAlignment(.leading)
+          }.frame(minHeight: 44)
         }.buttonStyle(.plain)
-        Spacer()
-        Menu("Exercise options", systemImage: "ellipsis.circle") {
+        Spacer(minLength: 0)
+        Menu("Exercise options", systemImage: "ellipsis") {
           Button("Plate Calculator", systemImage: "dumbbell.fill") {
             let next = block.sets.first { !$0.done && $0.kg > 0 }
             route = .calculator(next?.kg ?? block.sets.last?.kg ?? 0)
@@ -150,31 +176,10 @@ struct WorkoutSheet: View {
           Button("Remove", systemImage: "trash", role: .destructive) {
             store.log.current?.blocks.removeAll { $0.id == block.id }
           }
-        }.labelStyle(.iconOnly)
+        }.labelStyle(.iconOnly).tint(palette.text).frame(minWidth: 44, minHeight: 44)
       }
-      HStack {
-        Button("Rest · " + rest, systemImage: "timer") { route = .rest(block.exercise) }
-        Button("Note", systemImage: "note.text.badge.plus") {
-          route = .notes(session.id, block, false)
-        }.accessibilityIdentifier("exercise-note")
-      }.buttonStyle(.bordered).controlSize(.regular)
-      if store.log.settings.showNotes {
-        if let cue = store.log.notes[block.exercise.id]?.nonBlank {
-          Button {
-            route = .notes(session.id, block, true)
-          } label: {
-            Label(cue, systemImage: "pin.fill")
-          }.buttonStyle(.plain)
-            .multilineTextAlignment(.leading).font(.subheadline).foregroundStyle(palette.muted)
-        }
-        if let note = block.note?.nonBlank {
-          Button {
-            route = .notes(session.id, block, false)
-          } label: {
-            Label(note, systemImage: "doc")
-          }.buttonStyle(.plain)
-            .multilineTextAlignment(.leading).font(.subheadline).foregroundStyle(palette.muted)
-        }
+      ExerciseNotes(session: session.id, block: block, focus: $noteFocus) {
+        route = .rest(block.exercise)
       }
       if let last {
         DisclosureGroup("Previous · \(previous.count) working sets") {
@@ -183,9 +188,9 @@ struct WorkoutSheet: View {
               palette.muted)
             ForEach(previous) { old in Text(old.summary(store.unit)) }
           }.frame(maxWidth: .infinity, alignment: .leading)
-        }.font(.caption)
+        }.font(.footnote).tint(palette.muted).foregroundStyle(palette.muted)
       }
-      if !type.isAccessibilitySize { SetHeading(metric: block.exercise.metric) }
+      if !type.isAccessibilitySize { SetHeading(metric: block.exercise.metric).padding(.top, 7) }
       ForEach(block.sets) { entry in
         let index = block.sets.prefix { $0.id != entry.id }.filter { !$0.warmup }.count
         SetRow(
@@ -204,8 +209,8 @@ struct WorkoutSheet: View {
         store.log.addSet(to: block.id)
       } label: {
         Label("Add Set", systemImage: "plus").frame(maxWidth: .infinity)
-      }.buttonStyle(.bordered)
-    }.card(palette.surface, padding: 12)
+      }.buttonStyle(LogButtonStyle()).padding(.top, 4)
+    }
   }
   // SwiftUI can still ask a text field for its value during dismissal. Keep
   // its last value available and never recreate a finished or removed set.
@@ -261,9 +266,9 @@ private struct RestBanner: View {
               store.log.restUntil = nil
             } label: {
               Text("Skip").frame(maxWidth: .infinity)
-            }.buttonStyle(.borderedProminent)
-          }.buttonStyle(.bordered)
-        }.padding(.horizontal).padding(.vertical, 10).background(.regularMaterial).overlay(
+            }.foregroundStyle(palette.accent)
+          }.buttonStyle(LogButtonStyle())
+        }.padding(.horizontal).padding(.vertical, 8).background(palette.canvas).overlay(
           alignment: .top
         ) { palette.accent.frame(height: 2) }
       }
@@ -275,17 +280,18 @@ private struct SetHeading: View {
   @Environment(Store.self) var store
   let metric: Metric
   var body: some View {
-    HStack(spacing: 4) {
+    HStack(spacing: 6) {
       Text("SET").frame(width: 44)
-      Text("PREVIOUS").frame(width: 58)
+      Text("PREVIOUS").frame(width: 80)
       if metric.weight { Text(store.unit.rawValue.uppercased()).frame(maxWidth: .infinity) }
       if metric.distance { Text("M").frame(maxWidth: .infinity) }
       if metric.repsRequired { Text("REPS").frame(maxWidth: .infinity) }
       if metric.timeRequired { Text("SEC").frame(maxWidth: .infinity) }
       Text("RPE").frame(width: 44)
       Image(systemName: "checkmark").frame(width: 44)
-    }.font(.caption2.weight(.medium)).lineLimit(1).minimumScaleFactor(0.65).foregroundStyle(
-      palette.muted)
+    }.font(.caption.weight(.medium)).frame(minHeight: 24).lineLimit(1).minimumScaleFactor(0.65)
+      .foregroundStyle(
+        palette.muted)
   }
 }
 private struct SetRow: View {
@@ -305,7 +311,7 @@ private struct SetRow: View {
     let layout =
       type.isAccessibilitySize
       ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-      : AnyLayout(HStackLayout(spacing: 4))
+      : AnyLayout(HStackLayout(spacing: 6))
     layout {
       Menu {
         if !entry.done && entry.started == nil {
@@ -333,11 +339,10 @@ private struct SetRow: View {
             ? "Set \(number) · " + entry.type.title
             : (entry.type == .normal ? String(number) : String(entry.type.title.prefix(1)))
         )
-        .font(.subheadline.bold()).frame(minWidth: 44, minHeight: 44).background(
-          palette.raised, in: RoundedRectangle(cornerRadius: 7))
-      }
+        .font(.body.weight(.medium)).foregroundStyle(palette.text).logCell(filled: !entry.done)
+      }.buttonStyle(.plain)
       PreviousSetButton(previous: previous, entry: $entry).frame(
-        width: type.isAccessibilitySize ? nil : 58)
+        width: type.isAccessibilitySize ? nil : 80)
       Group {
         if metric.weight {
           field(
@@ -373,20 +378,20 @@ private struct SetRow: View {
           } else {
             Image(systemName: "gauge.with.needle").font(.callout)
           }
-        }.frame(minWidth: 44, minHeight: 44).background(
-          palette.raised, in: RoundedRectangle(cornerRadius: 8))
+        }.foregroundStyle(entry.rpe == nil ? palette.muted : palette.text)
+          .logCell(filled: !entry.done)
       }.buttonStyle(.plain).accessibilityLabel("Select RPE")
+        .accessibilityValue(entry.rpe.map { display($0) } ?? "Not set")
       Button {
         editing.wrappedValue = false
         store.log.mark(block, entry.id)
       } label: {
-        Image(systemName: entry.done ? "checkmark.circle.fill" : "checkmark.circle").font(.title2)
-          .foregroundStyle(entry.done ? Color.green : palette.muted).frame(width: 44, height: 44)
-      }.accessibilityLabel(entry.done ? "Undo set" : "Complete set").disabled(
-        !entry.valid(for: metric) && !entry.done)
-    }.background(
-      entry.done ? Color.green.opacity(0.13) : Color.clear, in: RoundedRectangle(cornerRadius: 9)
-    )
+        Image(systemName: "checkmark").font(.body.weight(entry.done ? .bold : .medium))
+          .foregroundStyle(entry.done ? palette.canvas : palette.muted)
+          .logCell(filled: true, selected: entry.done)
+      }.buttonStyle(.plain).accessibilityLabel(entry.done ? "Undo set" : "Complete set")
+        .disabled(!entry.valid(for: metric) && !entry.done)
+    }
     .sheet(isPresented: $effort) { EffortPicker(entry: $entry) }
     .sheet(isPresented: $adjusting) {
       AdjustSet(entry: $entry, metric: metric)
@@ -415,9 +420,14 @@ private struct SetRow: View {
       .multilineTextAlignment(.center).accessibilityLabel(title).accessibilityIdentifier(
         "set-input-" + title
       )
-      .font(.subheadline.monospacedDigit()).minimumScaleFactor(0.65)
-    }.padding(.horizontal, 2).frame(minHeight: 44).background(
-      palette.text.opacity(0.07), in: RoundedRectangle(cornerRadius: 10))
+      .font(.body.monospacedDigit().weight(.medium)).minimumScaleFactor(0.65)
+      .foregroundStyle(palette.text)
+    }.padding(.horizontal, 3).frame(minHeight: 36)
+      .overlay(
+        RoundedRectangle(cornerRadius: 7).stroke(
+          entry.done ? .clear : palette.text.opacity(0.19), lineWidth: 1)
+      )
+      .frame(minHeight: 44)
   }
 }
 
@@ -501,5 +511,23 @@ private struct TimedSet: View {
         store.log.restUntil = nil
       }.font(.subheadline).frame(maxWidth: .infinity)
     }
+  }
+}
+
+private struct LogCell: ViewModifier {
+  @Environment(\.palette) private var palette
+  let filled: Bool
+  let selected: Bool
+  func body(content: Content) -> some View {
+    let fill = selected ? palette.text : (filled ? palette.text.opacity(0.105) : Color.clear)
+    content.frame(minWidth: 36, minHeight: 36).background(
+      fill, in: RoundedRectangle(cornerRadius: 7)
+    )
+    .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+  }
+}
+extension View {
+  fileprivate func logCell(filled: Bool, selected: Bool = false) -> some View {
+    modifier(LogCell(filled: filled, selected: selected))
   }
 }

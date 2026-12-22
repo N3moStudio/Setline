@@ -137,7 +137,7 @@ struct TransferView: View {
   @ViewBuilder private func importSummary(_ plan: ImportPlan) -> some View {
     LabeledContent("New exercises", value: "\(plan.exercises.count)")
     LabeledContent("Updated exercises & timers", value: "\(plan.edited.count)")
-    LabeledContent("New pinned notes", value: "\(plan.cues.count)")
+    LabeledContent("New pinned notes", value: "\(plan.pinnedCount)")
     LabeledContent("Routines", value: "\(plan.routines.count)")
     LabeledContent("Completed workouts", value: "\(plan.workouts.count)")
     LabeledContent("Completed sets", value: "\(plan.workouts.reduce(0){$0 + $1.completed})")

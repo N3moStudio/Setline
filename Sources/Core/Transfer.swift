@@ -13,7 +13,7 @@ struct SetlinePack: Codable, Equatable {
   var exercises = [Exercise]()
   var routines = [Routine]()
   var workouts = [Session]()
-  var cues = [String: String]()
+  var cues = [String: NoteList]()
 
   static func export(
     _ journal: Journal, exercises: [Exercise] = [], routines: [Routine] = [],
@@ -118,10 +118,13 @@ struct ImportPlan {
   var edited = [Exercise]()
   var routines = [Routine]()
   var workouts = [Session]()
-  var cues = [String: String]()
+  var cues = [String: NoteList]()
   var matched = 0
   var skipped = 0
-  var changes: Int { exercises.count + edited.count + routines.count + workouts.count + cues.count }
+  var pinnedCount: Int { cues.values.reduce(0) { $0 + $1.items.count } }
+  var changes: Int {
+    exercises.count + edited.count + routines.count + workouts.count + pinnedCount
+  }
 
   init(
     _ package: SetlinePack, into journal: Journal, catalog: [Exercise], updateMatches: Bool = false

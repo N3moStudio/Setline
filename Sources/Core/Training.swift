@@ -1,5 +1,11 @@
 import Foundation
 
+enum EffortScale {
+  static func rounded(_ value: Double) -> Double {
+    min(10, max(1, (value * 2).rounded() / 2))
+  }
+}
+
 enum SetType: String, Codable, CaseIterable {
   case normal, warmup, dropset, failure
   var title: String {
@@ -69,8 +75,8 @@ struct Block: Identifiable, Codable, Equatable {
   var id = UUID()
   var exercise: Exercise
   var sets = [Entry()]
-  var note: String?
-  var pinnedAtFinish: String?
+  var note: NoteList?
+  var pinnedAtFinish: NoteList?
   var work: [Entry] { sets.filter { $0.done && !$0.warmup && $0.valid(for: exercise.metric) } }
 }
 struct Session: Identifiable, Codable, Equatable {
@@ -106,7 +112,7 @@ struct Journal: Codable, Equatable {
   var settings = Settings()
   var measurements = [Measurement]()
   var overrides = [String: Exercise]()
-  var notes = [String: String]()
+  var notes = [String: NoteList]()
   var photos = [String]()
   var restUntil: Date?
   var scheduled = [Session]()

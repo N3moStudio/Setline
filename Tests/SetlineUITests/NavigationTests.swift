@@ -68,6 +68,12 @@ final class NavigationTests: XCTestCase {
     complete.tap()
     XCTAssertTrue(app.buttons["Undo set"].firstMatch.waitForExistence(timeout: 10))
     snapshot("06-Rest")
+    let muscles = app.buttons["show-muscles"].firstMatch
+    XCTAssertTrue(muscles.waitForExistence(timeout: 10))
+    muscles.tap()
+    XCTAssertTrue(app.navigationBars["Muscles Worked"].waitForExistence(timeout: 10))
+    snapshot("29-Anatomy")
+    app.buttons["Close"].firstMatch.tap()
     app.buttons["finish-workout"].firstMatch.tap()
     let save = app.buttons["Save Workout"].firstMatch
     XCTAssertTrue(save.waitForExistence(timeout: 10))
@@ -104,20 +110,41 @@ final class NavigationTests: XCTestCase {
     XCTAssertTrue(effort.waitForExistence(timeout: 12))
     snapshot("12-Upper")
     effort.tap()
-    let rating = app.buttons["effort-9.5"]
-    XCTAssertTrue(rating.waitForExistence(timeout: 10))
-    rating.tap()
+    let slider = app.sliders["effort-slider"].firstMatch
+    XCTAssertTrue(slider.waitForExistence(timeout: 10))
+    XCTAssertFalse(app.buttons["effort-9.5"].exists)
+    slider.adjust(toNormalizedSliderPosition: 0.84)
     snapshot("13-Effort")
     app.buttons["effort-save"].tap()
+    XCTAssertTrue(effort.waitForExistence(timeout: 10))
+    XCTAssertNotEqual(effort.value as? String, "Not set")
+    effort.tap()
+    XCTAssertTrue(app.buttons["effort-clear"].waitForExistence(timeout: 10))
+    app.buttons["effort-clear"].tap()
     let note = app.buttons["exercise-note"].firstMatch
     XCTAssertTrue(note.waitForExistence(timeout: 10))
     note.tap()
-    XCTAssertTrue(
-      app.staticTexts["Note type"].firstMatch.waitForExistence(timeout: 3)
-        || app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Pinned Exercise Note"))
-          .count > 0
-        || app.staticTexts["Pinned Exercise Note"].firstMatch.waitForExistence(timeout: 5))
+    let pin = app.buttons["choose-pinned"].firstMatch
+    XCTAssertTrue(pin.waitForExistence(timeout: 10))
     snapshot("14-Notes")
+    pin.tap()
+    let pinned = app.descendants(matching: .any).matching(identifier: "note-box-pinned").firstMatch
+    XCTAssertTrue(pinned.waitForExistence(timeout: 10))
+    pinned.tap()
+    pinned.typeText("Keep shoulder blades together.")
+    let keyboardDone = app.toolbars.buttons["Done"].firstMatch
+    if keyboardDone.exists && keyboardDone.isHittable { keyboardDone.tap() }
+    note.tap()
+    let local = app.buttons["choose-workout"].firstMatch
+    XCTAssertTrue(local.waitForExistence(timeout: 10))
+    local.tap()
+    let box = app.descendants(matching: .any).matching(identifier: "note-box-workout").firstMatch
+    XCTAssertTrue(box.waitForExistence(timeout: 10))
+    box.tap()
+    box.typeText("Last set felt smooth.")
+    if keyboardDone.exists && keyboardDone.isHittable { keyboardDone.tap() }
+    XCTAssertTrue(pinned.exists && box.exists)
+    snapshot("28-Inline")
   }
   @MainActor
   func testSetupAndAppearance() {

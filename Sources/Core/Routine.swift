@@ -140,7 +140,13 @@ extension Journal {
     func edit(_ session: inout Session) {
       if let blockID {
         guard let index = session.blocks.firstIndex(where: { $0.id == blockID }) else { return }
-        session.blocks[index].note = note.isEmpty ? nil : note
+        var list = session.blocks[index].note ?? NoteList()
+        if let first = list.items.first {
+          if note.isEmpty { list.remove(first.id) } else { list.update(first.id, text: note) }
+        } else if !note.isEmpty {
+          _ = list.add(.init(note))
+        }
+        session.blocks[index].note = list.items.isEmpty ? nil : list
       } else {
         session.note = note.isEmpty ? nil : note
       }
@@ -175,8 +181,12 @@ extension Journal {
               + last.sets.map { $0.summary(unit) }.joined(separator: ", "))
         }
         if includeNotes {
-          if let cue = block.pinnedAtFinish?.nonBlank { lines.append("Pinned cue — " + cue) }
-          if let note = block.note?.nonBlank { lines.append("This workout only — " + note) }
+          for cue in block.pinnedAtFinish?.nonBlank?.texts ?? [] {
+            lines.append("Pinned cue — " + cue)
+          }
+          for note in block.note?.nonBlank?.texts ?? [] {
+            lines.append("This workout only — " + note)
+          }
         }
       }
       lines.append("")

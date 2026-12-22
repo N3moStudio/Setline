@@ -12,6 +12,8 @@
 		B895772012F63FEF4235EC11 /* BodyLog.swift in build */ = {isa = PBXBuildFile; fileRef = 1EEC02FBB47219659D733045; };
 		B3A8F376C22ACA19B5402507 /* Equipment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/Equipment.swift"; sourceTree = "<group>"; };
 		BFEF3C2D5BD38D30EF015865 /* Equipment.swift in build */ = {isa = PBXBuildFile; fileRef = B3A8F376C22ACA19B5402507; };
+		CFD3434CE9C06AD99311721B /* InlineNotes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/InlineNotes.swift"; sourceTree = "<group>"; };
+		CA71A1420DD5AC7485211DAB /* InlineNotes.swift in build */ = {isa = PBXBuildFile; fileRef = CFD3434CE9C06AD99311721B; };
 		4116EE27E03230A284A1C390 /* Library.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/Library.swift"; sourceTree = "<group>"; };
 		B9E8840E8B7BA6C07CF2FE8E /* Library.swift in build */ = {isa = PBXBuildFile; fileRef = 4116EE27E03230A284A1C390; };
 		8B35F57C6494B14DCA113066 /* MuscleMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/MuscleMap.swift"; sourceTree = "<group>"; };
@@ -44,6 +46,8 @@
 		7E5ECC2DA60B0C3749FE6634 /* Dashboard.swift in build */ = {isa = PBXBuildFile; fileRef = 945127FF24C38E79DFECBE4A; };
 		DF05960B0C937153984ADCA2 /* Exercise.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Core/Exercise.swift"; sourceTree = "<group>"; };
 		0F912155ACF7210E534B4C7B /* Exercise.swift in build */ = {isa = PBXBuildFile; fileRef = DF05960B0C937153984ADCA2; };
+		3C522062327655701AB5C55E /* ExerciseNotes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Core/ExerciseNotes.swift"; sourceTree = "<group>"; };
+		B61DBB73710D4D90DECA32F8 /* ExerciseNotes.swift in build */ = {isa = PBXBuildFile; fileRef = 3C522062327655701AB5C55E; };
 		7E48EA835DA526759EBAEE2E /* N3moPagePush.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Core/N3moPagePush.swift"; sourceTree = "<group>"; };
 		30B29D2B10ECAE322F51A98E /* N3moPagePush.swift in build */ = {isa = PBXBuildFile; fileRef = 7E48EA835DA526759EBAEE2E; };
 		9FF7EFE320A919A82AC94360 /* N3moSize.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Core/N3moSize.swift"; sourceTree = "<group>"; };
@@ -78,6 +82,7 @@
 				8E1927B785DEC9378E182638,
 				1EEC02FBB47219659D733045,
 				B3A8F376C22ACA19B5402507,
+				CFD3434CE9C06AD99311721B,
 				4116EE27E03230A284A1C390,
 				8B35F57C6494B14DCA113066,
 				3BFBD6F84FC13C7A5D6D4682,
@@ -94,6 +99,7 @@
 				6B541EF2FC32FCE5DFA61CE5,
 				945127FF24C38E79DFECBE4A,
 				DF05960B0C937153984ADCA2,
+				3C522062327655701AB5C55E,
 				7E48EA835DA526759EBAEE2E,
 				9FF7EFE320A919A82AC94360,
 				3D05901B2321A62C832B7FEB,
@@ -114,6 +120,7 @@
 				8734C8F0586D45A64BBFA2C3,
 				B895772012F63FEF4235EC11,
 				BFEF3C2D5BD38D30EF015865,
+				CA71A1420DD5AC7485211DAB,
 				B9E8840E8B7BA6C07CF2FE8E,
 				C662CC823905964D19624F65,
 				69B3BE7ABDCD641147736CA3,
@@ -130,6 +137,7 @@
 				A126E34B50E42CAFF0EB74E2,
 				7E5ECC2DA60B0C3749FE6634,
 				0F912155ACF7210E534B4C7B,
+				B61DBB73710D4D90DECA32F8,
 				30B29D2B10ECAE322F51A98E,
 				79A19A61C20DAA3057BDB9F8,
 				6723C14F7A4C3D29DC66A0C2,
