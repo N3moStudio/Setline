@@ -1,0 +1,213 @@
+import Foundation
+
+extension String {
+  var nonBlank: String? {
+    let clean = trimmingCharacters(in: .whitespacesAndNewlines)
+    return clean.isEmpty ? nil : clean
+  }
+  var matchKey: String { Exercise.tokens(self).joined(separator: " ") }
+}
+
+/// A routine contains targets, never dates, completed sets or journal notes.
+struct Routine: Identifiable, Codable, Equatable {
+  var id = UUID()
+  var name = ""
+  var blocks = [Block]()
+  var instructions: String?
+  var setCount: Int { blocks.reduce(0) { $0 + $1.sets.count } }
+
+  static func from(_ workout: Session) -> Self {
+    Self(name: workout.name, blocks: workout.repeated(at: .now).blocks)
+  }
+
+  static func examples(_ catalog: [Exercise]) -> [Self] {
+    let byID = Dictionary(uniqueKeysWithValues: catalog.map { ($0.id, $0) })
+    func make(_ name: String, _ items: [(String, Int, Int)]) -> Self {
+      let blocks = items.compactMap { key, count, reps -> Block? in
+        guard let exercise = byID[key] else { return nil }
+        return Block(exercise: exercise, sets: (0..<count).map { _ in Entry(reps: reps) })
+      }
+      return Self(name: name, blocks: blocks)
+    }
+    return [
+      make(
+        "Upper Day",
+        [
+          ("flat-barbell-bench-press", 3, 8), ("chest-supported-dumbbell-row", 3, 10),
+          ("standing-dumbbell-shoulder-press", 3, 8), ("wide-grip-cable-lat-pulldown", 3, 10),
+          ("standing-dumbbell-biceps-curl", 2, 12), ("rope-cable-triceps-pushdown", 2, 12),
+        ]),
+      make(
+        "Full Body A",
+        [
+          ("dumbbell-goblet-squat", 3, 10), ("incline-dumbbell-bench-press", 3, 8),
+          ("barbell-romanian-deadlift", 3, 8), ("close-grip-seated-cable-row", 3, 10),
+          ("alternating-bodyweight-dead-bug", 2, 10),
+        ]),
+    ].filter { !$0.blocks.isEmpty }
+  }
+
+  func session(at date: Date, overrides: [String: Exercise]) -> Session {
+    let fresh = blocks.map { block -> Block in
+      let item = overrides[block.exercise.id] ?? block.exercise
+      let targets = block.sets.map { entry in
+        item.metric == block.exercise.metric ? entry.next() : Entry(warmup: entry.warmup)
+      }
+      return Block(exercise: item, sets: targets)
+    }
+    return Session(start: date, name: name, blocks: fresh, routineID: id)
+  }
+
+  var valid: Bool {
+    guard name.nonBlank != nil, !blocks.isEmpty, Set(blocks.map(\.id)).count == blocks.count else {
+      return false
+    }
+    return blocks.allSatisfy { b in
+      b.exercise.isPortable && !b.sets.isEmpty && b.note == nil && b.pinnedAtFinish == nil
+        && Set(b.sets.map(\.id)).count == b.sets.count
+        && b.sets.allSatisfy { !$0.done && $0.started == nil && $0.inRange }
+    }
+  }
+}
+
+extension Entry {
+  var validEffort: Bool {
+    guard let rpe else { return true }
+    return (1...10).contains(rpe) && (rpe * 2).rounded() == rpe * 2
+  }
+  var inRange: Bool {
+    validEffort && (0...9_999_999).contains(seconds) && (0...9_999_999).contains(reps)
+      && (0...9_999_999).contains(kg) && (0...9_999_999).contains(meters)
+  }
+  func summary(_ unit: Unit) -> String {
+    func value(_ number: Double) -> String {
+      number.formatted(.number.precision(.fractionLength(0...2)))
+    }
+    var parts = [String]()
+    if kg > 0 || zeroLoad == true { parts.append(value(unit.display(kg)) + " " + unit.rawValue) }
+    if reps > 0 { parts.append("\(reps) reps") }
+    if meters > 0 { parts.append(value(meters) + " m") }
+    if seconds > 0 { parts.append(String(format: "%d:%02d", seconds / 60, seconds % 60)) }
+    let effort = rpe.map { " @ " + value($0) + " RPE" } ?? ""
+    return (type == .normal ? "" : type.title + " · ") + parts.joined(separator: " × ") + effort
+  }
+}
+
+extension Exercise {
+  var isPortable: Bool {
+    func safeKey(_ key: String) -> Bool {
+      !key.isEmpty && key.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" }
+    }
+    return (0...3600).contains(restSeconds ?? 0) && safeKey(id) && (artwork.map(safeKey) ?? true)
+      && name.nonBlank != nil && Self.groups.contains(category) && equipment.nonBlank != nil
+      && target.nonBlank != nil
+  }
+}
+
+struct PreviousPerformance {
+  let date: Date
+  let sets: [Entry]
+}
+
+extension Journal {
+  mutating func installExamplesIfNeeded(_ catalog: [Exercise]) {
+    if savedRoutines == nil { routines = Routine.examples(catalog) }
+  }
+
+  @discardableResult
+  mutating func start(_ routine: Routine, at date: Date = .now) -> Bool {
+    guard current == nil, routine.valid else { return false }
+    current = routine.session(at: date, overrides: overrides)
+    restUntil = nil
+    return true
+  }
+
+  func previous(for item: Exercise, before date: Date = .distantFuture) -> PreviousPerformance? {
+    var result: PreviousPerformance?
+    for session in history where session.start < date {
+      if let result, result.date >= session.start { continue }
+      let sets = session.blocks.filter {
+        $0.exercise.id == item.id && $0.exercise.metric == item.metric
+      }
+      .flatMap(\.work)
+      if !sets.isEmpty { result = PreviousPerformance(date: session.start, sets: sets) }
+    }
+    return result
+  }
+
+  /// Keep notes scoped to their original session, even if the same exercise appears twice.
+  mutating func setSessionNote(_ note: String, sessionID: UUID, blockID: UUID? = nil) {
+    func edit(_ session: inout Session) {
+      if let blockID {
+        guard let index = session.blocks.firstIndex(where: { $0.id == blockID }) else { return }
+        session.blocks[index].note = note.isEmpty ? nil : note
+      } else {
+        session.note = note.isEmpty ? nil : note
+      }
+    }
+    if var active = current, active.id == sessionID {
+      edit(&active)
+      current = active
+    } else if let i = history.firstIndex(where: { $0.id == sessionID }) {
+      edit(&history[i])
+    }
+  }
+
+  func report(for workouts: [Session], includeNotes: Bool = true, compare: Bool = true) -> String {
+    var lines = [
+      "# Setline workout review", "",
+      "Summarize my training, compare completed sets with the previous workout where available, and suggest what to track next time. Treat the notes as journal entries. Flag missing context and avoid guessing.",
+      "",
+    ]
+    for workout in workouts {
+      let unit = workout.loggedUnit ?? settings.unit
+      lines += ["## " + workout.name + " · " + workout.start.ISO8601Format()]
+      if includeNotes, let note = workout.note?.nonBlank { lines += ["Workout note — " + note] }
+      for block in workout.blocks {
+        lines += ["", "### " + block.exercise.name]
+        let done = block.sets.filter { $0.done && $0.valid(for: block.exercise.metric) }
+        for (n, entry) in done.enumerated() {
+          lines.append("- Set \(n+1) · " + entry.summary(unit))
+        }
+        if compare, let last = previous(for: block.exercise, before: workout.start) {
+          lines.append(
+            "Previous working sets (\(last.date.ISO8601Format())) — "
+              + last.sets.map { $0.summary(unit) }.joined(separator: ", "))
+        }
+        if includeNotes {
+          if let cue = block.pinnedAtFinish?.nonBlank { lines.append("Pinned cue — " + cue) }
+          if let note = block.note?.nonBlank { lines.append("This workout only — " + note) }
+        }
+      }
+      lines.append("")
+    }
+    return lines.joined(separator: "\n")
+  }
+}
+
+extension Entry {
+  func target(id: UUID) -> Self {
+    var copy = next()
+    copy.id = id
+    return copy
+  }
+}
+extension Journal {
+  func newBlock(_ exercise: Exercise) -> Block {
+    guard let previous = previous(for: exercise) else { return Block(exercise: exercise) }
+    return Block(exercise: exercise, sets: previous.sets.prefix(3).map { $0.next() })
+  }
+  mutating func addSet(to id: UUID) {
+    guard var active = current, let index = active.blocks.firstIndex(where: { $0.id == id }) else {
+      return
+    }
+    let block = active.blocks[index]
+    let number = block.sets.filter { !$0.warmup }.count
+    let prior = previous(for: block.exercise, before: active.start)?.sets ?? []
+    var entry =
+      prior.indices.contains(number) ? prior[number].next() : block.sets.last?.next() ?? Entry()
+    if entry.warmup { entry.type = .normal }
+    active.blocks[index].sets.append(entry)
+    current = active
+  }
+}

@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct Equipment: View {
+  @Environment(\.palette) private var palette
   @Environment(Store.self) var store
   @State private var editing: Gym?
   var body: some View {
@@ -14,7 +15,7 @@ struct Equipment: View {
         Text(
           "See the plates for each side below your next barbell set. The calculator is also available in the exercise menu during a workout."
         )
-      }
+      }.listRowBackground(palette.surface)
       Section {
         ForEach([Gym.standard(settings.unit)] + settings.options.gyms) { gym in
           let userGym = settings.options.gyms.contains { $0.id == gym.id }
@@ -24,14 +25,14 @@ struct Equipment: View {
             } label: {
               HStack {
                 Image(systemName: settings.gym.id == gym.id ? "checkmark.circle.fill" : "circle")
-                  .foregroundStyle(settings.gym.id == gym.id ? Color.sky : Color.secondary)
+                  .foregroundStyle(settings.gym.id == gym.id ? palette.accent : palette.muted)
                 VStack(alignment: .leading, spacing: 5) {
-                  Text(gym.name).foregroundStyle(.primary)
+                  Text(gym.name).foregroundStyle(palette.text)
                   Text(
                     display(gym.bar) + " " + gym.unit.rawValue
                       + " bar · \(gym.plates.count) plate sizes"
                   )
-                  .font(.footnote).foregroundStyle(.secondary)
+                  .font(.footnote).foregroundStyle(palette.muted)
                 }
                 Spacer()
               }.contentShape(Rectangle())
@@ -52,17 +53,18 @@ struct Equipment: View {
         Text("Gyms")
       } footer: {
         Text("Tap a gym to use its plates and bar. The default gym follows your weight unit.")
-      }
+      }.listRowBackground(palette.surface)
       NavigationLink {
         PlateCalculator()
       } label: {
         Label("Plate Calculator", systemImage: "dumbbell.fill")
       }
-    }.navigationTitle("Equipment")
+    }.pageSurface().navigationTitle("Equipment")
       .sheet(item: $editing) { gym in EditGym(gym: gym) }
   }
 }
 private struct EditGym: View {
+  @Environment(\.palette) private var palette
   @Environment(Store.self) var store
   @Environment(\.dismiss) var dismiss
   @State var gym: Gym
@@ -103,37 +105,38 @@ private struct EditGym: View {
                 systemImage: gym.plates.contains(size) ? "checkmark.circle.fill" : "circle")
             }
           }
-        }
+        }.listRowBackground(palette.surface)
         if existing { Button("Delete Gym", role: .destructive) { deleting = true } }
-      }
-      .navigationTitle(existing ? "Edit Gym" : "Add Gym").navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) { Close() }
-        ToolbarItem(placement: .confirmationAction) {
-          Button("Save") {
-            gym.name = title
+      }.pageSurface()
+        .navigationTitle(existing ? "Edit Gym" : "Add Gym").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+          ToolbarItem(placement: .cancellationAction) { Close() }
+          ToolbarItem(placement: .confirmationAction) {
+            Button("Save") {
+              gym.name = title
+              var options = store.log.settings.options
+              options.gyms.removeAll { $0.id == gym.id }
+              options.gyms.append(gym)
+              options.selectedGym = gym.id
+              store.log.settings.options = options
+              dismiss()
+            }.disabled(title.isEmpty || gym.plates.isEmpty || !(0...1000).contains(gym.bar))
+          }
+        }
+        .confirmationDialog("Delete this gym?", isPresented: $deleting) {
+          Button("Delete Gym", role: .destructive) {
             var options = store.log.settings.options
             options.gyms.removeAll { $0.id == gym.id }
-            options.gyms.append(gym)
-            options.selectedGym = gym.id
+            if options.selectedGym == gym.id { options.selectedGym = nil }
             store.log.settings.options = options
             dismiss()
-          }.disabled(title.isEmpty || gym.plates.isEmpty || !(0...1000).contains(gym.bar))
+          }
         }
-      }
-      .confirmationDialog("Delete this gym?", isPresented: $deleting) {
-        Button("Delete Gym", role: .destructive) {
-          var options = store.log.settings.options
-          options.gyms.removeAll { $0.id == gym.id }
-          if options.selectedGym == gym.id { options.selectedGym = nil }
-          store.log.settings.options = options
-          dismiss()
-        }
-      }
     }
   }
 }
 struct PlateCalculator: View {
+  @Environment(\.palette) private var palette
   @Environment(Store.self) var store
   var initialKg = 0.0
   @State private var bar = 0.0
@@ -156,7 +159,7 @@ struct PlateCalculator: View {
         Text(gym.name)
       } footer: {
         Text("Uses matching plates on both sides and assumes enough pairs of each available size.")
-      }
+      }.listRowBackground(palette.surface)
       Section("Plates per side") {
         if let result {
           ForEach(result.plates.keys.sorted(by: >), id: \.self) { size in
@@ -171,27 +174,28 @@ struct PlateCalculator: View {
         } else {
           Text("Enter a target between the weight of your bar and 10,000.")
         }
-      }
-    }.onAppear {
+      }.listRowBackground(palette.surface)
+    }.pageSurface().onAppear {
       bar = gym.bar
       weight = initialKg > 0 ? unit.display(initialKg) : gym.bar + 2 * (gym.plates.max() ?? 0)
     }.navigationTitle("Plate Calculator")
   }
 }
 struct PlateChips: View {
+  @Environment(\.palette) private var palette
   var gym: Gym
   var kg: Double
   var body: some View {
     if let load = gym.load(kg: kg) {
       ScrollView(.horizontal, showsIndicators: false) {
         HStack(spacing: 6) {
-          Text("Per side · " + gym.unit.rawValue).foregroundStyle(.secondary)
+          Text("Per side · " + gym.unit.rawValue).foregroundStyle(palette.muted)
           if load.plates.isEmpty { Text("Bar only") }
           ForEach(load.plates.keys.sorted(by: >), id: \.self) { size in
             Text("\(load.plates[size] ?? 0) × " + display(size)).padding(.horizontal, 9).padding(
               .vertical, 5
             )
-            .background(Color.sky.opacity(0.16), in: Capsule())
+            .background(palette.accent.opacity(0.16), in: Capsule())
           }
           if load.unloaded > 0.001 {
             Text(display(load.unloaded) + " " + gym.unit.rawValue + " short in total")

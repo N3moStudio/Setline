@@ -35,23 +35,18 @@ struct JournalBackup: Codable {
 }
 
 extension Journal {
-  fileprivate var validForRestore: Bool {
+  var validForRestore: Bool {
     func distinct<T: Hashable>(_ array: [T]) -> Bool { Set(array).count == array.count }
-    func safeKey(_ key: String) -> Bool {
-      !key.isEmpty && key.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" }
-    }
-    func validExercise(_ e: Exercise) -> Bool {
-      safeKey(e.id) && (e.artwork.map(safeKey) ?? true) && !e.name.isEmpty
-    }
     let options = settings.options
     let sessions = history + scheduled + [current].compactMap { $0 }
-    guard photos.isEmpty, distinct(sessions.map(\.id)), distinct(measurements.map(\.id)),
+    guard distinct(routines.map(\.id)), routines.allSatisfy(\.valid), photos.isEmpty,
+      distinct(sessions.map(\.id)), distinct(measurements.map(\.id)),
       distinct(options.gyms.map(\.id)), distinct(settings.sections),
       Set(settings.sections) == Set(SectionKind.allCases),
       (15...900).contains(settings.rest), (15...900).contains(settings.warmup),
       (0...7).contains(options.firstDay), (1...60).contains(options.timeStep),
       (0.25...10).contains(options.weightStep), (0...60).contains(options.minutesBefore),
-      overrides.allSatisfy({ $0.key == $0.value.id && validExercise($0.value) })
+      overrides.allSatisfy({ $0.key == $0.value.id && $0.value.isPortable })
     else { return false }
     for gym in options.gyms {
       guard gym.id != Gym.standard(.lb).id, (0...1000).contains(gym.bar),
@@ -62,10 +57,9 @@ extension Journal {
     for session in sessions {
       guard distinct(session.blocks.map(\.id)) else { return false }
       for block in session.blocks {
-        guard distinct(block.sets.map(\.id)), validExercise(block.exercise) else { return false }
+        guard distinct(block.sets.map(\.id)), block.exercise.isPortable else { return false }
         for entry in block.sets {
-          guard (0...9_999_999).contains(entry.seconds), (0...9_999_999).contains(entry.reps),
-            (0...9_999_999).contains(entry.kg), (0...9_999_999).contains(entry.meters),
+          guard entry.inRange,
             !entry.done || entry.valid(for: block.exercise.metric)
           else { return false }
         }

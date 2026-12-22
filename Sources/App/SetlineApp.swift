@@ -3,31 +3,67 @@ import SwiftUI
 @main
 struct SetlineApp: App {
   @State private var store = Store()
+  private var defaults: UserDefaults {
+    #if DEBUG
+      if let key = ProcessInfo.processInfo.environment["SETLINE_TEST_JOURNAL"],
+        UUID(uuidString: key) != nil
+      {
+        return UserDefaults(suiteName: "UITests-" + key) ?? .standard
+      }
+    #endif
+    return .standard
+  }
   var body: some Scene {
     WindowGroup {
-      Root().environment(store).preferredColorScheme(.dark).tint(.sky)
+      AppearanceHost().environment(store).defaultAppStorage(defaults)
     }
   }
 }
 
-enum AppTab { case workout, progress }
+enum AppTab { case home, routines, profile }
 struct Root: View {
+  @Environment(\.palette) private var palette
   @Environment(Store.self) var store
-  @State private var tab: AppTab = .workout
+  @Environment(\.accessibilityReduceMotion) var reduceMotion
+  @State private var tab = AppTab.home
+  @State private var resume = false
+  @State private var discard = false
+
   var body: some View {
     let tabs = TabView(selection: $tab) {
-      NavigationStack { WorkoutHome() }.tabItem { Label("Workout", systemImage: "dumbbell.fill") }
-        .tag(AppTab.workout)
-      NavigationStack { ProgressHome() }.tabItem {
-        Label("Progress", systemImage: "chart.bar.fill")
-      }.tag(AppTab.progress)
+      NavigationStack { WorkoutHome() }.tabItem { Label("Home", systemImage: "house.fill") }.tag(
+        AppTab.home)
+      NavigationStack { RoutineHome() }.tabItem { Label("Routines", systemImage: "dumbbell.fill") }
+        .tag(AppTab.routines)
+      NavigationStack { ProfileHome() }.tabItem { Label("Profile", systemImage: "person.fill") }
+        .tag(AppTab.profile)
     }
-    Group {
-      #if compiler(>=6.2)
-        if #available(iOS 26, *) { tabs.tabBarMinimizeBehavior(.onScrollDown) } else { tabs }
-      #else
-        tabs
-      #endif
+    ZStack {
+      if store.log.profileName == nil {
+        ProfileEditor(onboarding: true).transition(.opacity)
+      } else {
+        #if compiler(>=6.2)
+          if #available(iOS 26, *) {
+            tabs.tabViewBottomAccessory { accessory }
+          } else {
+            legacy(tabs)
+          }
+        #else
+          legacy(tabs)
+        #endif
+      }
+    }.animation(
+      reduceMotion ? nil : .easeOut(duration: N3moPageMotion.otherSeconds),
+      value: store.log.profileName == nil
+    )
+    .sheet(isPresented: $resume) { WorkoutSheet() }
+    .confirmationDialog(
+      "Discard this workout and all its sets?", isPresented: $discard, titleVisibility: .visible
+    ) {
+      Button("Discard Workout", role: .destructive) {
+        store.log.current = nil
+        store.log.restUntil = nil
+      }
     }
     .task(id: store.log.alerts) { await Alerts.update(store.log.alerts) }
     .alert(
@@ -39,11 +75,52 @@ struct Root: View {
       Text(store.message ?? "")
     }
   }
+  private func legacy(_ tabs: some View) -> some View {
+    tabs.overlay(alignment: .bottom) {
+      if store.log.current != nil {
+        accessory.background(.regularMaterial, in: Capsule()).padding(.horizontal, 12).padding(
+          .bottom, 54)
+      }
+    }
+  }
+  @ViewBuilder private var accessory: some View {
+    if let workout = store.log.current {
+      HStack(spacing: 12) {
+        Button {
+          resume = true
+        } label: {
+          HStack {
+            Image(systemName: "chevron.up.circle.fill").font(.title2)
+            VStack(alignment: .leading, spacing: 2) {
+              HStack(spacing: 6) {
+                Circle().fill(.green).frame(width: 7, height: 7)
+                Text(workout.name).font(.subheadline.bold()).lineLimit(1)
+              }
+              Text(workout.blocks.last?.exercise.name ?? "Add an exercise").lineLimit(1)
+                .font(.caption).foregroundStyle(palette.muted)
+            }
+            Spacer(minLength: 2)
+            TimelineView(.periodic(from: .now, by: 1)) { time in
+              if let until = store.log.restUntil, until > time.date {
+                Text("Rest " + clock(Int(ceil(until.timeIntervalSince(time.date)))))
+                  .foregroundStyle(palette.accent)
+              } else {
+                Text(clock(max(0, Int(time.date.timeIntervalSince(workout.start)))))
+              }
+            }.font(.subheadline.monospacedDigit())
+          }.contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityIdentifier("resume-workout")
+        Button("Discard", systemImage: "trash", role: .destructive) { discard = true }.labelStyle(
+          .iconOnly)
+      }.padding(.horizontal, 16).frame(minHeight: 48)
+    }
+  }
 }
 
 @MainActor @Observable
 final class Store {
   var message: String?
+  var avatar: Data?
   private(set) var base = [Exercise]()
   let directory: URL
   private var canSave: Bool
@@ -62,7 +139,12 @@ final class Store {
   }
   func restore(_ backup: JournalBackup) throws {
     guard canSave else { throw CocoaError(.fileWriteNoPermission) }
-    let restored = backup.restoring(over: log)
+    var restored = backup.restoring(over: log)
+    restored.installExamplesIfNeeded(base)
+    try replaceJournal(restored)
+  }
+  func replaceJournal(_ restored: Journal) throws {
+    guard canSave else { throw CocoaError(.fileWriteNoPermission) }
     try persist(restored)
     canSave = false
     log = restored
@@ -84,12 +166,25 @@ final class Store {
         throw CocoaError(.fileNoSuchFile)
       }
       base = try JSONDecoder().decode([Exercise].self, from: Data(contentsOf: url))
-      guard !preview else { return }
+      guard !preview else {
+        log.installExamplesIfNeeded(base)
+        log.profileName = "Alex"
+        return
+      }
       try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
       let file = directory.appendingPathComponent("journal.json")
       if FileManager.default.fileExists(atPath: file.path) {
         log = try JSONDecoder().decode(Journal.self, from: Data(contentsOf: file))
       }
+      log.installExamplesIfNeeded(base)
+      avatar = try? Data(contentsOf: directory.appendingPathComponent("avatar.jpg"))
+      #if DEBUG
+        if folder.hasPrefix("UITests-"),
+          ProcessInfo.processInfo.environment["SETLINE_ONBOARD"] == nil
+        {
+          log.profileName = "Alex"
+        }
+      #endif
     } catch {
       canSave = false
       message =
@@ -114,48 +209,39 @@ extension Color {
   static let tile = Color(red: 0.105, green: 0.105, blue: 0.115)
   static let raised = Color(red: 0.15, green: 0.15, blue: 0.165)
 }
-extension View {
-  func card(_ color: Color = .tile, padding: CGFloat = 16) -> some View {
-    self.padding(padding).frame(maxWidth: .infinity, alignment: .leading).background(
-      color, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-  }
-  func blueButton() -> some View {
-    self.font(.body.weight(.medium)).foregroundStyle(.white).padding(.horizontal, 22).frame(
-      minHeight: 51
-    )
-    .background(
-      LinearGradient(
-        colors: [.sky, .sky.opacity(0.8)], startPoint: .topLeading, endPoint: .bottomTrailing),
-      in: Capsule()
-    )
-    .overlay(Capsule().stroke(.white.opacity(0.25)))
-  }
-}
 struct Counter: View {
+  @Environment(\.palette) private var palette
+  @Environment(\.dynamicTypeSize) var dynamic
   let title: String
   let value: String
-  var color: Color = .tile
+  var color: Color? = nil
   var body: some View {
     VStack(alignment: .leading, spacing: 9) {
-      Text(value).font(.title.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
-      Text(title).font(.footnote).foregroundStyle(.secondary).lineLimit(2).minimumScaleFactor(0.7)
+      Text(value).font(.title.bold()).monospacedDigit().lineLimit(
+        dynamic.isAccessibilitySize ? nil : 1
+      ).minimumScaleFactor(0.5)
+      Text(title).font(.footnote).foregroundStyle(palette.muted).lineLimit(2).minimumScaleFactor(
+        0.7)
     }.frame(minHeight: 84, alignment: .topLeading).card(color, padding: 14)
   }
 }
 struct SectionLink: View {
+  @Environment(\.palette) private var palette
   var label: String
   var body: some View {
     HStack(spacing: 4) {
       Text(label).font(.headline)
-      Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.secondary)
+      Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(
+        palette.muted)
     }
   }
 }
 struct Close: View {
+  @Environment(\.palette) private var palette
   @Environment(\.dismiss) var dismiss
   var body: some View {
     Button("Close", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly).foregroundStyle(
-      .primary)
+      palette.text)
   }
 }
 func display(_ v: Double) -> String { v.formatted(.number.precision(.fractionLength(0...2))) }

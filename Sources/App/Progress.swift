@@ -8,6 +8,7 @@ struct ProgressHome: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 24) {
+        TrainingInsights()
         ForEach(store.log.settings.sections.filter { !store.log.settings.hidden.contains($0) }) {
           kind in
           VStack(alignment: .leading, spacing: 12) {
@@ -57,11 +58,14 @@ struct ProgressHome: View {
           Label("Customize", systemImage: "slider.horizontal.3").frame(maxWidth: .infinity)
         }.buttonStyle(.bordered).buttonBorderShape(.capsule)
       }.padding(.horizontal).padding(.bottom, 72)
-    }.navigationTitle("Progress").sheet(isPresented: $customize) { CustomizeProgress() }
+    }.pageSurface().navigationTitle("Statistics").sheet(isPresented: $customize) {
+      CustomizeProgress()
+    }
   }
 }
 
 struct CustomizeProgress: View {
+  @Environment(\.palette) private var palette
   @Environment(Store.self) var store
   @Environment(\.dismiss) var dismiss
   @State private var sections = [SectionKind]()
@@ -82,12 +86,12 @@ struct CustomizeProgress: View {
           Text("Sections")
         } footer: {
           Text("Drag to reorder. Tap a section to show or hide it.")
-        }
+        }.listRowBackground(palette.surface)
         Button("Reset to Default") {
           sections = SectionKind.allCases
           hidden = []
         }
-      }.environment(\.editMode, .constant(.active))
+      }.pageSurface().environment(\.editMode, .constant(.active))
         .navigationTitle("Customize Progress").navigationBarTitleDisplayMode(.inline)
         .toolbar {
           ToolbarItem(placement: .cancellationAction) { Close() }
@@ -107,6 +111,7 @@ struct CustomizeProgress: View {
 }
 
 struct Statistics: View {
+  @Environment(\.palette) private var palette
   @Environment(Store.self) var store
   let kind: SectionKind
   var compact = false
@@ -153,7 +158,7 @@ struct Statistics: View {
                   Text(
                     best[n].map { display(store.unit.display($0)) + " " + store.unit.rawValue }
                       ?? "No PR yet"
-                  ).foregroundStyle(.secondary)
+                  ).foregroundStyle(palette.muted)
                   Spacer()
                   Text(n == 1 ? "rep" : "reps").font(.caption)
                 }
@@ -161,7 +166,7 @@ struct Statistics: View {
             }.card()
           }
         }.padding()
-      }.navigationTitle(kind.rawValue).navigationBarTitleDisplayMode(.inline)
+      }.pageSurface().navigationTitle(kind.rawValue).navigationBarTitleDisplayMode(.inline)
     }
   }
   private var filters: some View {
@@ -174,7 +179,7 @@ struct Statistics: View {
       } else {
         Text("Filters").font(.headline)
         if kind == .volume {
-          Text("Group By").font(.caption).foregroundStyle(.secondary)
+          Text("Group By").font(.caption).foregroundStyle(palette.muted)
           Picker("Group by", selection: $group) {
             ForEach(Grouping.allCases, id: \.self) { g in Text(g.rawValue).tag(g) }
           }.pickerStyle(.segmented)
@@ -182,14 +187,14 @@ struct Statistics: View {
         Menu {
           ForEach(choices, id: \.self) { choice in Button(label(choice)) { selection = choice } }
         } label: {
-          Label(label(target), systemImage: "dumbbell").card(.raised, padding: 11)
+          Label(label(target), systemImage: "dumbbell").card(palette.raised, padding: 11)
         }.disabled(choices.isEmpty)
         if kind == .volume {
-          Text("Metric").font(.caption).foregroundStyle(.secondary)
+          Text("Metric").font(.caption).foregroundStyle(palette.muted)
           Picker("Metric", selection: $metric) {
             ForEach(VolumeMeasure.allCases, id: \.self) { m in Text(m.rawValue).tag(m) }
           }.pickerStyle(.segmented)
-          Text("Breakdown").font(.caption).foregroundStyle(.secondary)
+          Text("Breakdown").font(.caption).foregroundStyle(palette.muted)
           Picker("Breakdown", selection: $breakdown) {
             ForEach([Period.week, .month, .quarter], id: \.self) { p in Text(p.rawValue).tag(p) }
           }.pickerStyle(.segmented)
@@ -209,7 +214,7 @@ struct Statistics: View {
         let days = months == 12 ? 365 : months * 30
         let since = store.calendar.date(byAdding: .day, value: -days, to: .now) ?? .distantPast
         let areas = store.log.muscleSets(since: since)
-        Text("Last \(days) days").foregroundStyle(.secondary)
+        Text("Last \(days) days").foregroundStyle(palette.muted)
         if areas.isEmpty {
           empty
         } else {
@@ -228,7 +233,7 @@ struct Statistics: View {
         HStack {
           Text(displayTitle).lineLimit(2)
           if compact { Image(systemName: "chevron.up.chevron.down").font(.caption2) }
-        }.foregroundStyle(.secondary)
+        }.foregroundStyle(palette.muted)
         if kind == .volume {
           Text(metric.rawValue + " · " + breakdown.rawValue).font(.caption).foregroundStyle(
             .secondary)
@@ -242,7 +247,7 @@ struct Statistics: View {
               BarMark(
                 x: .value("Reps", n),
                 y: .value(store.unit.rawValue, store.unit.display(best[n] ?? 0))
-              ).foregroundStyle(Color.sky)
+              ).foregroundStyle(palette.accent)
             }.frame(height: 136)
           }
         } else {
@@ -258,7 +263,7 @@ struct Statistics: View {
             Text(display(points.last?.value ?? 0) + " " + suffix).font(.headline)
             Chart(points) { point in
               BarMark(x: .value("Period", point.date, unit: .day), y: .value("Value", point.value))
-                .foregroundStyle(Color.sky)
+                .foregroundStyle(palette.accent)
             }.frame(height: 145)
           }
         }
@@ -266,7 +271,7 @@ struct Statistics: View {
     }.font(.subheadline).frame(minHeight: 152, alignment: .topLeading).card()
   }
   private var empty: some View {
-    Text(emptyMessage).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(
+    Text(emptyMessage).foregroundStyle(palette.muted).multilineTextAlignment(.center).frame(
       maxWidth: .infinity, minHeight: 108)
   }
 }

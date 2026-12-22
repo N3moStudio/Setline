@@ -5,7 +5,10 @@ private enum HomeSheet: String, Identifiable {
   var id: String { rawValue }
 }
 struct WorkoutHome: View {
+  @Environment(\.palette) private var palette
   @Environment(Store.self) var store
+  @Environment(\.dynamicTypeSize) var type
+  @Environment(\.n3moSize) var size
   @State private var sheet: HomeSheet?
   @State private var date = Date()
   var body: some View {
@@ -14,8 +17,15 @@ struct WorkoutHome: View {
       $0.kind == "Body Weight" && store.calendar.isDateInToday($0.when)
     }
     ScrollView {
-      VStack(alignment: .leading, spacing: 24) {
-        HStack(spacing: 12) {
+      VStack(
+        alignment: .leading,
+        spacing: size.metric(
+          regular: 24, compact: 20, step: 2, accessibility: type.isAccessibilitySize)
+      ) {
+        let row =
+          type.isAccessibilitySize
+          ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+        row {
           Counter(title: "Total Workouts", value: String(store.log.history.count))
           Counter(title: "This Week", value: String(stats.count))
           Counter(title: "Week Streak", value: String(stats.streak))
@@ -26,7 +36,7 @@ struct WorkoutHome: View {
             Text(
               store.log.current == nil
                 ? "Choose exercises as you go." : "Your workout is in progress."
-            ).font(.subheadline).foregroundStyle(.secondary)
+            ).font(.subheadline).foregroundStyle(palette.muted)
             HStack {
               Spacer()
               Button {
@@ -41,7 +51,7 @@ struct WorkoutHome: View {
               Spacer()
             }.padding(.top, 10)
           }.card()
-          HStack(spacing: 12) {
+          row {
             tile("Exercises", "books.vertical.fill", "\(store.library.count) exercises", .exercises)
               .accessibilityIdentifier("exercises")
             tile(
@@ -63,11 +73,11 @@ struct WorkoutHome: View {
           ForEach(store.log.history.prefix(5)) { s in SessionLink(session: s) }
         }
       }.padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 86)
-    }.navigationTitle("Workout")
+    }.pageSurface().navigationTitle("Home")
       .toolbar {
         ToolbarItem(placement: .primaryAction) {
           Button("Settings", systemImage: "gearshape") { sheet = .settings }.foregroundStyle(
-            .primary
+            palette.text
           ).accessibilityIdentifier("open-settings")
         }
       }
@@ -87,15 +97,16 @@ struct WorkoutHome: View {
       sheet = route
     } label: {
       VStack(alignment: .leading, spacing: 4) {
-        Image(systemName: symbol).foregroundStyle(Color.sky).frame(width: 36, height: 36)
-          .background(Color.sky.opacity(0.11), in: Circle()).padding(.bottom, 4)
+        Image(systemName: symbol).foregroundStyle(palette.accent).frame(width: 36, height: 36)
+          .background(palette.accent.opacity(0.11), in: Circle()).padding(.bottom, 4)
         Text(title).font(.subheadline.weight(.semibold))
-        Text(subtitle).font(.footnote).foregroundStyle(.secondary)
+        Text(subtitle).font(.footnote).foregroundStyle(palette.muted)
       }.frame(minHeight: 84, alignment: .topLeading).card(padding: 14)
     }.buttonStyle(.plain)
   }
 }
 struct MonthGrid: View {
+  @Environment(\.palette) private var palette
   @Environment(Store.self) var store
   @Binding var date: Date
   var body: some View {
@@ -118,33 +129,36 @@ struct MonthGrid: View {
         Button("Next month", systemImage: "chevron.right") {
           date = cal.date(byAdding: .month, value: 1, to: month) ?? date
         }.labelStyle(.iconOnly)
-      }.foregroundStyle(.primary)
+      }.foregroundStyle(palette.text)
       LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 10)
       {
         ForEach(0..<7, id: \.self) { i in
           Text(cal.shortStandaloneWeekdaySymbols[(cal.firstWeekday - 1 + i) % 7]).font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(palette.muted)
         }
         ForEach(0..<(count + skip), id: \.self) { i in
           if i >= skip, let day = cal.date(byAdding: .day, value: i - skip, to: month) {
             let on = cal.isDate(day, inSameDayAs: date)
-            let logged = store.log.history.contains { cal.isDate($0.start, inSameDayAs: day) }
-            let planned = store.log.scheduled.contains { cal.isDate($0.start, inSameDayAs: day) }
+            let workout = store.log.history.first { cal.isDate($0.start, inSameDayAs: day) }
+            let planned = store.log.scheduled.first { cal.isDate($0.start, inSameDayAs: day) }
             Button {
               date = day
             } label: {
-              Text("\(i-skip+1)").monospacedDigit().foregroundStyle(on ? Color.sky : Color.primary)
-                .frame(width: 32, height: 32).overlay(
-                  Circle().stroke(on ? Color.sky : .clear, lineWidth: 1.5)
+              VStack(spacing: 2) {
+                Text("\(i-skip+1)").font(.subheadline).monospacedDigit().foregroundStyle(
+                  workout != nil ? palette.onAccent : palette.text
                 )
-                .overlay(alignment: .bottom) {
-                  if logged || planned {
-                    Circle().fill(logged ? Color.green : Color.sky).frame(width: 5, height: 5)
-                      .offset(y: 4)
-                  }
-                }
-                .frame(maxWidth: .infinity, minHeight: 38)
+                .frame(width: 30, height: 30).background(
+                  workout != nil ? palette.accent : Color.clear, in: Circle()
+                )
+                .overlay(
+                  Circle().stroke(on ? palette.accent : Color.clear, lineWidth: 1.5).padding(-2))
+                Text(workout?.name ?? planned?.name ?? " ").font(.caption2).lineLimit(1)
+                  .minimumScaleFactor(0.7)
+                  .foregroundStyle(planned != nil ? palette.accent : palette.muted)
+              }.frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
             }.accessibilityLabel(day.formatted(date: .complete, time: .omitted))
+              .accessibilityValue(workout?.name ?? planned?.name ?? "")
               .accessibilityAddTraits(on ? .isSelected : [])
           } else {
             Color.clear.frame(height: 32)
@@ -163,6 +177,7 @@ struct CalendarScreen: View {
   @State private var schedule = false
   @State private var name = ""
   @State private var active = false
+  @State private var routineID: UUID?
   @State private var time = Date()
   func inRange(_ item: Session) -> Bool {
     showAll || store.calendar.isDate(item.start, equalTo: date, toGranularity: .month)
@@ -172,7 +187,22 @@ struct CalendarScreen: View {
     let planned = store.log.scheduled.filter(inRange).sorted { $0.start < $1.start }
     ScrollView {
       VStack(spacing: 15) {
-        if !showAll { MonthGrid(date: $date) }
+        if !showAll {
+          let stats = store.log.monthStats(date, calendar: store.calendar)
+          HStack {
+            Counter(title: "Workouts", value: String(stats.workouts))
+            Counter(title: "Rest days", value: String(stats.rest))
+            Counter(
+              title: "Week streak",
+              value: String(store.log.weekStats(calendar: store.calendar).streak))
+          }
+          MonthGrid(date: $date)
+          let selected = finished.filter { store.calendar.isDate($0.start, inSameDayAs: date) }
+          if filter != "Planned" && !selected.isEmpty {
+            Text(date, format: .dateTime.weekday(.wide).month().day()).font(.headline)
+            ForEach(selected) { SessionLink(session: $0) }
+          }
+        }
         HStack {
           if showAll {
             Text("History").font(.headline)
@@ -204,7 +234,11 @@ struct CalendarScreen: View {
             }.card()
           }
         }
-        if filter != "Planned" { ForEach(finished) { s in SessionLink(session: s) } }
+        if filter != "Planned" {
+          ForEach(
+            finished.filter { showAll || !store.calendar.isDate($0.start, inSameDayAs: date) }
+          ) { s in SessionLink(session: s) }
+        }
         if (filter == "Planned" || finished.isEmpty) && (filter == "Done" || planned.isEmpty) {
           ContentUnavailableView(
             "No Workouts Yet", systemImage: "calendar",
@@ -212,7 +246,7 @@ struct CalendarScreen: View {
           ).card()
         }
       }.padding()
-    }.navigationTitle("Calendar")
+    }.pageSurface().navigationTitle("Calendar")
       .toolbar {
         ToolbarItemGroup(placement: .primaryAction) {
           Button("Schedule", systemImage: "plus") {
@@ -227,28 +261,38 @@ struct CalendarScreen: View {
       .sheet(isPresented: $schedule) {
         NavigationStack {
           Form {
+            Picker("Routine", selection: $routineID) {
+              Text("Empty workout").tag(nil as UUID?)
+              ForEach(store.log.routines) { Text($0.name).tag(Optional($0.id)) }
+            }
             TextField("Workout name", text: $name)
             DatePicker("Date", selection: $time)
-          }
-          .navigationTitle("Plan Workout").navigationBarTitleDisplayMode(.inline)
-          .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Close() }
-            ToolbarItem(placement: .confirmationAction) {
-              Button("Save") {
-                store.log.scheduled.append(
-                  Session(start: time, name: name.isEmpty ? "Workout" : name))
-                date = time
-                name = ""
-                filter = "All"
-                schedule = false
+          }.pageSurface()
+            .navigationTitle("Plan Workout").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+              ToolbarItem(placement: .cancellationAction) { Close() }
+              ToolbarItem(placement: .confirmationAction) {
+                Button("Save") {
+                  let routine = store.log.routines.first { $0.id == routineID }
+                  var next =
+                    routine?.session(at: time, overrides: store.log.overrides)
+                    ?? Session(start: time, name: "Workout")
+                  if let newName = name.nonBlank { next.name = newName }
+                  store.log.scheduled.append(next)
+                  routineID = nil
+                  date = time
+                  name = ""
+                  filter = "All"
+                  schedule = false
+                }
               }
             }
-          }
         }.presentationDetents([.medium])
       }
   }
 }
 struct SessionLink: View {
+  @Environment(\.palette) private var palette
   let session: Session
   var body: some View {
     NavigationLink {
@@ -259,43 +303,65 @@ struct SessionLink: View {
         Text(
           session.start.formatted(date: .abbreviated, time: .shortened)
             + " · \(session.completed) sets"
-        ).font(.subheadline).foregroundStyle(.secondary)
+        ).font(.subheadline).foregroundStyle(palette.muted)
       }.card()
     }.buttonStyle(.plain)
   }
 }
 struct SessionSummary: View {
+  @Environment(\.palette) private var palette
   @Environment(Store.self) var store
   @Environment(\.dismiss) var dismiss
-  let session: Session
+  private let snapshot: Session
+  init(session: Session) { snapshot = session }
+  private var session: Session { store.log.history.first { $0.id == snapshot.id } ?? snapshot }
+  @State private var report = false
+  @State private var routine: Routine?
   @State private var start = false
   @State private var delete = false
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 14) {
-        Text(session.start.formatted()).foregroundStyle(.secondary)
+        Text(session.start.formatted()).foregroundStyle(palette.muted)
+        WorkoutMetrics(session: session)
+        TextField(
+          "Workout note",
+          text: Binding(
+            get: { session.note ?? "" },
+            set: { store.log.setSessionNote($0, sessionID: snapshot.id) }), axis: .vertical
+        ).card()
         ForEach(session.blocks) { b in
           VStack(alignment: .leading, spacing: 10) {
             MovementLabel(exercise: b.exercise)
-            ForEach(b.sets) { s in
-              let unit = session.loggedUnit ?? store.unit
-              let values = [
-                s.kg > 0 ? display(unit.display(s.kg)) + " " + unit.rawValue : nil,
-                s.reps > 0 ? "\(s.reps) reps" : nil, s.meters > 0 ? display(s.meters) + " m" : nil,
-                s.seconds > 0 ? clock(s.seconds) : nil,
-              ]
-              Text(
-                (s.warmup ? "Warm-up · " : "") + values.compactMap { $0 }.joined(separator: " · ")
-              ).font(.subheadline).monospacedDigit()
+            if let cue = b.pinnedAtFinish {
+              Label(cue, systemImage: "pin").font(.footnote).foregroundStyle(palette.muted)
             }
+            ForEach(b.sets) { entry in
+              Text(entry.summary(session.loggedUnit ?? store.unit)).font(
+                .subheadline.monospacedDigit())
+            }
+            TextField(
+              "Note for this exercise",
+              text: Binding(
+                get: {
+                  session.blocks.first { $0.id == b.id }?.note ?? ""
+                }, set: { store.log.setSessionNote($0, sessionID: snapshot.id, blockID: b.id) }),
+              axis: .vertical
+            )
+            .font(.subheadline)
           }.card()
         }
+        Button("Prepare ChatGPT Review", systemImage: "square.and.arrow.up") { report = true }
+          .buttonStyle(.bordered)
+        Button("Save as Routine", systemImage: "doc.badge.plus") { routine = Routine.from(session) }
         Button("Repeat Workout") {
           store.log.current = session.repeated(at: .now)
           start = true
         }.buttonStyle(.borderedProminent).disabled(store.log.current != nil)
       }.padding()
-    }.navigationTitle(session.name).sheet(isPresented: $start) { WorkoutSheet() }
+    }.pageSurface().navigationTitle(session.name).sheet(isPresented: $start) { WorkoutSheet() }
+      .sheet(isPresented: $report) { ReportView(workouts: [session]) }
+      .sheet(item: $routine) { RoutineEditor(draft: $0) }
       .toolbar { Button("Delete", systemImage: "trash", role: .destructive) { delete = true } }
       .confirmationDialog("Delete workout?", isPresented: $delete) {
         Button("Delete Workout", role: .destructive) {

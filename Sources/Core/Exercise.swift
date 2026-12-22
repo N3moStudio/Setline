@@ -28,6 +28,13 @@ struct Exercise: Identifiable, Codable, Hashable {
   var metric: Metric
   var aliases: [String]
   var artwork: String?
+  var secondary: [String]?
+  var restSeconds: Int?
+  static let muscles = [
+    "Abs", "Adductors", "Back", "Biceps", "Calves", "Chest", "Forearms", "Full body", "Glutes",
+    "Grip", "Hamstrings", "Lats", "Legs", "Lower back", "Neck", "Obliques", "Quads", "Shoulders",
+    "Traps", "Triceps", "Upper back",
+  ]
   static let groups = ["Push", "Pull", "Legs", "Core", "Conditioning"]
 
   static func tokens(_ string: String) -> [String] {
@@ -35,7 +42,9 @@ struct Exercise: Identifiable, Codable, Hashable {
       .lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
   }
   var search: String {
-    Self.tokens(([name, target, equipment, category] + aliases).joined(separator: " ")).joined(
+    Self.tokens(
+      ([name, target, equipment, category] + aliases + (secondary ?? [])).joined(separator: " ")
+    ).joined(
       separator: " ")
   }
   func matches(_ query: String) -> Bool {

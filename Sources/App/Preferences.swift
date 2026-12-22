@@ -1,16 +1,22 @@
 import SwiftUI
-import UniformTypeIdentifiers
 import UserNotifications
 
 struct Preferences: View {
+  @Environment(\.palette) private var palette
   @Environment(Store.self) var store
-  @State private var export = false
   var body: some View {
     @Bindable var store = store
     let settings = $store.log.settings
     let options = settings.options
     NavigationStack {
       List {
+        Section {
+          NavigationLink {
+            AppearanceView()
+          } label: {
+            SettingLabel(title: "Appearance", symbol: "paintpalette.fill", color: palette.accent)
+          }.accessibilityIdentifier("appearance")
+        }.listRowBackground(palette.surface)
         Section("Training") {
           NavigationLink {
             Form {
@@ -21,7 +27,7 @@ struct Preferences: View {
                     Text(Calendar.current.standaloneWeekdaySymbols[day - 1]).tag(day)
                   }
                 }
-              }
+              }.listRowBackground(palette.surface)
               Section {
                 Toggle("Show exercise notes", isOn: settings.showNotes)
               } header: {
@@ -30,10 +36,10 @@ struct Preferences: View {
                 Text(
                   "Tap an exercise picture to update its notes. Notes appear below the name while you train."
                 )
-              }
-            }.navigationTitle("Workouts")
+              }.listRowBackground(palette.surface)
+            }.pageSurface().navigationTitle("Workouts")
           } label: {
-            SettingLabel(title: "Workouts", symbol: "calendar", color: .sky)
+            SettingLabel(title: "Workouts", symbol: "calendar", color: palette.accent)
           }
           NavigationLink {
             AlertPreferences()
@@ -63,14 +69,14 @@ struct Preferences: View {
                 Text(
                   "History keeps the unit used to finish each workout. Charts use the selected unit. Tap a set number and choose Adjust Values to use the picker step."
                 )
-              }
+              }.listRowBackground(palette.surface)
               Section("Body Measurements") {
                 Picker("Circumference unit", selection: options.inches) {
                   Text("Inches").tag(true)
                   Text("Centimeters").tag(false)
                 }
-              }
-            }.navigationTitle("Units")
+              }.listRowBackground(palette.surface)
+            }.pageSurface().navigationTitle("Units")
           } label: {
             SettingLabel(title: "Units", symbol: "ruler.fill", color: .orange)
           }
@@ -84,7 +90,7 @@ struct Preferences: View {
                 Text("Rest timer")
               } footer: {
                 Text("Leave the timer open to see how much extra time you rested.")
-              }
+              }.listRowBackground(palette.surface)
               Section("Default rest") {
                 Stepper(
                   "Warm-up sets   " + clock(store.log.settings.warmup), value: settings.warmup,
@@ -92,7 +98,7 @@ struct Preferences: View {
                 Stepper(
                   "Working sets   " + clock(store.log.settings.rest), value: settings.rest,
                   in: 15...900, step: 15)
-              }
+              }.listRowBackground(palette.surface)
               Section {
                 Toggle("Stop timed sets when time is up", isOn: options.stopAtTarget)
                 Picker("Time picker step", selection: options.timeStep) {
@@ -106,57 +112,44 @@ struct Preferences: View {
                 Text(
                   "Enter a target in seconds before starting a timer. Leave it blank to count up until you tap Stop."
                 )
-              }
-            }.navigationTitle("Timers")
+              }.listRowBackground(palette.surface)
+            }.pageSurface().navigationTitle("Timers")
           } label: {
-            SettingLabel(title: "Timers", symbol: "timer", color: .sky)
+            SettingLabel(title: "Timers", symbol: "timer", color: palette.accent)
           }
-        }
+        }.listRowBackground(palette.surface)
         Section {
           NavigationLink {
             BackupScreen()
           } label: {
-            SettingLabel(title: "Backup and Restore", symbol: "icloud.and.arrow.up", color: .sky)
+            SettingLabel(
+              title: "Backup and Restore", symbol: "icloud.and.arrow.up", color: palette.accent)
           }
           NavigationLink {
-            Form {
-              Section {
-                Button("Export Workouts as CSV", systemImage: "square.and.arrow.up") {
-                  export = true
-                }
-                .disabled(store.log.history.isEmpty)
-              } footer: {
-                Text(
-                  "The file includes one row per completed set. Weights use kilograms, times use seconds and distances use meters. Photos are excluded."
-                )
-              }
-            }.navigationTitle("Export")
-              .fileExporter(
-                isPresented: $export, document: CSVDocument(bytes: Data(store.log.csv.utf8)),
-                contentType: .commaSeparatedText, defaultFilename: "Setline Workouts.csv"
-              ) { result in
-                if case let .failure(error) = result { store.message = error.localizedDescription }
-              }
+            TransferView()
           } label: {
-            SettingLabel(title: "Export", symbol: "square.and.arrow.up.fill", color: .sky)
+            SettingLabel(
+              title: "Import & Export", symbol: "arrow.up.arrow.down", color: palette.accent)
           }
         } header: {
           Text("Data")
-        }
+        }.listRowBackground(palette.surface)
         Section("About") {
+          NavigationLink("Credits") { DesignNotices() }
           LabeledContent(
             "Setline",
             value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
               ?? "1.0")
+        }.listRowBackground(palette.surface)
+      }.pageSurface()
+        .navigationTitle("Settings").toolbar {
+          ToolbarItem(placement: .cancellationAction) { Close() }
         }
-      }
-      .navigationTitle("Settings").toolbar {
-        ToolbarItem(placement: .cancellationAction) { Close() }
-      }
     }
   }
 }
 private struct SettingLabel: View {
+  @Environment(\.palette) private var palette
   let title: String
   let symbol: String
   let color: Color
@@ -164,27 +157,14 @@ private struct SettingLabel: View {
     Label {
       Text(title)
     } icon: {
-      Image(systemName: symbol).font(.system(size: 16, weight: .medium)).foregroundStyle(.white)
-        .frame(width: 30, height: 30).background(
-          color.gradient, in: RoundedRectangle(cornerRadius: 7))
+      Image(systemName: symbol).font(.system(size: 16, weight: .medium)).foregroundStyle(
+        palette.onAccent
+      )
+      .frame(width: 30, height: 30).background(
+        color.gradient, in: RoundedRectangle(cornerRadius: 7))
     }
   }
 }
-private struct CSVDocument: FileDocument {
-  static var readableContentTypes: [UTType] { [.commaSeparatedText] }
-  var bytes: Data
-  init(bytes: Data) { self.bytes = bytes }
-  init(configuration: ReadConfiguration) throws {
-    guard let data = configuration.file.regularFileContents else {
-      throw CocoaError(.fileReadCorruptFile)
-    }
-    bytes = data
-  }
-  func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-    FileWrapper(regularFileWithContents: bytes)
-  }
-}
-
 enum Alerts {
   @MainActor static func update(_ alerts: [TrainingReminder]) async {
     let center = UNUserNotificationCenter.current()
@@ -213,6 +193,7 @@ enum Alerts {
   }
 }
 private struct AlertPreferences: View {
+  @Environment(\.palette) private var palette
   @Environment(Store.self) var store
   @State private var denied = false
   private func permission(_ key: WritableKeyPath<TrainingOptions, Bool>) -> Binding<Bool> {
@@ -242,7 +223,7 @@ private struct AlertPreferences: View {
         Text("During a workout")
       } footer: {
         Text("Get a notification when your rest ends while Setline is in the background.")
-      }
+      }.listRowBackground(palette.surface)
       Section {
         Toggle("Scheduled workout reminders", isOn: permission(\.reminders))
         Picker("Remind me", selection: $store.log.settings.options.minutesBefore) {
@@ -251,11 +232,11 @@ private struct AlertPreferences: View {
         }
       } header: {
         Text("Calendar")
-      }
+      }.listRowBackground(palette.surface)
       if let url = URL(string: UIApplication.openSettingsURLString) {
         Link("Open iPhone Settings", destination: url)
       }
-    }.navigationTitle("Notifications")
+    }.pageSurface().navigationTitle("Notifications")
       .alert("Notifications are off", isPresented: $denied) {
         Button("OK") {}
       } message: {

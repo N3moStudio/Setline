@@ -1,0 +1,357 @@
+import Charts
+import PhotosUI
+import SwiftUI
+
+private struct Portrait: View {
+  @Environment(\.palette) private var palette
+  var bytes: Data?
+  var size: CGFloat = 76
+  var body: some View {
+    Group {
+      if let bytes, let image = UIImage(data: bytes) {
+        Image(uiImage: image).resizable().scaledToFill()
+      } else {
+        Image(systemName: "person.fill").font(.system(size: size * 0.45)).foregroundStyle(
+          palette.accent
+        )
+        .frame(width: size, height: size).background(palette.accent.opacity(0.14))
+      }
+    }.frame(width: size, height: size).clipShape(Circle()).overlay(
+      Circle().stroke(.white.opacity(0.15)))
+  }
+}
+
+struct ProfileEditor: View {
+  @Environment(Store.self) var store
+  @Environment(\.dismiss) var dismiss
+  var onboarding = false
+  @State private var name = ""
+  @State private var avatar: Data?
+  @State private var selection: PhotosPickerItem?
+  @State private var unit = Unit.lb
+  @State private var issue = ""
+  @State private var loading = false
+  @State private var ready = false
+  private enum Step: CaseIterable, Sendable {
+    case name, photo, unit, appearance
+    var title: String {
+      switch self {
+      case .name: "What should we call you?"
+      case .photo: "Add a profile photo"
+      case .unit: "How do you log weight?"
+      case .appearance: "Choose your colors"
+      }
+    }
+  }
+  @Environment(\.palette) private var palette
+  @FocusState private var focused: Bool
+  @State private var step = Step.name
+  var body: some View {
+    Group {
+      if onboarding {
+        N3moPagePush(
+          steps: Step.allCases, current: $step, theme: palette, title: { $0.title },
+          actionTitle: step == .appearance ? "Start using Setline" : "Continue",
+          canAdvance: !loading, beforeMove: { focused = false }, onFinish: save
+        ) { page, active in
+          switch page {
+          case .name:
+            HStack(spacing: 12) {
+              Image("Mark").resizable().frame(width: 48, height: 48).clipShape(
+                RoundedRectangle(cornerRadius: 12))
+              Text("Setline").font(.title2.bold())
+            }
+            nameField
+            Text("Your name is optional. You can edit it later in Profile.").foregroundStyle(
+              palette.muted)
+          case .photo:
+            Text("Choose a photo for your profile on this iPhone, or continue without one.")
+              .foregroundStyle(palette.muted)
+            if active {
+              photoButton
+            } else {
+              Portrait(bytes: avatar, size: 100).frame(maxWidth: .infinity)
+            }
+          case .unit:
+            Text("You can switch units at any time in Settings.").foregroundStyle(palette.muted)
+            VStack(spacing: 0) {
+              weightChoice(.lb, "Pounds (lb)")
+              Divider().padding(.leading, 54)
+              weightChoice(.kg, "Kilograms (kg)")
+            }.background(palette.surface, in: RoundedRectangle(cornerRadius: 20))
+          case .appearance:
+            Text("Preview a theme here. You can change colors and interface size in Settings.")
+              .foregroundStyle(palette.muted)
+            VStack(spacing: 10) { ThemeChoices() }.card()
+          }
+          if active && !issue.isEmpty { Text(issue).foregroundStyle(.orange) }
+        }
+      } else {
+        NavigationStack {
+          ScrollView {
+            VStack(spacing: 22) {
+              photoButton
+              nameField
+              if !issue.isEmpty { Text(issue).foregroundStyle(.orange) }
+              Button(action: save) { Text("Save Changes").frame(maxWidth: .infinity).blueButton() }
+                .disabled(loading)
+            }.padding(24)
+          }.pageSurface().navigationTitle("Edit Profile").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Close() } }
+        }
+      }
+    }.onAppear {
+      guard !ready else { return }
+      avatar = store.avatar
+      name = store.log.profileName ?? ""
+      unit = store.unit
+      ready = true
+    }.task(id: selection) {
+      guard let selection else { return }
+      loading = true
+      defer { loading = false }
+      guard let bytes = try? await selection.loadTransferable(type: Data.self),
+        let image = UIImage(data: bytes),
+        let thumb = await image.byPreparingThumbnail(ofSize: CGSize(width: 512, height: 512)),
+        let jpeg = thumb.jpegData(compressionQuality: 0.85)
+      else {
+        issue = "Couldn’t read this photo. Try another image."
+        return
+      }
+      if !Task.isCancelled {
+        avatar = jpeg
+        issue = ""
+      }
+    }
+  }
+  private var nameField: some View {
+    TextField("Name (optional)", text: $name).focused($focused).textContentType(.name).submitLabel(
+      .done
+    )
+    .font(.title3).frame(minHeight: 44).card().accessibilityIdentifier("profile-name")
+  }
+  private var photoButton: some View {
+    VStack(spacing: 10) {
+      PhotosPicker(selection: $selection, matching: .images) {
+        VStack {
+          Portrait(bytes: avatar, size: 100)
+          Text(avatar == nil ? "Choose Photo" : "Change Photo").font(.headline).foregroundStyle(
+            palette.accent)
+        }
+      }.disabled(loading)
+      if loading { ProgressView() }
+      if avatar != nil {
+        Button("Remove Photo", role: .destructive) {
+          avatar = nil
+          selection = nil
+        }.frame(minHeight: 44)
+      }
+    }.frame(maxWidth: .infinity)
+  }
+  private func weightChoice(_ value: Unit, _ title: String) -> some View {
+    Button {
+      unit = value
+    } label: {
+      HStack(spacing: 12) {
+        Image(systemName: "dumbbell").frame(width: 26)
+        Text(title).font(.body.weight(.medium))
+        Spacer()
+        Image(systemName: unit == value ? "checkmark.circle.fill" : "circle").foregroundStyle(
+          unit == value ? palette.accent : palette.muted)
+      }.padding(.horizontal, 16).padding(.vertical, 14).frame(minHeight: 62).contentShape(
+        Rectangle())
+    }.buttonStyle(.plain).accessibilityAddTraits(unit == value ? .isSelected : [])
+  }
+  private func save() {
+    do {
+      let file = store.file("avatar.jpg")
+      if let avatar {
+        try avatar.write(to: file, options: [.atomic, .completeFileProtection])
+      } else if FileManager.default.fileExists(atPath: file.path) {
+        try FileManager.default.removeItem(at: file)
+      }
+      var next = store.log
+      next.profileName = name.nonBlank ?? ""
+      if onboarding { next.settings.unit = unit }
+      try store.replaceJournal(next)
+      store.avatar = avatar
+      if !onboarding { dismiss() }
+    } catch { issue = error.localizedDescription }
+  }
+}
+
+struct ProfileHome: View {
+  @Environment(\.palette) private var palette
+  @Environment(Store.self) var store
+  @State private var editing = false
+  @State private var library = false
+  @State private var settings = false
+  var body: some View {
+    let weekly = store.log.weekStats(calendar: store.calendar)
+    ScrollView {
+      LazyVStack(alignment: .leading, spacing: 18) {
+        Button {
+          editing = true
+        } label: {
+          HStack(spacing: 18) {
+            Portrait(bytes: store.avatar)
+            VStack(alignment: .leading, spacing: 6) {
+              Text(store.log.profileName?.nonBlank ?? "My Profile").font(.title3.bold())
+              HStack(spacing: 22) {
+                column("Workouts", store.log.history.count)
+                column("This week", weekly.count)
+                column("Week streak", weekly.streak)
+              }
+            }
+          }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+        ProfileChart()
+        Text("Dashboard").font(.headline)
+        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+          NavigationLink {
+            ProgressHome()
+          } label: {
+            tile("Statistics", "chart.xyaxis.line")
+          }.accessibilityIdentifier("statistics")
+          Button {
+            library = true
+          } label: {
+            tile("Exercises", "dumbbell")
+          }
+          NavigationLink {
+            CalendarScreen(date: .now)
+          } label: {
+            tile("Calendar", "calendar")
+          }
+          NavigationLink {
+            Measures()
+          } label: {
+            tile("Measures", "ruler")
+          }
+        }.buttonStyle(.plain)
+        Text("Workouts").font(.headline)
+        if store.log.history.isEmpty {
+          Text("Your first saved workout will appear here.").foregroundStyle(palette.muted).card()
+        }
+        ForEach(store.log.history) { SessionLink(session: $0) }
+      }.padding().padding(.bottom, 74)
+    }.pageSurface().navigationTitle("Profile").navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItemGroup(placement: .primaryAction) {
+          Button("Edit profile", systemImage: "pencil") { editing = true }
+          NavigationLink {
+            TransferView()
+          } label: {
+            Label("Import & Export", systemImage: "square.and.arrow.up")
+          }.accessibilityIdentifier("profile-transfer")
+          Button("Settings", systemImage: "gearshape") { settings = true }
+        }
+      }
+      .sheet(isPresented: $editing) { ProfileEditor() }
+      .sheet(isPresented: $library) { Library() }
+      .sheet(isPresented: $settings) { Preferences() }
+  }
+  private func tile(_ name: String, _ icon: String) -> some View {
+    Label(name, systemImage: icon).font(.subheadline.weight(.medium)).lineLimit(1)
+      .minimumScaleFactor(0.7).card(padding: 14)
+  }
+  private func column(_ label: String, _ count: Int) -> some View {
+    VStack(alignment: .leading, spacing: 2) {
+      Text("\(count)").font(.headline)
+      Text(label).font(.caption).foregroundStyle(palette.muted).lineLimit(1).minimumScaleFactor(0.7)
+    }
+  }
+}
+
+private struct ProfileChart: View {
+  @Environment(\.palette) private var palette
+  @Environment(Store.self) var store
+  @State private var range = GraphRange.quarter
+  @State private var type = GraphValue.duration
+  @State private var focus: Date?
+  var body: some View {
+    let points = store.log.graph(type, range: range, calendar: store.calendar)
+    let selected = focus.flatMap { date in
+      points.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
+    }
+    let number = selected?.value ?? points.last?.value ?? 0
+    let suffix =
+      type == .duration ? "hr" : type == .load ? store.unit.rawValue : type.rawValue.lowercased()
+    VStack(spacing: 14) {
+      HStack {
+        VStack(alignment: .leading, spacing: 3) {
+          Text(display(number) + " " + suffix).font(.title2.bold()).monospacedDigit()
+          Text(
+            selected.map { $0.date.formatted(date: .abbreviated, time: .omitted) }
+              ?? (range == .quarter ? "This week" : "This month")
+          )
+          .font(.caption).foregroundStyle(palette.muted)
+        }
+        Spacer()
+        Picker("Range", selection: $range) {
+          ForEach(GraphRange.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        }.pickerStyle(.menu)
+      }
+      Chart(points) { point in
+        BarMark(
+          x: .value("Period", point.date, unit: range == .quarter ? .weekOfYear : .month),
+          y: .value(type.rawValue, point.value)
+        )
+        .foregroundStyle(
+          palette.accent.opacity(selected == nil || selected?.date == point.date ? 1 : 0.4)
+        )
+        .cornerRadius(3)
+      }.chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) }
+        .chartXAxis {
+          AxisMarks(values: .automatic(desiredCount: 4)) {
+            AxisValueLabel(
+              format: range == .quarter
+                ? .dateTime.month().day() : .dateTime.month().year(.twoDigits))
+          }
+        }
+        .chartYScale(domain: 0...max(1, (points.map(\.value).max() ?? 0) * 1.15))
+        .chartXSelection(value: $focus).frame(height: 146)
+      Picker("Graph", selection: $type) {
+        ForEach([GraphValue.duration, .load, .reps], id: \.self) { Text($0.rawValue).tag($0) }
+      }.pickerStyle(.segmented)
+    }.onChange(of: range) { _, _ in focus = nil }.card()
+  }
+}
+
+struct Measures: View {
+  @Environment(\.palette) private var palette
+  @Environment(Store.self) var store
+  var body: some View {
+    let options = store.log.settings.options
+    ScrollView {
+      LazyVStack(alignment: .leading, spacing: 12) {
+        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+          ForEach(Measurement.kinds, id: \.self) { kind in
+            NavigationLink {
+              BodyTrend(kind: kind)
+            } label: {
+              MeasurementTile(kind: kind)
+            }
+          }
+        }.buttonStyle(.plain)
+        Text("Measurement history").font(.headline)
+        if store.log.measurements.isEmpty {
+          Text("Choose a measurement above to log your first entry.").foregroundStyle(palette.muted)
+        }
+        ForEach(store.log.measurements.sorted { $0.when > $1.when }) { item in
+          NavigationLink {
+            BodyTrend(kind: item.kind)
+          } label: {
+            VStack(alignment: .leading) {
+              LabeledContent(
+                item.kind,
+                value: display(options.displayed(item, weight: store.unit)) + " "
+                  + options.measurementUnit(item.kind, weight: store.unit))
+              Text(item.when.formatted()).font(.footnote).foregroundStyle(palette.muted)
+            }.card()
+          }.buttonStyle(.plain)
+        }
+      }.padding().padding(.bottom, 56)
+    }.pageSurface().navigationTitle("Measures")
+  }
+}

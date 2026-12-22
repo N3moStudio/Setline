@@ -19,6 +19,9 @@
     "metric": "weightReps",
     "aliases": [
       "Arnold Press"
+    ],
+    "secondary": [
+      "Triceps"
     ]
   },
   {
@@ -87,6 +90,9 @@
     "metric": "weightReps",
     "aliases": [
       "Belt Squat"
+    ],
+    "secondary": [
+      "Glutes"
     ]
   },
   {
@@ -99,6 +105,10 @@
     "aliases": [
       "Bench Press",
       "bench"
+    ],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
     ]
   },
   {
@@ -110,6 +120,10 @@
     "metric": "weightReps",
     "aliases": [
       "Bent-Over Barbell Row"
+    ],
+    "secondary": [
+      "Biceps",
+      "Lats"
     ]
   },
   {
@@ -144,6 +158,9 @@
     "metric": "weightReps",
     "aliases": [
       "Box Squat"
+    ],
+    "secondary": [
+      "Glutes"
     ]
   },
   {
@@ -156,6 +173,9 @@
     "aliases": [
       "Bulgarian Split Squat",
       "rear foot elevated split squat"
+    ],
+    "secondary": [
+      "Glutes"
     ]
   },
   {
@@ -235,6 +255,10 @@
     "metric": "weightReps",
     "aliases": [
       "Chest Press"
+    ],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
     ]
   },
   {
@@ -246,6 +270,10 @@
     "metric": "weightReps",
     "aliases": [
       "Chest-Supported Row"
+    ],
+    "secondary": [
+      "Biceps",
+      "Lats"
     ]
   },
   {
@@ -257,6 +285,10 @@
     "metric": "reps",
     "aliases": [
       "Chin-ups"
+    ],
+    "secondary": [
+      "Biceps",
+      "Lats"
     ]
   },
   {
@@ -312,6 +344,10 @@
     "metric": "weightReps",
     "aliases": [
       "Decline Bench Press"
+    ],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
     ]
   },
   {
@@ -367,6 +403,10 @@
     "metric": "weightReps",
     "aliases": [
       "Dumbbell Press"
+    ],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
     ]
   },
   {
@@ -389,6 +429,10 @@
     "metric": "weightReps",
     "aliases": [
       "Dumbbell Row"
+    ],
+    "secondary": [
+      "Biceps",
+      "Lats"
     ]
   },
   {
@@ -459,6 +503,9 @@
     "metric": "weightReps",
     "aliases": [
       "Front Squat"
+    ],
+    "secondary": [
+      "Glutes"
     ]
   },
   {
@@ -482,6 +529,9 @@
     "metric": "weightReps",
     "aliases": [
       "Goblet Squat"
+    ],
+    "secondary": [
+      "Glutes"
     ]
   },
   {
@@ -504,6 +554,9 @@
     "metric": "weightReps",
     "aliases": [
       "Hack Squat"
+    ],
+    "secondary": [
+      "Glutes"
     ]
   },
   {
@@ -592,6 +645,10 @@
     "metric": "weightReps",
     "aliases": [
       "Incline Barbell Bench Press"
+    ],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
     ]
   },
   {
@@ -614,6 +671,10 @@
     "metric": "weightReps",
     "aliases": [
       "Incline Dumbbell Press"
+    ],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
     ]
   },
   {
@@ -637,6 +698,10 @@
     "aliases": [
       "Inverted Row",
       "australian pull-up"
+    ],
+    "secondary": [
+      "Biceps",
+      "Lats"
     ]
   },
   {
@@ -660,6 +725,9 @@
     "metric": "weightReps",
     "aliases": [
       "Landmine Press"
+    ],
+    "secondary": [
+      "Triceps"
     ]
   },
   {
@@ -671,6 +739,10 @@
     "metric": "weightReps",
     "aliases": [
       "Lat Pulldown"
+    ],
+    "secondary": [
+      "Biceps",
+      "Lats"
     ]
   },
   {
@@ -716,6 +788,9 @@
     "metric": "weightReps",
     "aliases": [
       "Leg Press"
+    ],
+    "secondary": [
+      "Glutes"
     ]
   },
   {
@@ -727,6 +802,9 @@
     "metric": "reps",
     "aliases": [
       "Lunges"
+    ],
+    "secondary": [
+      "Glutes"
     ]
   },
   {
@@ -738,6 +816,10 @@
     "metric": "weightReps",
     "aliases": [
       "Machine Row"
+    ],
+    "secondary": [
+      "Biceps",
+      "Lats"
     ]
   },
   {
@@ -749,6 +831,9 @@
     "metric": "weightReps",
     "aliases": [
       "Machine Shoulder Press"
+    ],
+    "secondary": [
+      "Triceps"
     ]
   },
   {
@@ -773,6 +858,9 @@
       "Overhead Press",
       "OHP",
       "military press"
+    ],
+    "secondary": [
+      "Triceps"
     ]
   },
   {
@@ -806,6 +894,9 @@
     "metric": "weightReps",
     "aliases": [
       "Pause Squat"
+    ],
+    "secondary": [
+      "Glutes"
     ]
   },
   {
@@ -829,6 +920,10 @@
     "metric": "weightReps",
     "aliases": [
       "Pendlay Row"
+    ],
+    "secondary": [
+      "Biceps",
+      "Lats"
     ]
   },
   {
@@ -885,6 +980,10 @@
     "metric": "reps",
     "aliases": [
       "Pull-ups"
+    ],
+    "secondary": [
+      "Biceps",
+      "Lats"
     ]
   },
   {
@@ -896,6 +995,9 @@
     "metric": "weightReps",
     "aliases": [
       "Push Press"
+    ],
+    "secondary": [
+      "Triceps"
     ]
   },
   {
@@ -907,6 +1009,10 @@
     "metric": "reps",
     "aliases": [
       "Push-ups"
+    ],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
     ]
   },
   {
@@ -918,6 +1024,10 @@
     "metric": "reps",
     "aliases": [
       "Rack Chin"
+    ],
+    "secondary": [
+      "Biceps",
+      "Lats"
     ]
   },
   {
@@ -952,6 +1062,10 @@
     "aliases": [
       "Romanian Deadlift",
       "RDL"
+    ],
+    "secondary": [
+      "Glutes",
+      "Lower back"
     ]
   },
   {
@@ -998,6 +1112,9 @@
     "aliases": [
       "Safety Bar Squat",
       "SSB"
+    ],
+    "secondary": [
+      "Glutes"
     ]
   },
   {
@@ -1020,6 +1137,10 @@
     "metric": "weightReps",
     "aliases": [
       "Seated Cable Row"
+    ],
+    "secondary": [
+      "Biceps",
+      "Lats"
     ]
   },
   {
@@ -1042,6 +1163,9 @@
     "metric": "weightReps",
     "aliases": [
       "Seated Dumbbell Shoulder Press"
+    ],
+    "secondary": [
+      "Triceps"
     ]
   },
   {
@@ -1075,6 +1199,10 @@
     "metric": "weightReps",
     "aliases": [
       "Single-Arm Cable Row"
+    ],
+    "secondary": [
+      "Biceps",
+      "Lats"
     ]
   },
   {
@@ -1130,6 +1258,9 @@
     "metric": "weightReps",
     "aliases": [
       "Squat"
+    ],
+    "secondary": [
+      "Glutes"
     ]
   },
   {
@@ -1175,6 +1306,10 @@
     "metric": "weightReps",
     "aliases": [
       "Stiff-Leg Deadlift"
+    ],
+    "secondary": [
+      "Glutes",
+      "Lower back"
     ]
   },
   {
@@ -1186,6 +1321,10 @@
     "metric": "weightReps",
     "aliases": [
       "Straight-Arm Pulldown"
+    ],
+    "secondary": [
+      "Biceps",
+      "Lats"
     ]
   },
   {
@@ -1231,6 +1370,10 @@
     "metric": "weightReps",
     "aliases": [
       "T-Bar Row"
+    ],
+    "secondary": [
+      "Biceps",
+      "Lats"
     ]
   },
   {
@@ -1319,7 +1462,11 @@
     "equipment": "Barbell",
     "target": "Chest",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "high-incline-barbell-bench-press-45",
@@ -1328,7 +1475,11 @@
     "equipment": "Barbell",
     "target": "Chest",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "paused-flat-barbell-bench-press",
@@ -1337,7 +1488,11 @@
     "equipment": "Barbell",
     "target": "Chest",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "wide-grip-barbell-bench-press",
@@ -1346,7 +1501,11 @@
     "equipment": "Barbell",
     "target": "Chest",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "reverse-grip-barbell-bench-press",
@@ -1355,7 +1514,11 @@
     "equipment": "Barbell",
     "target": "Chest",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "flat-barbell-floor-press",
@@ -1364,7 +1527,11 @@
     "equipment": "Barbell",
     "target": "Chest",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "decline-dumbbell-bench-press",
@@ -1373,7 +1540,11 @@
     "equipment": "Dumbbells",
     "target": "Chest",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "flat-dumbbell-floor-press",
@@ -1382,7 +1553,11 @@
     "equipment": "Dumbbells",
     "target": "Chest",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "neutral-grip-dumbbell-bench-press",
@@ -1391,7 +1566,11 @@
     "equipment": "Dumbbells",
     "target": "Chest",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "single-arm-dumbbell-bench-press",
@@ -1400,7 +1579,11 @@
     "equipment": "Dumbbells",
     "target": "Chest",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "alternating-dumbbell-bench-press",
@@ -1409,7 +1592,11 @@
     "equipment": "Dumbbells",
     "target": "Chest",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "dumbbell-squeeze-press",
@@ -1418,7 +1605,11 @@
     "equipment": "Dumbbells",
     "target": "Chest",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "single-arm-kettlebell-floor-press",
@@ -1427,7 +1618,11 @@
     "equipment": "Kettlebell",
     "target": "Chest",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "double-kettlebell-bench-press",
@@ -1436,7 +1631,11 @@
     "equipment": "Kettlebell",
     "target": "Chest",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "flat-smith-machine-bench-press",
@@ -1445,7 +1644,11 @@
     "equipment": "Smith machine",
     "target": "Chest",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "incline-smith-machine-bench-press",
@@ -1454,7 +1657,11 @@
     "equipment": "Smith machine",
     "target": "Chest",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "decline-smith-machine-bench-press",
@@ -1463,7 +1670,11 @@
     "equipment": "Smith machine",
     "target": "Chest",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "incline-machine-chest-press",
@@ -1472,7 +1683,11 @@
     "equipment": "Machine",
     "target": "Chest",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "decline-machine-chest-press",
@@ -1481,7 +1696,11 @@
     "equipment": "Machine",
     "target": "Chest",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "single-arm-machine-chest-press",
@@ -1490,7 +1709,11 @@
     "equipment": "Machine",
     "target": "Chest",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "standing-cable-chest-press",
@@ -1499,7 +1722,11 @@
     "equipment": "Cable",
     "target": "Chest",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "split-stance-single-arm-cable-chest-press",
@@ -1508,7 +1735,11 @@
     "equipment": "Cable",
     "target": "Chest",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "flat-cable-bench-press",
@@ -1517,7 +1748,11 @@
     "equipment": "Cable",
     "target": "Chest",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "incline-cable-bench-press",
@@ -1526,7 +1761,11 @@
     "equipment": "Cable",
     "target": "Chest",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "standing-resistance-band-chest-press",
@@ -1535,7 +1774,11 @@
     "equipment": "Resistance band",
     "target": "Chest",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "incline-dumbbell-chest-fly",
@@ -1616,7 +1859,11 @@
     "equipment": "Bodyweight",
     "target": "Chest",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "kneeling-floor-push-up",
@@ -1625,7 +1872,11 @@
     "equipment": "Bodyweight",
     "target": "Chest",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "feet-elevated-decline-push-up",
@@ -1634,7 +1885,11 @@
     "equipment": "Bodyweight",
     "target": "Chest",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "hands-elevated-incline-push-up",
@@ -1643,7 +1898,11 @@
     "equipment": "Bodyweight",
     "target": "Chest",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "standing-wall-push-up",
@@ -1652,7 +1911,11 @@
     "equipment": "Bodyweight",
     "target": "Chest",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "archer-push-up",
@@ -1661,7 +1924,11 @@
     "equipment": "Bodyweight",
     "target": "Chest",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "single-arm-push-up",
@@ -1670,7 +1937,11 @@
     "equipment": "Bodyweight",
     "target": "Chest",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "clapping-push-up",
@@ -1679,7 +1950,11 @@
     "equipment": "Bodyweight",
     "target": "Chest",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "hand-release-push-up",
@@ -1688,7 +1963,11 @@
     "equipment": "Bodyweight",
     "target": "Chest",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "gymnastic-ring-push-up",
@@ -1697,7 +1976,11 @@
     "equipment": "Rings",
     "target": "Chest",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "band-resisted-push-up",
@@ -1706,7 +1989,11 @@
     "equipment": "Resistance band",
     "target": "Chest",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "weighted-backpack-push-up",
@@ -1715,7 +2002,11 @@
     "equipment": "Backpack",
     "target": "Chest",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "weighted-chest-dip",
@@ -1724,7 +2015,11 @@
     "equipment": "Parallel bars",
     "target": "Chest",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "machine-assisted-chest-dip",
@@ -1733,7 +2028,11 @@
     "equipment": "Machine",
     "target": "Chest",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "forward-leaning-chest-dip",
@@ -1742,7 +2041,11 @@
     "equipment": "Parallel bars",
     "target": "Chest",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "gymnastic-ring-dip",
@@ -1751,7 +2054,11 @@
     "equipment": "Rings",
     "target": "Chest",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Shoulders",
+      "Triceps"
+    ]
   },
   {
     "id": "standing-dumbbell-shoulder-press",
@@ -1760,7 +2067,10 @@
     "equipment": "Dumbbells",
     "target": "Shoulders",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Triceps"
+    ]
   },
   {
     "id": "standing-single-arm-dumbbell-press",
@@ -1769,7 +2079,10 @@
     "equipment": "Dumbbells",
     "target": "Shoulders",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Triceps"
+    ]
   },
   {
     "id": "standing-dumbbell-push-press",
@@ -1778,7 +2091,10 @@
     "equipment": "Dumbbells",
     "target": "Shoulders",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Triceps"
+    ]
   },
   {
     "id": "half-kneeling-dumbbell-shoulder-press",
@@ -1787,7 +2103,10 @@
     "equipment": "Dumbbells",
     "target": "Shoulders",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Triceps"
+    ]
   },
   {
     "id": "standing-dumbbell-arnold-press",
@@ -1796,7 +2115,10 @@
     "equipment": "Dumbbells",
     "target": "Shoulders",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Triceps"
+    ]
   },
   {
     "id": "seated-barbell-shoulder-press",
@@ -1805,7 +2127,10 @@
     "equipment": "Barbell",
     "target": "Shoulders",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Triceps"
+    ]
   },
   {
     "id": "seated-barbell-z-press",
@@ -1814,7 +2139,10 @@
     "equipment": "Barbell",
     "target": "Shoulders",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Triceps"
+    ]
   },
   {
     "id": "barbell-push-jerk",
@@ -1832,7 +2160,10 @@
     "equipment": "Smith machine",
     "target": "Shoulders",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Triceps"
+    ]
   },
   {
     "id": "standing-single-arm-kettlebell-press",
@@ -1841,7 +2172,10 @@
     "equipment": "Kettlebell",
     "target": "Shoulders",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Triceps"
+    ]
   },
   {
     "id": "double-kettlebell-strict-press",
@@ -1850,7 +2184,10 @@
     "equipment": "Kettlebell",
     "target": "Shoulders",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Triceps"
+    ]
   },
   {
     "id": "half-kneeling-bottoms-up-kettlebell-press",
@@ -1859,7 +2196,10 @@
     "equipment": "Kettlebell",
     "target": "Shoulders",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Triceps"
+    ]
   },
   {
     "id": "single-arm-kettlebell-push-press",
@@ -1868,7 +2208,10 @@
     "equipment": "Kettlebell",
     "target": "Shoulders",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Triceps"
+    ]
   },
   {
     "id": "half-kneeling-single-arm-landmine-press",
@@ -1877,7 +2220,10 @@
     "equipment": "Landmine",
     "target": "Shoulders",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Triceps"
+    ]
   },
   {
     "id": "standing-two-hand-landmine-press",
@@ -1886,7 +2232,10 @@
     "equipment": "Landmine",
     "target": "Shoulders",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Triceps"
+    ]
   },
   {
     "id": "standing-resistance-band-shoulder-press",
@@ -1895,7 +2244,10 @@
     "equipment": "Resistance band",
     "target": "Shoulders",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Triceps"
+    ]
   },
   {
     "id": "single-arm-cable-shoulder-press",
@@ -1904,7 +2256,10 @@
     "equipment": "Cable",
     "target": "Shoulders",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Triceps"
+    ]
   },
   {
     "id": "floor-pike-push-up",
@@ -2147,7 +2502,11 @@
     "equipment": "Pull-up bar",
     "target": "Back",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "neutral-grip-bodyweight-pull-up",
@@ -2156,7 +2515,11 @@
     "equipment": "Pull-up bar",
     "target": "Back",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "close-grip-bodyweight-pull-up",
@@ -2165,7 +2528,11 @@
     "equipment": "Pull-up bar",
     "target": "Back",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "chest-to-bar-pull-up",
@@ -2174,7 +2541,11 @@
     "equipment": "Pull-up bar",
     "target": "Back",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "scapular-pull-up",
@@ -2183,7 +2554,11 @@
     "equipment": "Pull-up bar",
     "target": "Back",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "eccentric-pull-up",
@@ -2192,7 +2567,11 @@
     "equipment": "Pull-up bar",
     "target": "Back",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "weighted-overhand-pull-up",
@@ -2201,7 +2580,11 @@
     "equipment": "Pull-up bar",
     "target": "Back",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "weighted-underhand-chin-up",
@@ -2210,7 +2593,11 @@
     "equipment": "Pull-up bar",
     "target": "Back",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "band-assisted-pull-up",
@@ -2219,7 +2606,11 @@
     "equipment": "Resistance band",
     "target": "Back",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "band-assisted-chin-up",
@@ -2228,7 +2619,11 @@
     "equipment": "Resistance band",
     "target": "Back",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "machine-assisted-pull-up",
@@ -2237,7 +2632,11 @@
     "equipment": "Machine",
     "target": "Back",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "machine-assisted-chin-up",
@@ -2246,7 +2645,11 @@
     "equipment": "Machine",
     "target": "Back",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "gymnastic-ring-pull-up",
@@ -2255,7 +2658,11 @@
     "equipment": "Rings",
     "target": "Back",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "straight-bar-muscle-up",
@@ -2300,7 +2707,11 @@
     "equipment": "Cable",
     "target": "Back",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "neutral-grip-cable-lat-pulldown",
@@ -2309,7 +2720,11 @@
     "equipment": "Cable",
     "target": "Back",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "underhand-cable-lat-pulldown",
@@ -2318,7 +2733,11 @@
     "equipment": "Cable",
     "target": "Back",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "kneeling-single-arm-cable-pulldown",
@@ -2327,7 +2746,11 @@
     "equipment": "Cable",
     "target": "Back",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "plate-loaded-machine-lat-pulldown",
@@ -2336,7 +2759,11 @@
     "equipment": "Machine",
     "target": "Back",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "kneeling-resistance-band-lat-pulldown",
@@ -2345,7 +2772,11 @@
     "equipment": "Resistance band",
     "target": "Back",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "straight-arm-resistance-band-pulldown",
@@ -2354,7 +2785,11 @@
     "equipment": "Resistance band",
     "target": "Back",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "seated-machine-pullover",
@@ -2390,7 +2825,11 @@
     "equipment": "Barbell",
     "target": "Back",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "flat-bench-barbell-seal-row",
@@ -2399,7 +2838,11 @@
     "equipment": "Barbell",
     "target": "Back",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "two-dumbbell-bent-over-row",
@@ -2408,7 +2851,11 @@
     "equipment": "Dumbbells",
     "target": "Back",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "alternating-dumbbell-renegade-row",
@@ -2417,7 +2864,11 @@
     "equipment": "Dumbbells",
     "target": "Back",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "single-arm-kettlebell-row",
@@ -2426,7 +2877,11 @@
     "equipment": "Kettlebell",
     "target": "Back",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "double-kettlebell-bent-over-row",
@@ -2435,7 +2890,11 @@
     "equipment": "Kettlebell",
     "target": "Back",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "kettlebell-renegade-row",
@@ -2444,7 +2903,11 @@
     "equipment": "Kettlebell",
     "target": "Back",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "single-arm-landmine-meadows-row",
@@ -2453,7 +2916,11 @@
     "equipment": "Landmine",
     "target": "Back",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "chest-supported-t-bar-machine-row",
@@ -2462,7 +2929,11 @@
     "equipment": "Machine",
     "target": "Back",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "single-arm-machine-high-row",
@@ -2471,7 +2942,11 @@
     "equipment": "Machine",
     "target": "Back",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "plate-loaded-machine-low-row",
@@ -2480,7 +2955,11 @@
     "equipment": "Machine",
     "target": "Back",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "wide-grip-seated-cable-row",
@@ -2489,7 +2968,11 @@
     "equipment": "Cable",
     "target": "Back",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "underhand-seated-cable-row",
@@ -2498,7 +2981,11 @@
     "equipment": "Cable",
     "target": "Back",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "standing-single-arm-cable-row",
@@ -2507,7 +2994,11 @@
     "equipment": "Cable",
     "target": "Back",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "seated-resistance-band-row",
@@ -2516,7 +3007,11 @@
     "equipment": "Resistance band",
     "target": "Back",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "bent-over-resistance-band-row",
@@ -2525,7 +3020,11 @@
     "equipment": "Resistance band",
     "target": "Back",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "suspension-ring-row",
@@ -2534,7 +3033,11 @@
     "equipment": "Rings",
     "target": "Back",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "feet-elevated-inverted-row",
@@ -2543,7 +3046,11 @@
     "equipment": "Pull-up bar",
     "target": "Back",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "bent-over-smith-machine-row",
@@ -2552,7 +3059,11 @@
     "equipment": "Smith machine",
     "target": "Back",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "bent-over-backpack-row",
@@ -2561,7 +3072,11 @@
     "equipment": "Backpack",
     "target": "Back",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Biceps",
+      "Lats"
+    ]
   },
   {
     "id": "overhand-barbell-reverse-curl",
@@ -2912,7 +3427,10 @@
     "equipment": "Bodyweight",
     "target": "Quads",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "bodyweight-sumo-squat",
@@ -2921,7 +3439,10 @@
     "equipment": "Bodyweight",
     "target": "Quads",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "bodyweight-jump-squat",
@@ -2930,7 +3451,10 @@
     "equipment": "Bodyweight",
     "target": "Quads",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "chair-sit-to-stand",
@@ -2957,7 +3481,10 @@
     "equipment": "Bodyweight",
     "target": "Quads",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "single-leg-box-squat",
@@ -2966,7 +3493,10 @@
     "equipment": "Bench / box",
     "target": "Quads",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "bodyweight-cossack-squat",
@@ -2975,7 +3505,10 @@
     "equipment": "Bodyweight",
     "target": "Quads",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "low-bar-barbell-back-squat",
@@ -2984,7 +3517,10 @@
     "equipment": "Barbell",
     "target": "Quads",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "barbell-zercher-squat",
@@ -2993,7 +3529,10 @@
     "equipment": "Barbell",
     "target": "Quads",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "barbell-overhead-squat",
@@ -3002,7 +3541,10 @@
     "equipment": "Barbell",
     "target": "Quads",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "paused-barbell-front-squat",
@@ -3011,7 +3553,10 @@
     "equipment": "Barbell",
     "target": "Quads",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "heel-elevated-barbell-back-squat",
@@ -3020,7 +3565,10 @@
     "equipment": "Barbell",
     "target": "Quads",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "dumbbell-goblet-squat",
@@ -3029,7 +3577,10 @@
     "equipment": "Dumbbells",
     "target": "Quads",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "double-dumbbell-front-squat",
@@ -3038,7 +3589,10 @@
     "equipment": "Dumbbells",
     "target": "Quads",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "dumbbell-sumo-squat",
@@ -3047,7 +3601,10 @@
     "equipment": "Dumbbells",
     "target": "Quads",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "double-kettlebell-front-squat",
@@ -3056,7 +3613,10 @@
     "equipment": "Kettlebell",
     "target": "Quads",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "single-arm-kettlebell-front-squat",
@@ -3065,7 +3625,10 @@
     "equipment": "Kettlebell",
     "target": "Quads",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "kettlebell-sumo-squat",
@@ -3074,7 +3637,10 @@
     "equipment": "Kettlebell",
     "target": "Quads",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "banded-bodyweight-squat",
@@ -3083,7 +3649,10 @@
     "equipment": "Resistance band",
     "target": "Quads",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "loaded-backpack-squat",
@@ -3092,7 +3661,10 @@
     "equipment": "Backpack",
     "target": "Quads",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "bear-hug-sandbag-squat",
@@ -3101,7 +3673,10 @@
     "equipment": "Sandbag",
     "target": "Quads",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "two-hand-landmine-squat",
@@ -3110,7 +3685,10 @@
     "equipment": "Landmine",
     "target": "Quads",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "smith-machine-back-squat",
@@ -3119,7 +3697,10 @@
     "equipment": "Smith machine",
     "target": "Quads",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "smith-machine-front-squat",
@@ -3128,7 +3709,10 @@
     "equipment": "Smith machine",
     "target": "Quads",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "pendulum-squat-machine",
@@ -3137,7 +3721,10 @@
     "equipment": "Machine",
     "target": "Quads",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "horizontal-seated-leg-press",
@@ -3146,7 +3733,10 @@
     "equipment": "Machine",
     "target": "Quads",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "single-leg-sled-leg-press",
@@ -3155,7 +3745,10 @@
     "equipment": "Machine",
     "target": "Quads",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "narrow-stance-sled-leg-press",
@@ -3164,7 +3757,10 @@
     "equipment": "Machine",
     "target": "Quads",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "high-foot-sled-leg-press",
@@ -3200,7 +3796,10 @@
     "equipment": "Bodyweight",
     "target": "Quads",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "bodyweight-bulgarian-split-squat",
@@ -3209,7 +3808,10 @@
     "equipment": "Bodyweight",
     "target": "Quads",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "alternating-bodyweight-reverse-lunge",
@@ -3218,7 +3820,10 @@
     "equipment": "Bodyweight",
     "target": "Quads",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "bodyweight-walking-lunge",
@@ -3227,7 +3832,10 @@
     "equipment": "Bodyweight",
     "target": "Quads",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "alternating-jump-lunge",
@@ -3236,7 +3844,10 @@
     "equipment": "Bodyweight",
     "target": "Quads",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "bodyweight-lateral-lunge",
@@ -3245,7 +3856,10 @@
     "equipment": "Bodyweight",
     "target": "Quads",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "bodyweight-curtsy-lunge",
@@ -3263,7 +3877,10 @@
     "equipment": "Barbell",
     "target": "Quads",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "barbell-reverse-lunge",
@@ -3281,7 +3898,10 @@
     "equipment": "Barbell",
     "target": "Quads",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "stationary-dumbbell-split-squat",
@@ -3290,7 +3910,10 @@
     "equipment": "Dumbbells",
     "target": "Quads",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "dumbbell-walking-lunge",
@@ -3299,7 +3922,10 @@
     "equipment": "Dumbbells",
     "target": "Quads",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "dumbbell-reverse-lunge",
@@ -3317,7 +3943,10 @@
     "equipment": "Dumbbells",
     "target": "Quads",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "dumbbell-lateral-lunge",
@@ -3335,7 +3964,10 @@
     "equipment": "Kettlebell",
     "target": "Quads",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "smith-machine-bulgarian-split-squat",
@@ -3344,7 +3976,10 @@
     "equipment": "Smith machine",
     "target": "Quads",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "bodyweight-box-step-up",
@@ -3382,6 +4017,10 @@
     "metric": "weightReps",
     "aliases": [
       "dumbbell RDL"
+    ],
+    "secondary": [
+      "Glutes",
+      "Lower back"
     ]
   },
   {
@@ -3393,6 +4032,10 @@
     "metric": "weightReps",
     "aliases": [
       "single leg RDL"
+    ],
+    "secondary": [
+      "Glutes",
+      "Lower back"
     ]
   },
   {
@@ -3402,7 +4045,11 @@
     "equipment": "Barbell",
     "target": "Hamstrings",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes",
+      "Lower back"
+    ]
   },
   {
     "id": "bodyweight-single-leg-hip-hinge",
@@ -3420,7 +4067,11 @@
     "equipment": "Kettlebell",
     "target": "Hamstrings",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes",
+      "Lower back"
+    ]
   },
   {
     "id": "double-kettlebell-romanian-deadlift",
@@ -3429,7 +4080,11 @@
     "equipment": "Kettlebell",
     "target": "Hamstrings",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes",
+      "Lower back"
+    ]
   },
   {
     "id": "single-kettlebell-deadlift",
@@ -3483,7 +4138,11 @@
     "equipment": "Barbell",
     "target": "Back",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes",
+      "Lower back"
+    ]
   },
   {
     "id": "smith-machine-romanian-deadlift",
@@ -3492,7 +4151,11 @@
     "equipment": "Smith machine",
     "target": "Hamstrings",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes",
+      "Lower back"
+    ]
   },
   {
     "id": "resistance-band-good-morning",
@@ -3510,7 +4173,11 @@
     "equipment": "Resistance band",
     "target": "Hamstrings",
     "metric": "reps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes",
+      "Lower back"
+    ]
   },
   {
     "id": "rope-cable-pull-through",
@@ -3861,7 +4528,10 @@
     "equipment": "Machine",
     "target": "Calves",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "wall-supported-tibialis-raise",
@@ -3879,7 +4549,10 @@
     "equipment": "Barbell",
     "target": "Full body",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "barbell-hang-power-clean",
@@ -3906,7 +4579,10 @@
     "equipment": "Barbell",
     "target": "Full body",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [],
+    "secondary": [
+      "Glutes"
+    ]
   },
   {
     "id": "barbell-hang-snatch",

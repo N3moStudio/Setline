@@ -63,7 +63,7 @@ extension Journal {
         for entry in block.work {
           switch measure {
           case .load:
-            if e.metric == .weightReps {
+            if e.metric == .weightReps && entry.kg > 0 {
               totals[periodStart, default: 0] +=
                 settings.unit.display(entry.kg) * Double(entry.reps)
             }
@@ -71,7 +71,7 @@ extension Journal {
             if e.metric.repsRequired { totals[periodStart, default: 0] += Double(entry.reps) }
           case .sets: totals[periodStart, default: 0] += 1
           case nil:
-            if e.metric == .weightReps {
+            if e.metric == .weightReps && entry.kg > 0 {
               totals[periodStart] = max(
                 totals[periodStart, default: 0], settings.unit.display(entry.estimatedMax))
             }

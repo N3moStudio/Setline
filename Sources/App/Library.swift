@@ -18,12 +18,14 @@ struct Art: View {
   }
 }
 struct MovementLabel: View {
+  @Environment(\.palette) private var palette
+  @Environment(\.n3moSize) var spacing
   let exercise: Exercise
   var body: some View {
     HStack(spacing: 12) {
       Art(exercise: exercise)
-      VStack(alignment: .leading, spacing: 2) {
-        Text(exercise.name).font(.body.weight(.medium)).foregroundStyle(.primary)
+      VStack(alignment: .leading, spacing: 2 + spacing.extraTextSpacing) {
+        Text(exercise.name).font(.body.weight(.medium)).foregroundStyle(palette.text)
         Text(exercise.category + " · " + exercise.equipment).font(.footnote).foregroundStyle(
           .secondary)
       }.multilineTextAlignment(.leading)
@@ -31,6 +33,7 @@ struct MovementLabel: View {
   }
 }
 struct Library: View {
+  @Environment(\.palette) private var palette
   @Environment(Store.self) var store
   @Environment(\.dismiss) var dismiss
   var onAdd: (([Exercise]) -> Void)? = nil
@@ -38,6 +41,8 @@ struct Library: View {
   @State private var group = "All"
   @State private var equipment = "All"
   @State private var target = "All"
+  @State private var muscleFilter = false
+  @State private var equipmentFilter = false
   @State private var selected = [Exercise]()
   @State private var sheet: Destination?
   @State private var items = [Exercise]()
@@ -52,7 +57,8 @@ struct Library: View {
   var results: [Exercise] {
     items.filter {
       (group == "All" || $0.category == group) && (equipment == "All" || $0.equipment == equipment)
-        && (target == "All" || $0.target == target) && (filter.isEmpty || $0.matches(filter))
+        && (target == "All" || $0.target == target || $0.secondary?.contains(target) == true)
+        && (filter.isEmpty || $0.matches(filter))
     }
   }
   var filtered: Bool { group != "All" || equipment != "All" || target != "All" }
@@ -60,6 +66,15 @@ struct Library: View {
     NavigationStack {
       let found = results
       List {
+        HStack(spacing: 10) {
+          Button(equipment == "All" ? "All Equipment" : equipment) { equipmentFilter = true }
+            .frame(maxWidth: .infinity, minHeight: 44).background(
+              palette.raised, in: RoundedRectangle(cornerRadius: 12))
+          Button(target == "All" ? "All Muscles" : target) { muscleFilter = true }
+            .frame(maxWidth: .infinity, minHeight: 44).background(
+              palette.raised, in: RoundedRectangle(cornerRadius: 12))
+        }.font(.subheadline.bold()).buttonStyle(.borderless).listRowInsets(EdgeInsets())
+          .listRowBackground(Color.clear)
         if filtered {
           Button("Clear filters · \(found.count) results") {
             group = "All"
@@ -83,9 +98,9 @@ struct Library: View {
                 Spacer()
                 if onAdd != nil {
                   Image(systemName: selected.contains(item) ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(selected.contains(item) ? Color.sky : Color.secondary)
+                    .foregroundStyle(selected.contains(item) ? palette.accent : palette.muted)
                 } else {
-                  Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                  Image(systemName: "chevron.right").font(.caption).foregroundStyle(palette.muted)
                 }
               }.contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityIdentifier("pick-" + item.id)
@@ -95,8 +110,8 @@ struct Library: View {
               ).buttonStyle(.borderless)
             }
           }.padding(.vertical, 3)
-        }.listRowBackground(Color.raised)
-      }.contentMargins(.top, 10, for: .scrollContent)
+        }.listRowBackground(palette.raised)
+      }.pageSurface().contentMargins(.top, 10, for: .scrollContent)
         .overlay { if found.isEmpty && !filtered { ContentUnavailableView.search(text: filter) } }
         .navigationTitle(onAdd == nil ? "Exercises" : "Pick Exercise")
         .navigationBarTitleDisplayMode(.inline)
@@ -122,7 +137,7 @@ struct Library: View {
                 ForEach(["All"] + Set(items.map(\.target)).sorted(), id: \.self) { Text($0) }
               }.pickerStyle(.menu)
             }
-            Button("New exercise", systemImage: "plus") { sheet = .add }
+            Button("Create") { sheet = .add }
           }
         }
         .safeAreaInset(edge: .bottom) {
@@ -134,6 +149,12 @@ struct Library: View {
               Text("Add \(selected.count) selected").blueButton()
             }.accessibilityIdentifier("add-selected").padding()
           }
+        }
+        .sheet(isPresented: $muscleFilter) {
+          FilterSheet(title: "All Muscles", items: items, selected: $target, muscles: true)
+        }
+        .sheet(isPresented: $equipmentFilter) {
+          FilterSheet(title: "All Equipment", items: items, selected: $equipment, muscles: false)
         }
         .sheet(item: $sheet, onDismiss: { items = store.library }) { destination in
           switch destination {
@@ -157,6 +178,7 @@ struct Library: View {
 }
 
 struct EditExercise: View {
+  @Environment(\.palette) private var palette
   @Environment(Store.self) var store
   @Environment(\.dismiss) var dismiss
   @State var item: Exercise
@@ -175,16 +197,37 @@ struct EditExercise: View {
           Picker("Category", selection: $item.category) {
             ForEach(Exercise.groups, id: \.self) { Text($0) }
           }
-          Picker("Target", selection: $item.target) {
-            ForEach(Set(options.map(\.target)).sorted(), id: \.self) { Text($0) }
+          Picker("Primary Muscle Group", selection: $item.target) {
+            ForEach(Set(Exercise.muscles + [item.target]).sorted(), id: \.self) { Text($0) }
           }
           Picker("Equipment", selection: $item.equipment) {
             ForEach(Set(options.map(\.equipment)).sorted(), id: \.self) { Text($0) }
           }
-          Picker("Track", selection: $item.metric) {
+          NavigationLink {
+            List {
+              ForEach(Exercise.muscles.filter { $0 != item.target }, id: \.self) { name in
+                Button {
+                  var chosen = Set(item.secondary ?? [])
+                  if chosen.contains(name) { chosen.remove(name) } else { chosen.insert(name) }
+                  item.secondary = chosen.sorted()
+                } label: {
+                  HStack {
+                    Text(name)
+                    Spacer()
+                    if item.secondary?.contains(name) == true { Image(systemName: "checkmark") }
+                  }
+                }
+              }
+            }.pageSurface().navigationTitle("Other Muscles")
+          } label: {
+            LabeledContent(
+              "Other Muscles", value: item.secondary?.joined(separator: ", ").nonBlank ?? "Optional"
+            )
+          }
+          Picker("Exercise Type", selection: $item.metric) {
             ForEach(Metric.allCases) { Text($0.title).tag($0) }
           }
-        }
+        }.listRowBackground(palette.surface)
         Section("Illustration") {
           let choices = options.filter { $0.category == item.category }
           LazyVGrid(columns: [GridItem(.adaptive(minimum: 54))]) {
@@ -194,18 +237,19 @@ struct EditExercise: View {
               } label: {
                 Art(exercise: choice).padding(4).overlay(
                   Circle().stroke(
-                    (item.artwork ?? item.id) == choice.id ? Color.sky : .clear, lineWidth: 2))
+                    (item.artwork ?? item.id) == choice.id ? palette.accent : .clear, lineWidth: 2))
               }.buttonStyle(.plain).accessibilityLabel(choice.name)
             }
           }
         }
-      }.navigationTitle(saved == nil ? "Edit Exercise" : "New Exercise")
+      }.pageSurface().navigationTitle(saved == nil ? "Edit Exercise" : "New Exercise")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
           ToolbarItem(placement: .cancellationAction) { Close() }
           ToolbarItem(placement: .confirmationAction) {
             Button("Save") {
               item.name = title
+              item.secondary?.removeAll { $0 == item.target }
               if let previous = store.library.first(where: { $0.id == item.id }),
                 previous.name != title
               {
@@ -228,9 +272,11 @@ struct EditExercise: View {
 }
 
 struct ExerciseDetails: View {
+  @Environment(\.palette) private var palette
   @Environment(Store.self) var store
   var item: Exercise
   @State private var edit = false
+  @State private var rest = false
   var body: some View {
     let ex = store.exercise(item)
     let stats = store.log.weightStats(item.id)
@@ -244,7 +290,8 @@ struct ExerciseDetails: View {
             Art(exercise: ex, size: 58)
             VStack(alignment: .leading) {
               Text(ex.name).font(.title3.bold())
-              Text(ex.category + " · " + ex.target).font(.subheadline).foregroundStyle(.secondary)
+              Text(ex.category + " · " + ex.target).font(.subheadline).foregroundStyle(
+                palette.muted)
             }
           }
           HStack {
@@ -252,29 +299,44 @@ struct ExerciseDetails: View {
               Counter(
                 title: "Best e1RM (\(store.unit.rawValue))",
                 value: stats.top > 0 ? display(store.unit.display(stats.estimated)) : "–",
-                color: .raised)
+                color: palette.raised)
               Counter(
                 title: "Heaviest Set",
-                value: stats.top > 0 ? display(store.unit.display(stats.top)) : "–", color: .raised)
+                value: stats.top > 0 ? display(store.unit.display(stats.top)) : "–",
+                color: palette.raised)
             }
-            Counter(title: "Workouts", value: String(stats.count), color: .raised)
+            Counter(title: "Workouts", value: String(stats.count), color: palette.raised)
           }
-          Text("Notes").font(.headline)
+          Text("Pinned Exercise Note").font(.headline)
           TextField(
             "Seat height, grip, cues…",
             text: Binding(
               get: { store.log.notes[ex.id] ?? "" }, set: { store.log.notes[ex.id] = $0 }),
             axis: .vertical
-          ).lineLimit(3...6).card(.raised)
+          ).lineLimit(3...6).card(palette.raised)
           Text("Defaults").font(.headline)
           VStack {
             LabeledContent("Track", value: ex.metric.title)
             Divider()
             LabeledContent("Equipment", value: ex.equipment)
-          }.card(.raised)
+            if let others = ex.secondary, !others.isEmpty {
+              LabeledContent("Other muscles", value: others.joined(separator: ", "))
+            }
+            Button {
+              rest = true
+            } label: {
+              LabeledContent("Rest timer", value: clock(store.log.rest(for: ex)))
+            }
+          }.card(palette.raised)
+          NavigationLink {
+            TransferView(singleExercise: ex)
+          } label: {
+            Label("Export Exercise", systemImage: "square.and.arrow.up")
+          }
           Text("History").font(.headline)
           if sessions.isEmpty {
-            Text("You haven’t logged this exercise yet.").foregroundStyle(.secondary).card(.raised)
+            Text("You haven’t logged this exercise yet.").foregroundStyle(palette.muted).card(
+              palette.raised)
           }
           ForEach(sessions) { session in
             NavigationLink {
@@ -282,18 +344,67 @@ struct ExerciseDetails: View {
             } label: {
               LabeledContent(
                 session.name, value: session.start.formatted(date: .abbreviated, time: .omitted)
-              ).card(.raised)
+              ).card(palette.raised)
             }
           }
         }.padding()
-      }.navigationTitle("Exercise Details").navigationBarTitleDisplayMode(.inline)
+      }.pageSurface().navigationTitle("Exercise Details").navigationBarTitleDisplayMode(.inline)
         .toolbar {
           ToolbarItem(placement: .cancellationAction) { Close() }
           ToolbarItem(placement: .primaryAction) {
             Button("Edit", systemImage: "pencil") { edit = true }
           }
-        }.sheet(isPresented: $edit) { EditExercise(item: ex) }
+        }.sheet(isPresented: $rest) { ExerciseRest(exercise: ex) }.sheet(isPresented: $edit) {
+          EditExercise(item: ex)
+        }
     }
   }
 }
 #Preview { Library().environment(Store(preview: true)).preferredColorScheme(.dark) }
+
+private struct FilterSheet: View {
+  @Environment(\.dismiss) var dismiss
+  let title: String
+  let items: [Exercise]
+  @Binding var selected: String
+  let muscles: Bool
+  private var groups: [String] {
+    let keys = items.flatMap { muscles ? [$0.target] + ($0.secondary ?? []) : [$0.equipment] }
+    return Set(keys).sorted()
+  }
+  var body: some View {
+    NavigationStack {
+      ScrollView {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 146))], spacing: 10) {
+          ForEach(groups, id: \.self) { group in
+            Button {
+              selected = group
+              dismiss()
+            } label: {
+              HStack(spacing: 8) {
+                if let item = items.first(where: {
+                  muscles
+                    ? $0.target == group || $0.secondary?.contains(group) == true
+                    : $0.equipment == group
+                }) {
+                  Art(exercise: item, size: 38)
+                }
+                Text(group).font(.subheadline.weight(.medium)).multilineTextAlignment(.leading)
+                if group == selected { Image(systemName: "checkmark") }
+              }.frame(minHeight: 44).card(padding: 10)
+            }.buttonStyle(.plain)
+          }
+        }.padding()
+      }.pageSurface().navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+          ToolbarItem(placement: .cancellationAction) { Close() }
+          ToolbarItem(placement: .confirmationAction) {
+            Button("Clear") {
+              selected = "All"
+              dismiss()
+            }
+          }
+        }
+    }
+  }
+}

@@ -1,5 +1,17 @@
 import Foundation
 
+enum SetType: String, Codable, CaseIterable {
+  case normal, warmup, dropset, failure
+  var title: String {
+    switch self {
+    case .normal: "Working set"
+    case .warmup: "Warm-up"
+    case .dropset: "Drop set"
+    case .failure: "Failure"
+    }
+  }
+}
+
 struct Entry: Identifiable, Codable, Equatable {
   var id = UUID()
   var kg = 0.0
@@ -9,6 +21,16 @@ struct Entry: Identifiable, Codable, Equatable {
   var done = false
   var warmup = false
   var started: Date?
+  var rpe: Double?
+  var special: SetType?
+  var zeroLoad: Bool?
+  var type: SetType {
+    get { warmup ? .warmup : special ?? .normal }
+    set {
+      warmup = newValue == .warmup
+      special = newValue == .dropset || newValue == .failure ? newValue : nil
+    }
+  }
 
   func elapsed(at date: Date) -> Int {
     guard let started else { return 0 }
@@ -27,13 +49,15 @@ struct Entry: Identifiable, Codable, Equatable {
       && (!metric.repsRequired || reps > 0)
       && (!metric.timeRequired || seconds > 0)
       && (!metric.distance || meters > 0)
-      && (!metric.weight || kg > 0)
+      && (!metric.weight || kg > 0 || zeroLoad == true)
+      && validEffort
   }
   func next() -> Self {
     var copy = self
     copy.id = UUID()
     copy.done = false
     copy.started = nil
+    copy.rpe = nil
     return copy
   }
   var estimatedMax: Double {
@@ -45,6 +69,8 @@ struct Block: Identifiable, Codable, Equatable {
   var id = UUID()
   var exercise: Exercise
   var sets = [Entry()]
+  var note: String?
+  var pinnedAtFinish: String?
   var work: [Entry] { sets.filter { $0.done && !$0.warmup && $0.valid(for: exercise.metric) } }
 }
 struct Session: Identifiable, Codable, Equatable {
@@ -54,9 +80,11 @@ struct Session: Identifiable, Codable, Equatable {
   var name = "Quick Workout"
   var blocks = [Block]()
   var loggedUnit: Unit?
+  var note: String?
+  var routineID: UUID?
   var completed: Int { blocks.flatMap(\.sets).filter(\.done).count }
   func repeated(at date: Date) -> Self {
-    var copy = Session(start: date, name: name)
+    var copy = Session(start: date, name: name, routineID: routineID)
     copy.blocks = blocks.map { Block(exercise: $0.exercise, sets: $0.sets.map { $0.next() }) }
     return copy
   }
@@ -82,6 +110,14 @@ struct Journal: Codable, Equatable {
   var photos = [String]()
   var restUntil: Date?
   var scheduled = [Session]()
+  // Absent in journals written before routines shipped. An empty array means
+  // the user intentionally removed all routines.
+  var savedRoutines: [Routine]?
+  var profileName: String?
+  var routines: [Routine] {
+    get { savedRoutines ?? [] }
+    set { savedRoutines = newValue }
+  }
   func library(_ bundled: [Exercise]) -> [Exercise] {
     let base = bundled.filter { overrides[$0.id] == nil }
     return (base + Array(overrides.values)).sorted {
@@ -99,19 +135,26 @@ struct Journal: Codable, Equatable {
     guard entry.valid(for: session.blocks[i].exercise.metric) || entry.done else { return }
     session.blocks[i].sets[j].done.toggle()
     current = session
+    let seconds = entry.warmup ? settings.warmup : rest(for: session.blocks[i].exercise)
     restUntil =
-      !entry.done && settings.timer && settings.startRest
-      ? now.addingTimeInterval(Double(entry.warmup ? settings.warmup : settings.rest)) : nil
+      !entry.done && settings.timer && settings.startRest && seconds > 0
+      ? now.addingTimeInterval(Double(seconds)) : nil
+  }
+  func rest(for exercise: Exercise) -> Int {
+    (overrides[exercise.id] ?? exercise).restSeconds ?? settings.rest
   }
   @discardableResult mutating func finish(at end: Date = .now) -> Bool {
     guard var session = current else { return false }
     session.blocks = session.blocks.compactMap { item in
       var block = item
       block.sets = item.sets.filter { $0.done && $0.valid(for: item.exercise.metric) }
+      block.pinnedAtFinish = notes[item.exercise.id]?.nonBlank
+      block.note = item.note?.nonBlank
       return block.sets.isEmpty ? nil : block
     }
     guard !session.blocks.isEmpty else { return false }
     session.end = end
+    session.note = session.note?.nonBlank
     session.loggedUnit = settings.unit
     history.insert(session, at: 0)
     current = nil
@@ -141,7 +184,7 @@ struct Journal: Codable, Equatable {
     var best = [Int: Double]()
     for item in history.flatMap(\.blocks)
     where item.exercise.id == id && item.exercise.metric == .weightReps {
-      for s in item.work { best[s.reps] = max(best[s.reps, default: 0], s.kg) }
+      for s in item.work where s.kg > 0 { best[s.reps] = max(best[s.reps, default: 0], s.kg) }
     }
     return best
   }
@@ -152,29 +195,7 @@ struct Journal: Codable, Equatable {
     }.flatMap(\.work)
     return (entries.map(\.estimatedMax).max() ?? 0, entries.map(\.kg).max() ?? 0, sessions.count)
   }
-  var csv: String {
-    func escape(_ text: String) -> String {
-      let safe =
-        ["=", "+", "-", "@"].contains(
-          String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1)))
-        ? "'" + text : text
-      return "\"" + safe.replacingOccurrences(of: "\"", with: "\"\"") + "\""
-    }
-    var rows = ["Start,Workout,Exercise,Set,Warmup,kg,Reps,Seconds,Meters"]
-    for session in history {
-      for block in session.blocks {
-        for (n, s) in block.sets.enumerated() {
-          let fields = [
-            session.start.ISO8601Format(), escape(session.name), escape(block.exercise.name),
-            String(n + 1), String(s.warmup), String(s.kg), String(s.reps), String(s.seconds),
-            String(s.meters),
-          ]
-          rows.append(fields.joined(separator: ","))
-        }
-      }
-    }
-    return rows.joined(separator: "\r\n") + "\r\n"
-  }
+  var csv: String { SetlineCSV.workouts(history, includeNotes: true) }
 }
 
 struct PlateLoad {

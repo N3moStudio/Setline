@@ -3,6 +3,7 @@ import PhotosUI
 import SwiftUI
 
 struct MeasurementTile: View {
+  @Environment(\.palette) private var palette
   @Environment(Store.self) var store
   let kind: String
   var body: some View {
@@ -18,12 +19,13 @@ struct MeasurementTile: View {
           display(store.log.settings.options.displayed(item, weight: store.unit)) + " "
             + store.log.settings.options.measurementUnit(kind, weight: store.unit))
       } else {
-        Label("Add", systemImage: "plus").foregroundStyle(.secondary)
+        Label("Add", systemImage: "plus").foregroundStyle(palette.muted)
       }
     }.frame(minHeight: 75, alignment: .top).card()
   }
 }
 struct BodyTrend: View {
+  @Environment(\.palette) private var palette
   @Environment(Store.self) var store
   let kind: String
   @State private var add = false
@@ -42,12 +44,12 @@ struct BodyTrend: View {
               y: .value(kind, store.log.settings.options.displayed(m, weight: store.unit))
             ).symbol(
               .circle
-            ).foregroundStyle(Color.sky)
+            ).foregroundStyle(palette.accent)
           }.frame(height: 180)
         }
-      }
+      }.listRowBackground(palette.surface)
       Section("History") {
-        if entries.isEmpty { Text("No entries logged yet.").foregroundStyle(.secondary) }
+        if entries.isEmpty { Text("No entries logged yet.").foregroundStyle(palette.muted) }
         ForEach(entries) { m in
           LabeledContent(
             m.when.formatted(date: .abbreviated, time: .shortened),
@@ -57,13 +59,14 @@ struct BodyTrend: View {
           let ids = Set(offsets.map { entries[$0].id })
           store.log.measurements.removeAll { ids.contains($0.id) }
         }
-      }
-    }.navigationTitle(kind).navigationBarTitleDisplayMode(.inline)
+      }.listRowBackground(palette.surface)
+    }.pageSurface().navigationTitle(kind).navigationBarTitleDisplayMode(.inline)
       .toolbar { Button("Add measurement", systemImage: "plus") { add = true } }
       .sheet(isPresented: $add) { MeasurementForm(kind: kind) }
   }
 }
 struct MeasurementForm: View {
+  @Environment(\.palette) private var palette
   @Environment(Store.self) var store
   @Environment(\.dismiss) var dismiss
   let kind: String
@@ -75,10 +78,10 @@ struct MeasurementForm: View {
         HStack {
           TextField("Amount", value: $value, format: .number).keyboardType(.decimalPad)
           Text(store.log.settings.options.measurementUnit(kind, weight: store.unit))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(palette.muted)
         }
         DatePicker("Date", selection: $when, in: ...Date.now)
-      }.navigationTitle(kind).navigationBarTitleDisplayMode(.inline)
+      }.pageSurface().navigationTitle(kind).navigationBarTitleDisplayMode(.inline)
         .toolbar {
           ToolbarItem(placement: .cancellationAction) { Close() }
           ToolbarItem(placement: .confirmationAction) {
@@ -98,22 +101,23 @@ struct MeasurementForm: View {
   }
 }
 struct PhotoCard: View {
+  @Environment(\.palette) private var palette
   @Environment(Store.self) var store
   let title: String
   let filename: String?
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
-      RoundedRectangle(cornerRadius: 15).fill(Color.raised).frame(height: 200)
+      RoundedRectangle(cornerRadius: 15).fill(palette.raised).frame(height: 200)
         .overlay {
           if let filename, let image = UIImage(contentsOfFile: store.file(filename).path) {
             Image(uiImage: image).resizable().scaledToFill()
           } else {
             Image(systemName: title == "Then" ? "photo" : "camera.fill").font(.title)
-              .foregroundStyle(.secondary)
+              .foregroundStyle(palette.muted)
           }
         }.clipShape(RoundedRectangle(cornerRadius: 15))
       Text(title).font(.headline)
-      if filename == nil { Text("No photo yet").foregroundStyle(.secondary).font(.caption) }
+      if filename == nil { Text("No photo yet").foregroundStyle(palette.muted).font(.caption) }
     }.card(padding: 12)
   }
 }
@@ -142,7 +146,7 @@ struct PhotoJournal: View {
       PhotosPicker(selection: $selection, matching: .images) {
         Label("Add Photo", systemImage: "plus").blueButton()
       }
-    }.padding().navigationTitle("Photos")
+    }.pageSurface().padding().navigationTitle("Photos")
       .task(id: selection) {
         guard let selection else { return }
         do {

@@ -1,0 +1,406 @@
+import Foundation
+
+enum SetlineCSV {
+  private static func cell(_ text: String) -> String {
+    var safe = text
+    if let lead = text.nonBlank?.first, "=+-@'".contains(lead) { safe = "'" + text }
+    return "\"" + safe.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+  }
+  private static func encode(_ rows: [[String]]) -> String {
+    rows.map { $0.map(cell).joined(separator: ",") }.joined(separator: "\r\n") + "\r\n"
+  }
+  static func library(_ pack: SetlinePack) -> String {
+    var rows = [
+      [
+        "Exercise", "Category", "Target", "Equipment", "Track", "ID", "Aliases", "Secondary",
+        "Rest seconds", "Pinned cue", "Artwork",
+      ]
+    ]
+    for e in pack.exercises {
+      rows.append([
+        e.name, e.category, e.target, e.equipment, e.metric.title, e.id,
+        e.aliases.joined(separator: "|"), e.secondary?.joined(separator: "|") ?? "",
+        e.restSeconds.map(String.init) ?? "", pack.cues[e.id] ?? "", e.artwork ?? "",
+      ])
+    }
+    return encode(rows)
+  }
+  static func workouts(_ history: [Session], includeNotes: Bool) -> String {
+    var rows = [
+      [
+        "Start", "Workout", "Exercise", "Set", "Warmup", "kg", "Reps", "Seconds", "Meters",
+        "Set type", "RPE", "Workout note", "Exercise note", "Pinned cue", "End", "Unit",
+        "Workout ID", "Block ID", "Exercise ID", "Track", "Category", "Target", "Equipment",
+        "Routine ID",
+      ]
+    ]
+    for s in history {
+      for block in s.blocks {
+        let e = block.exercise
+        for (n, set) in block.sets.enumerated() where set.done {
+          var fields = [
+            s.start.ISO8601Format(), s.name, e.name, String(n + 1), String(set.warmup),
+            String(set.kg), String(set.reps), String(set.seconds), String(set.meters),
+          ]
+          fields += [
+            set.type.rawValue, set.rpe.map { String($0) } ?? "", includeNotes ? s.note ?? "" : "",
+            includeNotes ? block.note ?? "" : "", includeNotes ? block.pinnedAtFinish ?? "" : "",
+          ]
+          fields += [
+            (s.end ?? s.start).ISO8601Format(), s.loggedUnit?.rawValue ?? "kg", s.id.uuidString,
+            block.id.uuidString, e.id,
+            e.metric.title, e.category, e.target, e.equipment, s.routineID?.uuidString ?? "",
+          ]
+          rows.append(fields)
+        }
+      }
+    }
+    // Keep numeric set columns unquoted for compatibility with older readers.
+    return rows.map { row in row.map { Double($0) != nil ? $0 : cell($0) }.joined(separator: ",") }
+      .joined(separator: "\r\n") + "\r\n"
+  }
+
+  /// A single logical record may include commas, CRLF and quoted line breaks.
+  static func records(_ text: String) throws -> [[String]] {
+    var rows = [[String]]()
+    var row = [String]()
+    var field = ""
+    var quoted = false
+    var closed = false
+    let delimiter: Character = text.prefix(while: { !$0.isNewline }).contains("\t") ? "\t" : ","
+    func finishField() {
+      row.append(field)
+      field = ""
+      closed = false
+    }
+    func finishRow() {
+      finishField()
+      if row.contains(where: { !$0.isEmpty }) { rows.append(row) }
+      row = []
+    }
+    for ch in text {
+      if ch == "\"" {
+        if quoted {
+          quoted = false
+          closed = true
+        } else if closed {
+          quoted = true
+          closed = false
+          field.append(ch)
+        } else if field.isEmpty {
+          quoted = true
+        } else {
+          throw TransferError("Unexpected quotes in row \(rows.count+1).")
+        }
+      } else if quoted {
+        field.append(ch)
+      } else if ch == delimiter {
+        finishField()
+      } else if ch.isNewline {
+        finishRow()
+      } else if closed {
+        if !ch.isWhitespace {
+          throw TransferError("Check the field after the quote in row \(rows.count+1).")
+        }
+      } else {
+        field.append(ch)
+      }
+    }
+    guard !quoted else { throw TransferError("A quoted field is missing its closing quote.") }
+    finishRow()
+    return rows
+  }
+
+  static func parse(_ text: String, library: [Exercise]) throws -> SetlinePack {
+    let rows = try records(text)
+    guard let header = rows.first, rows.count > 1 else {
+      throw TransferError("A header and at least one row are required.")
+    }
+    let keys = header.map { $0.matchKey }
+    guard Set(keys).count == keys.count else {
+      throw TransferError("Please remove duplicate column names.")
+    }
+    let hevy = keys.contains("exercise title") && keys.contains("start time")
+    let workout = hevy || (keys.contains("start") && keys.contains("workout"))
+    guard hevy || keys.contains("exercise") || keys.contains("name") else {
+      throw TransferError("Use an exercise library CSV or a Setline or Hevy workout CSV.")
+    }
+    var builder = CSVBuilder(library: library)
+    for (index, row) in rows.dropFirst().enumerated() {
+      guard keys.count == row.count else {
+        throw TransferError("Row \(index+2) has \(row.count) columns. Expected \(keys.count).")
+      }
+      var values = Dictionary(uniqueKeysWithValues: zip(keys, row))
+      if !hevy {
+        for (key, value) in values where value.first == "'" {
+          let raw = String(value.dropFirst())
+          if let lead = raw.nonBlank?.first, "=+-@'".contains(lead) { values[key] = raw }
+        }
+      }
+      do { try builder.add(values, workout: workout, hevy: hevy) } catch {
+        throw TransferError("Row \(index+2) · " + error.localizedDescription)
+      }
+    }
+    if hevy { builder.pack.extractTemplates() }
+    return builder.pack
+  }
+}
+
+private struct CSVBuilder {
+  var pack = SetlinePack()
+  var lookup = [String: Exercise]()
+  var used = Set<String>()
+  var sessions = [String: Int]()
+  var dates = [String: Date]()
+  let dateFormats: [DateFormatter] = [
+    "d MMM yyyy, HH:mm", "d MMM yyyy, HH:mm:ss", "MMM d, yyyy, h:mm a", "yyyy-MM-dd HH:mm:ss",
+  ].map {
+    let parser = DateFormatter()
+    parser.locale = Locale(identifier: "en_US_POSIX")
+    parser.dateFormat = $0
+    return parser
+  }
+  init(library: [Exercise]) {
+    for e in library {
+      for alias in e.aliases where lookup[alias.matchKey] == nil { lookup[alias.matchKey] = e }
+    }
+    for e in library {
+      lookup[e.name.matchKey] = e
+      lookup[e.id] = e
+    }
+  }
+  mutating func date(_ text: String) throws -> Date {
+    if let saved = dates[text] { return saved }
+    let parsed = try? Date(text, strategy: .iso8601)
+    if let found = parsed ?? dateFormats.lazy.compactMap({ $0.date(from: text) }).first {
+      dates[text] = found
+      return found
+    }
+    throw TransferError("Check the date and time.")
+  }
+  mutating func add(_ row: [String: String], workout: Bool, hevy: Bool) throws {
+    func field(_ keys: String...) -> String? {
+      for k in keys { if let value = row[k]?.nonBlank { return value } }
+      return nil
+    }
+    func number(_ value: String?) throws -> Double {
+      guard let value else { return 0 }
+      guard let x = Double(value), x.isFinite, (0...9_999_999).contains(x) else {
+        throw TransferError("Check the numeric fields.")
+      }
+      return x
+    }
+    func uuid(_ key: String) throws -> UUID? {
+      guard let text = field(key) else { return nil }
+      guard let id = UUID(uuidString: text) else { throw TransferError("Invalid \(key).") }
+      return id
+    }
+    guard let title = field("exercise title", "exercise", "name") else {
+      throw TransferError("Missing exercise name.")
+    }
+    let id = field("exercise id", "id")
+    let kg =
+      try number(field("kg", "weight kg", "weight lbs"))
+      * (row["weight lbs"] != nil ? 0.45359237 : 1)
+    let reps = try number(field("reps"))
+    let seconds = try number(field("duration seconds", "seconds"))
+    let meters =
+      try number(field("meters", "distance km", "distance miles"))
+      * (row["distance miles"] != nil ? 1609.344 : row["distance km"] != nil ? 1000 : 1)
+    let explicit = field("track", "exercise type", "metric")
+    var mode: Metric?
+    if let explicit {
+      mode = Metric.allCases.first {
+        $0.title.matchKey == explicit.matchKey || $0.rawValue.matchKey == explicit.matchKey
+      }
+      if mode == nil { throw TransferError("Unknown tracking mode “\(explicit)”.") }
+    }
+    let hasLoad = kg > 0 || field("weight kg", "weight lbs") != nil
+    let inferred: Metric =
+      meters > 0
+      ? (seconds > 0 ? .distanceTime : .weightDistance)
+      : seconds > 0 ? (hasLoad ? .weightTime : .time) : hasLoad || !workout ? .weightReps : .reps
+    let known =
+      id.flatMap { lookup[$0] } ?? lookup[title.matchKey]
+      ?? Exercise.foreignID(title).flatMap { lookup[$0] }
+    var exercise = known ?? Exercise.fromTitle(title, metric: mode ?? inferred)
+    if let id { exercise.id = id }
+    if !workout || field("exercise id") != nil { exercise.name = title }
+    let category = field("category") ?? exercise.category
+    guard let group = Exercise.groups.first(where: { $0.matchKey == category.matchKey }) else {
+      throw TransferError("Category must be Push, Pull, Legs, Core or Conditioning.")
+    }
+    exercise.category = group
+    exercise.target = field("target", "primary muscle", "primary muscle group") ?? exercise.target
+    exercise.equipment = field("equipment", "equipment or setting") ?? exercise.equipment
+    exercise.metric = mode ?? exercise.metric
+    if hevy, kg > 0 && exercise.metric == .reps { exercise.metric = .weightReps }
+    if let rest = field("rest seconds") {
+      guard let n = Int(rest), (0...3600).contains(n) else {
+        throw TransferError("Invalid rest time.")
+      }
+      exercise.restSeconds = n
+    }
+    if let secondary = field("secondary", "other muscles") {
+      exercise.secondary = secondary.components(separatedBy: CharacterSet(charactersIn: "|,"))
+        .compactMap(\.nonBlank)
+    }
+    if let aliases = field("aliases") {
+      exercise.aliases = aliases.components(separatedBy: CharacterSet(charactersIn: "|,"))
+        .compactMap(\.nonBlank)
+    }
+    exercise.artwork = field("artwork") ?? exercise.artwork
+    if used.insert(exercise.id).inserted {
+      pack.exercises.append(exercise)
+      lookup[title.matchKey] = exercise
+      lookup[exercise.id] = exercise
+    } else if !workout && lookup[exercise.id] != exercise {
+      throw TransferError("Two rows disagree about the same exercise.")
+    }
+    guard workout else {
+      if let cue = field("pinned cue", "notes") { pack.cues[exercise.id] = cue }
+      return
+    }
+    let name = field("workout", "title") ?? "Workout"
+    let start = try date(field("start", "start time") ?? "")
+    let end = try date(field("end", "end time") ?? field("start", "start time") ?? "")
+    let unit =
+      field("unit").flatMap { Unit(rawValue: $0) } ?? (row["weight lbs"] != nil ? .lb : .kg)
+    let workoutID = try uuid("workout id")
+    let key = workoutID?.uuidString ?? (name + " " + start.ISO8601Format())
+    let index = sessions[key] ?? pack.workouts.count
+    if sessions[key] == nil {
+      sessions[key] = index
+      pack.workouts.append(
+        Session(
+          id: workoutID ?? UUID(), start: start, end: end, name: name, loggedUnit: unit,
+          note: field("description", "workout note"), routineID: try uuid("routine id")))
+    }
+    let blockID = try uuid("block id")
+    let same = pack.workouts[index].blocks.last
+    let newBlock =
+      blockID.map { $0 != same?.id }
+      ?? (same?.exercise.id != exercise.id || field("set index") == "0" || field("set") == "1")
+    if newBlock {
+      pack.workouts[index].blocks.append(
+        Block(
+          id: blockID ?? UUID(), exercise: exercise, sets: [],
+          note: field("exercise notes", "exercise note"), pinnedAtFinish: field("pinned cue")))
+    }
+    let b = pack.workouts[index].blocks.count - 1
+    let kind = field("set type")?.lowercased() ?? (field("warmup") == "true" ? "warmup" : "normal")
+    guard let style = SetType(rawValue: kind), reps.rounded() == reps else {
+      throw TransferError("Invalid set type or rep count.")
+    }
+    var entry = Entry(
+      kg: kg, reps: Int(reps), seconds: Int(seconds.rounded()), meters: meters, done: true)
+    if kg == 0 && exercise.metric.weight { entry.zeroLoad = true }
+    if let effort = field("rpe") { entry.rpe = try number(effort) }
+    entry.type = style
+    guard entry.valid(for: exercise.metric) && entry.inRange else {
+      throw TransferError("Check the values for “\(title)” and its tracking mode.")
+    }
+    pack.workouts[index].blocks[b].sets.append(entry)
+  }
+}
+
+extension Exercise {
+  static func foreignID(_ title: String) -> String? {
+    let mapping = [
+      "bench press barbell": "flat-barbell-bench-press",
+      "bench press dumbbell": "flat-dumbbell-bench-press",
+      "incline bench press barbell": "incline-barbell-bench-press-30",
+      "incline bench press dumbbell": "incline-dumbbell-bench-press",
+      "bicep curl dumbbell": "standing-dumbbell-biceps-curl",
+      "bicep curl barbell": "standing-barbell-biceps-curl",
+      "lat pulldown cable": "wide-grip-cable-lat-pulldown",
+      "lateral raise machine": "seated-machine-lateral-raise",
+      "lateral raise dumbbell": "standing-dumbbell-lateral-raise",
+      "leg press machine": "45-sled-leg-press",
+      "leg press horizontal machine": "horizontal-seated-leg-press",
+      "glute kickback machine": "machine-glute-kickback",
+      "seated leg curl machine": "seated-machine-leg-curl",
+      "pull up": "overhand-bodyweight-pull-up",
+      "glute bridge": "bodyweight-floor-glute-bridge",
+      "romanian deadlift barbell": "barbell-romanian-deadlift",
+      "seated cable row v grip cable": "close-grip-seated-cable-row",
+      "seated calf raise": "seated-machine-calf-raise",
+      "squat barbell": "high-bar-barbell-back-squat",
+      "deadlift barbell": "conventional-barbell-deadlift",
+      "triceps pushdown cable": "rope-cable-triceps-pushdown",
+      "shoulder press dumbbell": "standing-dumbbell-shoulder-press",
+    ]
+    return mapping[title.matchKey]
+  }
+
+  static func fromTitle(_ title: String, metric: Metric) -> Exercise {
+    let key = title.matchKey
+    let equipment = ["Machine", "Cable", "Barbell", "Dumbbell", "Kettlebell", "Band"].first {
+      key.contains($0.lowercased())
+    }
+    let guesses = [
+      ("tricep", "Push", "Triceps"), ("bicep", "Pull", "Biceps"), ("chest", "Push", "Chest"),
+      ("bench", "Push", "Chest"),
+      ("row", "Pull", "Back"), ("leg", "Legs", "Legs"), ("squat", "Legs", "Quads"),
+      ("calf", "Legs", "Calves"),
+      ("shoulder", "Push", "Shoulders"), ("plank", "Core", "Abs"),
+    ]
+    let guess = guesses.first { key.contains($0.0) }
+    let name = key == "triceps extension machine" ? "Seated Machine Triceps Extension" : title
+    return Exercise(
+      id: UUID().uuidString, name: name,
+      category: guess?.1 ?? (metric.timeRequired ? "Conditioning" : "Push"),
+      equipment: equipment == "Dumbbell"
+        ? "Dumbbells" : equipment ?? (metric.weight ? "Other" : "Bodyweight"),
+      target: guess?.2 ?? "Full body", metric: metric, aliases: name == title ? [] : [title])
+  }
+}
+
+extension SetlinePack {
+  /// Some CSV writers encode plans as workouts. Require both labels to
+  /// avoid mistaking a normal workout titled "Template" for an unlogged plan.
+  mutating func extractTemplates() {
+    var history: [Session] = []
+    let label = try? NSRegularExpression(
+      pattern: #"(?i)^template\s*[-–—:]\s*(.+?)\s*[-–—:]\s*not completed$"#)
+    let timer = try? NSRegularExpression(
+      pattern: #"(?i)\brest\s*:\s*([0-9]+)\s*(?:s|sec|seconds)\b"#)
+    func capture(_ expression: NSRegularExpression?, _ text: String) -> String? {
+      guard
+        let match = expression?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+        let range = Range(match.range(at: 1), in: text)
+      else { return nil }
+      return String(text[range]).nonBlank
+    }
+    for s in workouts.sorted(by: { $0.start > $1.start }) {
+      guard let title = capture(label, s.name) else {
+        history.append(s)
+        continue
+      }
+      var template = Routine.from(s)
+      template.name = title
+      template.instructions = s.note
+      for (i, b) in s.blocks.enumerated() {
+        for j in template.blocks[i].sets.indices { template.blocks[i].sets[j].zeroLoad = nil }
+        guard let note = b.note?.nonBlank else { continue }
+        if cues[b.exercise.id] == nil { cues[b.exercise.id] = note }
+        if let raw = capture(timer, note), let rest = Int(raw), rest <= 3600 {
+          template.blocks[i].exercise.restSeconds = rest
+          if let index = exercises.firstIndex(where: { $0.id == b.exercise.id }),
+            exercises[index].restSeconds == nil
+          {
+            exercises[index].restSeconds = rest
+          }
+        }
+      }
+      routines.append(template)
+    }
+    routines.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    workouts = history
+    for index in workouts.indices {
+      let key = workouts[index].name.matchKey.split(separator: " ").filter { $0 != "routine" }
+        .joined(separator: " ")
+      workouts[index].routineID = routines.first { $0.name.matchKey == key }?.id
+    }
+  }
+}

@@ -17,6 +17,7 @@ private struct BackupDocument: FileDocument {
 }
 
 struct BackupScreen: View {
+  @Environment(\.palette) private var palette
   @Environment(Store.self) var store
   @State private var exporting = false
   @State private var importing = false
@@ -34,7 +35,7 @@ struct BackupScreen: View {
         Text(
           "Save your journal to Files or iCloud Drive. It includes your measurements, workouts, exercise edits, notes and settings. Choose a private location. The JSON file is readable by anyone who can open it."
         )
-      }
+      }.listRowBackground(palette.surface)
       Section {
         Button("Save Backup to Files") { exporting = true }
         Button("Restore from Files") { importing = true }
@@ -42,47 +43,47 @@ struct BackupScreen: View {
         Text(
           "Restoring a Setline backup replaces your journal, including any workout in progress. Photos stay on this device and are excluded from backups."
         )
+      }.listRowBackground(palette.surface)
+      if !message.isEmpty { Text(message).foregroundStyle(palette.muted) }
+    }.pageSurface()
+      .navigationTitle("Backup and Restore")
+      .fileExporter(
+        isPresented: $exporting, document: BackupDocument(log: store.log),
+        contentType: .json, defaultFilename: "Setline Backup.json"
+      ) { result in
+        switch result {
+        case .success: message = "Backup saved."
+        case .failure(let error): message = error.localizedDescription
+        }
       }
-      if !message.isEmpty { Text(message).foregroundStyle(.secondary) }
-    }
-    .navigationTitle("Backup and Restore")
-    .fileExporter(
-      isPresented: $exporting, document: BackupDocument(log: store.log),
-      contentType: .json, defaultFilename: "Setline Backup.json"
-    ) { result in
-      switch result {
-      case .success: message = "Backup saved."
-      case .failure(let error): message = error.localizedDescription
-      }
-    }
-    .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
-      do {
-        let url = try result.get()
-        let access = url.startAccessingSecurityScopedResource()
-        defer { if access { url.stopAccessingSecurityScopedResource() } }
-        let data = try Data(contentsOf: url, options: .mappedIfSafe)
-        pending = try JournalBackup.read(data)
-        confirming = true
-      } catch {
-        message = "Could not open this Setline backup. Your journal is unchanged."
-      }
-    }
-    .confirmationDialog(
-      "Replace the current journal?", isPresented: $confirming,
-      titleVisibility: .visible, presenting: pending
-    ) { backup in
-      Button("Replace Journal", role: .destructive) {
+      .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
         do {
-          try store.restore(backup)
-          message = "Journal restored."
-        } catch { message = "Restore failed. Your current journal is unchanged." }
-        pending = nil
+          let url = try result.get()
+          let access = url.startAccessingSecurityScopedResource()
+          defer { if access { url.stopAccessingSecurityScopedResource() } }
+          let data = try Data(contentsOf: url, options: .mappedIfSafe)
+          pending = try JournalBackup.read(data)
+          confirming = true
+        } catch {
+          message = "Could not open this Setline backup. Your journal is unchanged."
+        }
       }
-      Button("Cancel", role: .cancel) { pending = nil }
-    } message: { backup in
-      Text(
-        "This backup from \(backup.created.formatted()) contains \(backup.journal.history.count) workouts and \(backup.journal.measurements.count) measurements. Your current journal will be replaced."
-      )
-    }
+      .confirmationDialog(
+        "Replace the current journal?", isPresented: $confirming,
+        titleVisibility: .visible, presenting: pending
+      ) { backup in
+        Button("Replace Journal", role: .destructive) {
+          do {
+            try store.restore(backup)
+            message = "Journal restored."
+          } catch { message = "Restore failed. Your current journal is unchanged." }
+          pending = nil
+        }
+        Button("Cancel", role: .cancel) { pending = nil }
+      } message: { backup in
+        Text(
+          "This backup from \(backup.created.formatted()) contains \(backup.journal.history.count) workouts and \(backup.journal.measurements.count) measurements. Your current journal will be replaced."
+        )
+      }
   }
 }
