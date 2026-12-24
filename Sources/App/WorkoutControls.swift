@@ -65,7 +65,15 @@ struct EffortPicker: View {
     Binding(get: { rating ?? 1 }, set: { rating = EffortScale.rounded($0) })
   }
   var body: some View {
-    VStack(spacing: 16) {
+    VStack(spacing: 12) {
+      HStack(alignment: .firstTextBaseline) {
+        Text("RPE").font(.headline)
+        Spacer()
+        Text(rating.map { display($0) } ?? "—")
+          .font(.title2.bold().monospacedDigit())
+          .foregroundStyle(rating == nil ? palette.muted : palette.text)
+          .accessibilityIdentifier("effort-value")
+      }.foregroundStyle(palette.text)
       Slider(value: slider, in: 1...10) { Text("Rate of perceived exertion") }
         .labelsHidden().tint(palette.text)
         .frame(minHeight: 50).accessibilityIdentifier("effort-slider")
@@ -93,7 +101,7 @@ struct EffortPicker: View {
       }
     }.padding(.horizontal, 24).padding(.top, 14)
       .onAppear { rating = entry.rpe }
-      .presentationDetents(type.isAccessibilitySize ? [.medium, .large] : [.height(165)])
+      .presentationDetents(type.isAccessibilitySize ? [.medium, .large] : [.height(207)])
       .presentationBackground(palette.surface).presentationDragIndicator(.visible)
   }
 }
@@ -140,10 +148,8 @@ struct PreviousSetButton: View {
     Button {
       guard let previous else { return }
       let type = entry.type
-      let effort = entry.rpe
       entry = previous.target(id: entry.id)
       entry.type = type
-      entry.rpe = effort
     } label: {
       VStack(spacing: 2) {
         if let previous {

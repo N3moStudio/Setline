@@ -284,11 +284,27 @@ struct MuscleMap: View {
 struct WorkedMuscles: View {
   @Environment(\.palette) private var palette
   let muscles: Set<String>
+  @State private var side: AnatomySide?
   var body: some View {
     NavigationStack {
       ScrollView {
         VStack(spacing: 20) {
           MuscleMap(muscles: muscles).aspectRatio(1, contentMode: .fit)
+            .overlay {
+              HStack(spacing: 0) {
+                ForEach(AnatomySide.allCases) { face in
+                  Button {
+                    side = face
+                  } label: {
+                    Color.clear.contentShape(Rectangle())
+                  }.buttonStyle(.plain)
+                    .accessibilityLabel("Enlarge " + face.rawValue.lowercased())
+                    .accessibilityIdentifier("enlarge-" + face.rawValue)
+                }
+              }
+            }
+          Label("Tap either figure to enlarge", systemImage: "plus.magnifyingglass")
+            .font(.subheadline).foregroundStyle(palette.accent).accessibilityHidden(true)
           Text(
             muscles.isEmpty
               ? "Complete a working set to highlight the muscles you trained."
@@ -298,5 +314,92 @@ struct WorkedMuscles: View {
       }.pageSurface().navigationTitle("Muscles Worked").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .confirmationAction) { Close() } }
     }.presentationDetents([.large])
+      .fullScreenCover(item: $side) { face in
+        AnatomyDetail(muscles: muscles, face: face)
+      }
+  }
+}
+
+private enum AnatomySide: String, Identifiable, CaseIterable {
+  case front = "Front"
+  case back = "Back"
+  var id: Self { self }
+  // The axes of the two silhouettes in the source illustration.
+  var center: CGFloat { self == .front ? 336 : 916 }
+}
+
+private struct AnatomyDetail: View {
+  @Environment(\.palette) private var palette
+  @Environment(\.dismiss) private var dismiss
+  let muscles: Set<String>
+  @State var face: AnatomySide
+  @State private var scale: CGFloat = 1
+  @GestureState private var pinch: CGFloat = 1
+  @State private var offset: CGSize = .zero
+  @GestureState private var drag: CGSize = .zero
+
+  var body: some View {
+    NavigationStack {
+      VStack(spacing: 12) {
+        Picker("Body view", selection: $face) {
+          ForEach(AnatomySide.allCases) { Text($0.rawValue).tag($0) }
+        }.pickerStyle(.segmented).padding(.horizontal)
+        GeometryReader { proxy in
+          let size = proxy.size
+          let height = min(size.width * 2.22, size.height)
+          let zoom = min(3, max(1, scale * pinch))
+          let shift = bounded(drag, zoom: zoom, in: size, height: height)
+          MuscleMap(muscles: muscles)
+            .frame(width: height, height: height)
+            .offset(x: (0.5 - face.center / 1254) * height)
+            .frame(width: height * 0.45, height: height)
+            .clipped()
+            .scaleEffect(zoom)
+            .offset(shift)
+            .frame(width: size.width, height: size.height)
+            .clipped().contentShape(Rectangle())
+            .gesture(
+              MagnifyGesture()
+                .updating($pinch) { value, state, _ in state = value.magnification }
+                .onEnded { value in
+                  scale = min(3, max(1, scale * value.magnification))
+                  offset = bounded(.zero, zoom: scale, in: size, height: height)
+                }
+            )
+            .simultaneousGesture(
+              DragGesture()
+                .updating($drag) { value, state, _ in state = value.translation }
+                .onEnded { offset = bounded($0.translation, zoom: scale, in: size, height: height) }
+            )
+            .onTapGesture(count: 2) { toggleZoom() }
+        }
+        Button(
+          scale > 1 ? "Fit to Screen" : "Zoom In",
+          systemImage: scale > 1 ? "minus.magnifyingglass" : "plus.magnifyingglass"
+        ) {
+          toggleZoom()
+        }.frame(minHeight: 44).accessibilityIdentifier("anatomy-zoom")
+      }.pageSurface().navigationTitle("Muscles Worked").navigationBarTitleDisplayMode(.inline)
+        .onChange(of: face) { _, _ in
+          offset = .zero
+          scale = 1
+        }
+        .toolbar {
+          ToolbarItem(placement: .confirmationAction) {
+            Button("Done") { dismiss() }.accessibilityIdentifier("anatomy-done")
+          }
+        }
+    }
+  }
+  private func toggleZoom() {
+    offset = .zero
+    scale = scale > 1 ? 1 : 2
+  }
+  private func bounded(_ delta: CGSize, zoom: CGFloat, in size: CGSize, height: CGFloat) -> CGSize {
+    let x = max(0, (height * 0.45 * zoom - size.width) / 2)
+    let y = max(0, (height * zoom - size.height) / 2)
+    return CGSize(
+      width: min(x, max(-x, offset.width + delta.width)),
+      height: min(y, max(-y, offset.height + delta.height)))
   }
 }

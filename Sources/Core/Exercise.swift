@@ -99,6 +99,11 @@ struct TrainingOptions: Codable, Equatable {
   var timeStep = 15
   var stopAtTarget = false
   var showPlates = true
+  var previousSetPreference: Bool? = nil
+  var autofillPrevious: Bool {
+    get { previousSetPreference ?? true }
+    set { previousSetPreference = newValue }
+  }
   var gyms = [Gym]()
   var selectedGym: UUID?
   var restAlert = false

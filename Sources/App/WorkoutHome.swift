@@ -223,7 +223,7 @@ struct CalendarScreen: View {
                 palette.muted)
               HStack {
                 Button("Start Workout") {
-                  store.log.current = s.repeated(at: .now)
+                  store.log.current = store.log.fillingTargets(in: s.repeated(at: .now))
                   store.log.scheduled.removeAll { $0.id == s.id }
                   active = true
                 }.disabled(store.log.current != nil)
@@ -337,10 +337,7 @@ struct SessionSummary: View {
             ForEach(b.pinnedAtFinish?.items ?? []) { item in
               Label(item.text, systemImage: "pin").font(.footnote).foregroundStyle(palette.muted)
             }
-            ForEach(b.sets) { entry in
-              Text(entry.summary(session.loggedUnit ?? store.unit)).font(
-                .subheadline.monospacedDigit())
-            }
+            LoggedSets(block: b, unit: session.loggedUnit ?? store.unit)
             SavedNoteFields(location: .workout(session: snapshot.id, block: b.id))
           }.card()
         }
@@ -348,7 +345,8 @@ struct SessionSummary: View {
           .buttonStyle(.bordered)
         Button("Save as Routine", systemImage: "doc.badge.plus") { routine = Routine.from(session) }
         Button("Repeat Workout") {
-          store.log.current = session.repeated(at: .now)
+          store.log.current = session.repeated(
+            at: .now, keepingEffort: store.log.settings.options.autofillPrevious)
           start = true
         }.buttonStyle(.borderedProminent).disabled(store.log.current != nil)
       }.padding()
@@ -362,5 +360,56 @@ struct SessionSummary: View {
           dismiss()
         }
       }
+  }
+}
+
+/// Keep every set's numbers in the same column, including in the import preview.
+struct LoggedSets: View {
+  @Environment(\.palette) private var palette
+  @Environment(\.dynamicTypeSize) private var size
+  let block: Block
+  let unit: Unit
+  private var effort: Bool { block.sets.contains { $0.rpe != nil } }
+  private var metric: Metric { block.exercise.metric }
+
+  var body: some View {
+    VStack(spacing: 0) {
+      if !size.isAccessibilitySize {
+        row(nil, label: "Set")
+          .font(.caption.weight(.medium)).foregroundStyle(palette.muted)
+        Divider()
+      }
+      ForEach(Array(block.sets.enumerated()), id: \.element.id) { i, entry in
+        let title = "Set \(i + 1)"
+        if size.isAccessibilitySize {
+          VStack(alignment: .leading, spacing: 5) {
+            Text(title).font(.headline)
+            Text(entry.summary(unit)).monospacedDigit()
+          }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
+        } else {
+          row(entry, label: entry.type == .normal ? "\(i + 1)" : entry.type.title)
+            .font(.body.monospacedDigit())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(title + ", " + entry.summary(unit))
+        }
+      }
+    }
+  }
+  private func row(_ entry: Entry?, label: String) -> some View {
+    HStack(spacing: 8) {
+      Text(label).frame(maxWidth: .infinity, alignment: .leading).foregroundStyle(palette.muted)
+      if metric.weight {
+        cell(entry.map { display(unit.display($0.kg)) } ?? "Weight (\(unit.rawValue))")
+      }
+      if metric.distance { cell(entry.map { display($0.meters) } ?? "Meters") }
+      if metric.repsRequired { cell(entry.map { String($0.reps) } ?? "Reps") }
+      if metric.timeRequired { cell(entry.map { clock($0.seconds) } ?? "Time") }
+      if effort { cell(entry.map { $0.rpe.map(display) ?? "—" } ?? "RPE") }
+    }.padding(.vertical, 6).frame(minHeight: entry == nil ? 26 : 34)
+  }
+
+  private func cell(_ text: String) -> some View {
+    Text(text).lineLimit(1).minimumScaleFactor(0.7)
+      .frame(maxWidth: .infinity, alignment: .trailing)
   }
 }

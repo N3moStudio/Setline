@@ -29,12 +29,19 @@ struct Preferences: View {
                 }
               }.listRowBackground(palette.surface)
               Section {
+                Toggle("Autofill previous sets", isOn: options.autofillPrevious)
+              } footer: {
+                Text(
+                  "Start with the weight, reps and RPE from each matching set. Turn off to use routine targets or start blank."
+                )
+              }.listRowBackground(palette.surface)
+              Section {
                 Toggle("Show exercise notes", isOn: settings.showNotes)
               } header: {
                 Text("During a workout")
               } footer: {
                 Text(
-                  "Tap an exercise picture to update its notes. Notes appear below the name while you train."
+                  "Tap Note to add a pinned reminder or a note just for this workout."
                 )
               }.listRowBackground(palette.surface)
             }.pageSurface().navigationTitle("Workouts")

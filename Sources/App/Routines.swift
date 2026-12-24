@@ -250,7 +250,9 @@ struct RoutineEditor: View {
         .sheet(isPresented: $adding) {
           Library { selection in
             for e in selection {
-              let previous = store.log.previous(for: e)?.sets
+              let previous =
+                store.log.settings.options.autofillPrevious
+                ? store.log.previous(for: e, before: .now)?.sets : nil
               let targets = previous?.map { $0.next() } ?? (0..<3).map { _ in Entry() }
               draft.blocks.append(Block(exercise: e, sets: targets))
             }

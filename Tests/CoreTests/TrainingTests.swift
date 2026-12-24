@@ -75,6 +75,58 @@ final class TrainingTests: XCTestCase {
     XCTAssertEqual(copy.completed, 0)
     XCTAssertEqual(copy.blocks.first?.sets.first?.kg, 70)
   }
+  func testWorkingSetsAutofillByPositionWithoutModifyingPlanOrHistory() throws {
+    let prior = [
+      Entry(kg: 10, reps: 4, done: true, warmup: true),
+      Entry(kg: 42, reps: 10, done: true, rpe: 7),
+      Entry(kg: 45, reps: 8, done: true, rpe: 8.5),
+      Entry(kg: 55, reps: 1, done: false),
+      Entry(kg: 50, reps: 5, done: true, rpe: 9),
+    ]
+    let history = Session(start: when, blocks: [Block(exercise: bench, sets: prior)])
+    let plan = Routine(
+      name: "Upper",
+      blocks: [
+        Block(exercise: bench, sets: [Entry(kg: 5, reps: 5, warmup: true), Entry(reps: 6)]),
+        Block(exercise: bench, sets: [Entry(), Entry(), Entry(reps: 12)]),
+      ])
+    var book = Journal(history: [history], savedRoutines: [plan])
+    let date = when.addingTimeInterval(100)
+    XCTAssertTrue(book.start(plan, at: date))
+    let sets = try XCTUnwrap(book.current).blocks.flatMap(\.sets)
+    XCTAssertEqual(sets.map(\.kg), [5, 42, 45, 50, 0])
+    XCTAssertEqual(sets.map(\.reps), [5, 10, 8, 5, 12])
+    XCTAssertEqual(sets.map(\.rpe), [nil, 7, 8.5, 9, nil])
+    XCTAssertTrue(sets.allSatisfy { !$0.done && $0.started == nil })
+    XCTAssertTrue(Set(sets.map(\.id)).isDisjoint(with: prior.map(\.id)))
+    XCTAssertEqual(book.routines, [plan])
+    XCTAssertEqual(book.history, [history])
+    XCTAssertTrue(book.current!.working.isEmpty)
+    book.current = nil
+    XCTAssertEqual(book.newBlock(bench).sets.map(\.rpe), [7, 8.5, 9])
+    let repeated = history.repeated(at: date, keepingEffort: true)
+    XCTAssertEqual(repeated.blocks[0].sets.map(\.rpe), [nil, 7, 8.5, nil, 9])
+    XCTAssertTrue(repeated.working.isEmpty)
+    book.settings.options.autofillPrevious = false
+    book = try JSONDecoder().decode(Journal.self, from: JSONEncoder().encode(book))
+    XCTAssertTrue(book.start(plan, at: date))
+    XCTAssertEqual(book.current?.blocks[0].sets[1].reps, 6)
+    XCTAssertNil(book.current?.blocks[0].sets[1].rpe)
+    XCTAssertEqual(book.newBlock(bench).sets.first?.kg, 0)
+  }
+  func testExercisePhotosStayOnThisDevice() throws {
+    let photo = UUID()
+    let local = Journal(exercisePhotos: [bench.id: photo])
+    let stored = try JSONDecoder().decode(Journal.self, from: JSONEncoder().encode(local))
+    XCTAssertEqual(stored.exercisePhotos?[bench.id], photo)
+    let backup = try JournalBackup.read(JournalBackup(local).encoded())
+    XCTAssertNil(backup.journal.exercisePhotos)
+    XCTAssertEqual(backup.restoring(over: local).exercisePhotos, local.exercisePhotos)
+    XCTAssertNil(backup.restoring(over: Journal()).exercisePhotos)
+    let exported = try SetlinePack.export(local, exercises: [bench]).encoded()
+    XCTAssertFalse(String(decoding: exported, as: UTF8.self).contains(photo.uuidString))
+  }
+
   func testRoundTrip() throws {
     let book = Journal(
       current: Session(blocks: [Block(exercise: bench)]), notes: ["bench": "Set pin 2"])

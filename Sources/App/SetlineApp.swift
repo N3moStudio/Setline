@@ -201,6 +201,42 @@ final class Store {
         + error.localizedDescription
     }
   }
+  private let thumbnails = NSCache<NSUUID, UIImage>()
+  private func photoFile(_ id: UUID) -> URL { file("exercise-" + id.uuidString + ".jpg") }
+
+  func exercisePhoto(_ exercise: Exercise) -> UIImage? {
+    guard let id = log.exercisePhotos?[exercise.id] else { return nil }
+    if let cached = thumbnails.object(forKey: id as NSUUID) { return cached }
+    guard let image = UIImage(contentsOfFile: photoFile(id).path) else { return nil }
+    thumbnails.countLimit = 24
+    thumbnails.setObject(image, forKey: id as NSUUID)
+    return image
+  }
+
+  // Commit the photo and exercise together. Closing the editor changes neither.
+  func saveExercise(_ item: Exercise, photo: Data?, changed: Bool) throws {
+    var updated = log
+    updated.saveExercise(item)
+    guard changed else { return try replaceJournal(updated) }
+    let old = log.exercisePhotos?[item.id]
+    let new = photo.map { _ in UUID() }
+    var ids = updated.exercisePhotos ?? [:]
+    ids[item.id] = new
+    updated.exercisePhotos = ids.isEmpty ? nil : ids
+    if let new, let photo {
+      try photo.write(to: photoFile(new), options: [.atomic, .completeFileProtection])
+    }
+    do {
+      try replaceJournal(updated)
+    } catch {
+      if let new { try? FileManager.default.removeItem(at: photoFile(new)) }
+      throw error
+    }
+    if let old {
+      try? FileManager.default.removeItem(at: photoFile(old))
+      thumbnails.removeObject(forKey: old as NSUUID)
+    }
+  }
   var library: [Exercise] { log.library(base) }
   var unit: Unit { log.settings.unit }
   var calendar: Calendar {

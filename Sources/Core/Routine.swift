@@ -117,7 +117,7 @@ extension Journal {
   @discardableResult
   mutating func start(_ routine: Routine, at date: Date = .now) -> Bool {
     guard current == nil, routine.valid else { return false }
-    current = routine.session(at: date, overrides: overrides)
+    current = fillingTargets(in: routine.session(at: date, overrides: overrides))
     restUntil = nil
     return true
   }
@@ -197,25 +197,57 @@ extension Journal {
 
 extension Entry {
   func target(id: UUID) -> Self {
-    var copy = next()
+    var copy = next(keepingEffort: true)
     copy.id = id
     return copy
   }
 }
 extension Journal {
+  /// Use the same positions for the Previous column and the editable targets.
+  /// Repeated blocks share one sequence of working sets. Warm-ups don't advance it.
+  func workingOffset(of block: Block, in session: Session) -> Int {
+    session.blocks.prefix { $0.id != block.id }
+      .filter { $0.exercise.id == block.exercise.id && $0.exercise.metric == block.exercise.metric }
+      .reduce(0) { count, prior in count + prior.sets.filter { !$0.warmup }.count }
+  }
+
+  func fillingTargets(in session: Session) -> Session {
+    guard settings.options.autofillPrevious else { return session }
+    var result = session
+    for (i, block) in session.blocks.enumerated() {
+      guard let prior = previous(for: block.exercise, before: session.start)?.sets else { continue }
+      var index = workingOffset(of: block, in: session)
+      for (j, target) in block.sets.enumerated() where !target.warmup {
+        guard prior.indices.contains(index) else { break }
+        defer { index += 1 }
+        guard !target.done, target.started == nil else { continue }
+        var value = prior[index].target(id: target.id)
+        value.type = target.type
+        result.blocks[i].sets[j] = value
+      }
+    }
+    return result
+  }
+
   func newBlock(_ exercise: Exercise) -> Block {
-    guard let previous = previous(for: exercise) else { return Block(exercise: exercise) }
-    return Block(exercise: exercise, sets: previous.sets.prefix(3).map { $0.next() })
+    let block = Block(exercise: exercise)
+    guard settings.options.autofillPrevious,
+      let prior = previous(for: exercise, before: current?.start ?? .now)?.sets
+    else { return block }
+    let offset = current.map { workingOffset(of: block, in: $0) } ?? 0
+    let targets = prior.dropFirst(offset).prefix(3).map { $0.next(keepingEffort: true) }
+    return targets.isEmpty ? block : Block(exercise: exercise, sets: targets)
   }
   mutating func addSet(to id: UUID) {
     guard var active = current, let index = active.blocks.firstIndex(where: { $0.id == id }) else {
       return
     }
     let block = active.blocks[index]
-    let number = block.sets.filter { !$0.warmup }.count
+    let number = workingOffset(of: block, in: active) + block.sets.filter { !$0.warmup }.count
     let prior = previous(for: block.exercise, before: active.start)?.sets ?? []
     var entry =
-      prior.indices.contains(number) ? prior[number].next() : block.sets.last?.next() ?? Entry()
+      settings.options.autofillPrevious && prior.indices.contains(number)
+      ? prior[number].next(keepingEffort: true) : block.sets.last?.next() ?? Entry()
     if entry.warmup { entry.type = .normal }
     active.blocks[index].sets.append(entry)
     current = active

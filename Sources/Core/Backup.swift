@@ -11,6 +11,7 @@ struct JournalBackup: Codable {
     created = date
     journal = log
     journal.photos = []
+    journal.exercisePhotos = nil
     journal.settings.options.restAlert = false
     journal.settings.options.reminders = false
   }
@@ -28,6 +29,7 @@ struct JournalBackup: Codable {
   func restoring(over previous: Journal) -> Journal {
     var restored = journal
     restored.photos = previous.photos
+    restored.exercisePhotos = previous.exercisePhotos
     restored.settings.options.restAlert = previous.settings.options.restAlert
     restored.settings.options.reminders = previous.settings.options.reminders
     return restored
@@ -40,6 +42,7 @@ extension Journal {
     let options = settings.options
     let sessions = history + scheduled + [current].compactMap { $0 }
     guard distinct(routines.map(\.id)), routines.allSatisfy(\.valid), photos.isEmpty,
+      exercisePhotos == nil,
       distinct(sessions.map(\.id)), distinct(measurements.map(\.id)),
       distinct(options.gyms.map(\.id)), distinct(settings.sections),
       Set(settings.sections) == Set(SectionKind.allCases),

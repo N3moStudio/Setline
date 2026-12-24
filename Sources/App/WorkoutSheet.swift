@@ -166,13 +166,14 @@ struct WorkoutSheet: View {
   private func workoutBlock(_ block: Block, session: Session) -> some View {
     let last = store.log.previous(for: block.exercise, before: session.start)
     let previous = last?.sets ?? []
+    let offset = store.log.workingOffset(of: block, in: session)
     return VStack(alignment: .leading, spacing: 4) {
       HStack(spacing: 12) {
         Button {
           route = .details(block.exercise)
         } label: {
           HStack(spacing: 10) {
-            Art(exercise: block.exercise, size: 40).saturation(0).contrast(1.28)
+            Art(exercise: block.exercise, size: 40, neutral: true)
             Text(store.exercise(block.exercise).name).font(.headline).foregroundStyle(
               palette.accent
             )
@@ -196,7 +197,9 @@ struct WorkoutSheet: View {
         route = .rest(block.exercise)
       }
       if let last {
-        DisclosureGroup("Previous · \(previous.count) working sets") {
+        DisclosureGroup(
+          "Previous · \(previous.count) working \(previous.count == 1 ? "set" : "sets")"
+        ) {
           VStack(alignment: .leading, spacing: 6) {
             Text(last.date.formatted(date: .abbreviated, time: .omitted)).foregroundStyle(
               palette.muted)
@@ -211,7 +214,8 @@ struct WorkoutSheet: View {
           entry: entryBinding(entry, block: block.id, session: session.id), block: block.id,
           metric: block.exercise.metric,
           number: index + 1,
-          previous: !entry.warmup && previous.indices.contains(index) ? previous[index] : nil,
+          previous: !entry.warmup && previous.indices.contains(offset + index)
+            ? previous[offset + index] : nil,
           editing: $editing)
         if store.log.settings.options.showPlates && block.exercise.equipment == "Barbell"
           && entry.kg > 0 && block.sets.first(where: { !$0.done })?.id == entry.id

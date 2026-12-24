@@ -58,12 +58,12 @@ struct Entry: Identifiable, Codable, Equatable {
       && (!metric.weight || kg > 0 || zeroLoad == true)
       && validEffort
   }
-  func next() -> Self {
+  func next(keepingEffort: Bool = false) -> Self {
     var copy = self
     copy.id = UUID()
     copy.done = false
     copy.started = nil
-    copy.rpe = nil
+    if !keepingEffort { copy.rpe = nil }
     return copy
   }
   var estimatedMax: Double {
@@ -89,9 +89,13 @@ struct Session: Identifiable, Codable, Equatable {
   var note: String?
   var routineID: UUID?
   var completed: Int { blocks.flatMap(\.sets).filter(\.done).count }
-  func repeated(at date: Date) -> Self {
+  func repeated(at date: Date, keepingEffort: Bool = false) -> Self {
     var copy = Session(start: date, name: name, routineID: routineID)
-    copy.blocks = blocks.map { Block(exercise: $0.exercise, sets: $0.sets.map { $0.next() }) }
+    copy.blocks = blocks.map {
+      Block(
+        exercise: $0.exercise,
+        sets: $0.sets.map { $0.next(keepingEffort: keepingEffort && $0.done && !$0.warmup) })
+    }
     return copy
   }
 }
@@ -114,6 +118,7 @@ struct Journal: Codable, Equatable {
   var overrides = [String: Exercise]()
   var notes = [String: NoteList]()
   var photos = [String]()
+  var exercisePhotos: [String: UUID]?
   var restUntil: Date?
   var scheduled = [Session]()
   // Absent in journals written before routines shipped. An empty array means

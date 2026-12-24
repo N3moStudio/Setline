@@ -40,6 +40,10 @@ final class NavigationTests: XCTestCase {
     bench.tap()
     XCTAssertTrue(app.navigationBars["Exercise Details"].waitForExistence(timeout: 10))
     snapshot("04-Details")
+    app.buttons["edit-exercise"].firstMatch.tap()
+    let photo = app.descendants(matching: .any).matching(identifier: "exercise-photo").firstMatch
+    XCTAssertTrue(photo.waitForExistence(timeout: 10))
+    snapshot("36-PhotoPicker")
   }
   @MainActor
   func testPickExercise() {
@@ -73,6 +77,16 @@ final class NavigationTests: XCTestCase {
     muscles.tap()
     XCTAssertTrue(app.navigationBars["Muscles Worked"].waitForExistence(timeout: 10))
     snapshot("29-Anatomy")
+    let back = app.buttons["enlarge-Back"].firstMatch
+    XCTAssertTrue(back.waitForExistence(timeout: 10))
+    back.tap()
+    let zoom = app.buttons["anatomy-zoom"].firstMatch
+    XCTAssertTrue(zoom.waitForExistence(timeout: 10))
+    snapshot("34-Back")
+    zoom.tap()
+    snapshot("35-Zoom")
+    app.buttons["anatomy-done"].firstMatch.tap()
+    XCTAssertTrue(back.waitForExistence(timeout: 10))
     app.buttons["Close"].firstMatch.tap()
     app.buttons["finish-workout"].firstMatch.tap()
     let save = app.buttons["Save Workout"].firstMatch
@@ -114,6 +128,9 @@ final class NavigationTests: XCTestCase {
     XCTAssertTrue(slider.waitForExistence(timeout: 10))
     XCTAssertFalse(app.buttons["effort-9.5"].exists)
     slider.adjust(toNormalizedSliderPosition: 0.84)
+    let displayed = app.staticTexts["effort-value"].firstMatch
+    XCTAssertTrue(displayed.waitForExistence(timeout: 10))
+    XCTAssertNotEqual(displayed.label, "—")
     snapshot("13-Effort")
     app.buttons["effort-save"].tap()
     XCTAssertTrue(effort.waitForExistence(timeout: 10))
@@ -176,7 +193,10 @@ final class NavigationTests: XCTestCase {
     next.tap()
     let porcelain = app.buttons["theme-porcelain"].firstMatch
     XCTAssertTrue(porcelain.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.buttons["theme-setline"].firstMatch.isSelected)
+    snapshot("37-Original")
     porcelain.tap()
+    XCTAssertTrue(porcelain.isSelected)
     snapshot("18-Colors")
     next.tap()
     let settings = app.buttons["open-settings"]
@@ -225,15 +245,15 @@ final class NavigationTests: XCTestCase {
       2025-02-08,Lower Day,Squat,135,lb,8,Quiet gym,Felt good,Brace
       """)
     app.buttons["review-history"].firstMatch.tap()
-    let dates = app.buttons["choose-dates"].firstMatch
-    XCTAssertTrue(dates.waitForExistence(timeout: 12))
-    dates.tap()
+    XCTAssertTrue(app.navigationBars["Review Import"].waitForExistence(timeout: 12))
     let lower = app.buttons["select-history-Lower Day"].firstMatch
     XCTAssertTrue(lower.waitForExistence(timeout: 10))
     lower.tap()
     let details = app.descendants(matching: .any).matching(identifier: "history-details-Upper Day")
       .firstMatch
-    if details.exists && details.isHittable { details.tap() }
+    XCTAssertTrue(details.waitForExistence(timeout: 10))
+    details.tap()
+    XCTAssertTrue(app.buttons["save-dates"].firstMatch.waitForExistence(timeout: 10))
     snapshot("31-Dates")
     app.buttons["save-dates"].firstMatch.tap()
     let apply = app.buttons["apply-import"].firstMatch
@@ -251,6 +271,37 @@ final class NavigationTests: XCTestCase {
     saved.tap()
     XCTAssertTrue(app.navigationBars["Upper Day"].waitForExistence(timeout: 10))
     snapshot("33-History")
+  }
+  @MainActor
+  func testDifferentLoadsAndMultiplePins() {
+    let app = launch(
+      importing: """
+        Date,Time,Duration minutes,Workout,Exercise,Weight,Unit,Reps,RPE,Pinned note,Exercise note,Workout note
+        2026-03-14,18:30,48,Upper Day,Flat Barbell Bench Press,115,lb,10,7,Pause at the bottom.,,Evening session
+        2026-03-14,18:30,48,Upper Day,Flat Barbell Bench Press,125,lb,8,8,Keep feet planted.,,
+        2026-03-14,18:30,48,Upper Day,Flat Barbell Bench Press,135,lb,6,9.5,,Last rep was slow.,
+        2026-03-14,18:30,48,Upper Day,Chest-Supported Dumbbell Row,35,lb,12,7,,,
+        2026-03-14,18:30,48,Upper Day,Chest-Supported Dumbbell Row,40,lb,10,8,,,
+        2026-03-14,18:30,48,Upper Day,Chest-Supported Dumbbell Row,45,lb,8,8.5,,,
+        """)
+    XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 25))
+    app.tabBars.buttons["Profile"].tap()
+    let saved = app.descendants(matching: .any).matching(identifier: "session-Upper Day").firstMatch
+    XCTAssertTrue(saved.waitForExistence(timeout: 10))
+    saved.tap()
+    XCTAssertTrue(app.navigationBars["Upper Day"].waitForExistence(timeout: 10))
+    XCTAssertTrue(
+      app.staticTexts["Chest-Supported Dumbbell Row"].firstMatch.waitForExistence(timeout: 10))
+    snapshot("38-Weights")
+    app.tabBars.buttons["Routines"].tap()
+    let start = app.buttons["start-Upper Day"].firstMatch
+    XCTAssertTrue(start.waitForExistence(timeout: 10))
+    start.tap()
+    let pins = app.descendants(matching: .any).matching(identifier: "note-box-pinned")
+    XCTAssertTrue(pins.firstMatch.waitForExistence(timeout: 10))
+    XCTAssertTrue(pins.count >= 2)
+    XCTAssertEqual(app.buttons["Select RPE"].firstMatch.value as? String, "7")
+    snapshot("39-Autofill")
   }
   @MainActor
   func testHistoryToNextRoutine() {
@@ -288,6 +339,8 @@ final class NavigationTests: XCTestCase {
     start.tap()
     let first = app.buttons["Select RPE"].firstMatch
     XCTAssertTrue(first.waitForExistence(timeout: 12))
+    XCTAssertEqual(first.value as? String, "7")
+    XCTAssertEqual(app.textFields["set-input-reps"].firstMatch.value as? String, "10")
     snapshot("24-Previous")
     let minimize = app.buttons["Minimize"].firstMatch
     XCTAssertTrue(minimize.waitForExistence(timeout: 10))

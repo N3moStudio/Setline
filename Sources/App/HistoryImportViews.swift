@@ -16,7 +16,7 @@ struct PasteWorkoutHistory: View {
       Form {
         Section {
           Text(
-            "In the chat where you logged your workouts, paste this prompt and tell ChatGPT which dates to include."
+            "Paste this prompt in your workout chat and ask for the dates you want."
           )
           Button {
             UIPasteboard.general.string = ChatHistory.prompt
@@ -49,7 +49,7 @@ struct PasteWorkoutHistory: View {
           Text("Paste workouts")
         } footer: {
           Text(
-            "Setline reads this on your iPhone. You can choose the workouts, check notes and change dates before saving."
+            "You can check dates and notes before saving."
           )
         }.listRowBackground(palette.surface)
       }.pageSurface().navigationTitle("Paste Workout History").navigationBarTitleDisplayMode(
@@ -85,7 +85,7 @@ struct PasteWorkoutHistory: View {
         }.value
         guard !pack.workouts.isEmpty else {
           throw TransferError(
-            "Include a date and the sets you completed. Use Choose File for a library or routine.")
+            "Include a date and the sets you completed. Use Import File for a library or routine.")
         }
         accept(pack)
         dismiss()
@@ -97,102 +97,111 @@ struct PasteWorkoutHistory: View {
 struct WorkoutDateReview: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.palette) private var palette
-  let workouts: [Session]
-  let confirm: (HistorySelection) -> Void
-  @State private var draft: HistorySelection
-
-  init(
-    workouts: [Session], initial: HistorySelection, confirm: @escaping (HistorySelection) -> Void
-  ) {
-    self.workouts = workouts.sorted { $0.start > $1.start }
-    self.confirm = confirm
-    _draft = State(initialValue: initial)
-  }
+  let workout: Session
+  @State var start: Date
+  let confirm: (Date) -> Void
 
   var body: some View {
     NavigationStack {
-      List {
-        Section {
-          Button(draft.excluded.isEmpty ? "Deselect All" : "Select All") {
-            draft.excluded = draft.excluded.isEmpty ? Set(workouts.map(\.id)) : []
-          }
-        } header: {
-          Text("\(workouts.count - draft.excluded.count) of \(workouts.count) selected")
-        } footer: {
-          Text(
-            "Tap a date to change it. Times are local. Dates without a time use noon and a missing duration adds no training minutes. Choosing a subset imports only those workouts and their exercises."
+      ScrollView {
+        VStack(alignment: .leading, spacing: 16) {
+          DatePicker(
+            "Date & time", selection: $start, displayedComponents: [.date, .hourAndMinute]
           )
-        }.listRowBackground(palette.surface)
-        ForEach(workouts) { workout in
-          Section {
-            let included = !draft.excluded.contains(workout.id)
-            Button {
-              if included {
-                draft.excluded.insert(workout.id)
-              } else {
-                draft.excluded.remove(workout.id)
+          .datePickerStyle(.compact).card()
+          if let note = workout.note?.nonBlank {
+            Label(note, systemImage: "note.text").accessibilityLabel("Workout note, " + note)
+          }
+          ForEach(workout.blocks) { block in
+            VStack(alignment: .leading, spacing: 10) {
+              MovementLabel(exercise: block.exercise)
+              LoggedSets(block: block, unit: workout.loggedUnit ?? .kg)
+              ForEach(block.note?.items ?? []) { item in
+                Label(item.text, systemImage: "doc").accessibilityLabel(
+                  "Exercise note, " + item.text)
               }
-            } label: {
-              HStack(spacing: 12) {
-                Image(systemName: included ? "checkmark.circle.fill" : "circle")
-                  .font(.title3).foregroundStyle(included ? palette.accent : palette.muted)
-                Text(workout.name).font(.headline).foregroundStyle(palette.text)
-                Spacer()
-              }.frame(minHeight: 36).contentShape(Rectangle())
-            }.accessibilityAddTraits(included ? .isSelected : [])
-              .accessibilityIdentifier("select-history-" + workout.name)
-            DatePicker(
-              "Date",
-              selection: Binding(
-                get: { draft.starts[workout.id] ?? workout.start },
-                set: { draft.starts[workout.id] = $0 }
-              ), displayedComponents: [.date, .hourAndMinute])
-            DisclosureGroup {
-              HistoryNotePreview(workout: workout)
-            } label: {
-              Text("\(workout.completed) sets · Review notes")
-                .foregroundStyle(palette.muted)
-            }.accessibilityIdentifier("history-details-" + workout.name)
-          }.listRowBackground(palette.surface)
-        }
-      }.pageSurface().navigationTitle("Workouts & Dates").navigationBarTitleDisplayMode(.inline)
+              ForEach(block.pinnedAtFinish?.items ?? []) { item in
+                Label(item.text, systemImage: "pin").accessibilityLabel("Pinned note, " + item.text)
+              }
+            }.card()
+          }
+        }.padding()
+      }.pageSurface().navigationTitle(workout.name).navigationBarTitleDisplayMode(.inline)
         .toolbar {
           ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
           ToolbarItem(placement: .confirmationAction) {
             Button("Done") {
-              confirm(draft)
+              confirm(start)
               dismiss()
-            }
-            .disabled(draft.excluded.count == workouts.count)
-            .accessibilityIdentifier("save-dates")
+            }.accessibilityIdentifier("save-dates")
           }
         }
     }
   }
 }
 
-private struct HistoryNotePreview: View {
-  let workout: Session
+struct WorkoutChoices: View {
   @Environment(\.palette) private var palette
+  let workouts: [Session]
+  @Binding var selection: HistorySelection
+  @State private var inspecting: Session?
   var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
-      if let note = workout.note?.nonBlank {
-        Label(note, systemImage: "note.text").accessibilityLabel("Workout note, " + note)
+    Section {
+      ForEach(workouts) { workout in
+        let included = !selection.excluded.contains(workout.id)
+        HStack(spacing: 6) {
+          Button {
+            if included {
+              selection.excluded.insert(workout.id)
+            } else {
+              selection.excluded.remove(workout.id)
+            }
+          } label: {
+            Image(systemName: included ? "checkmark.circle.fill" : "circle")
+              .font(.title2).foregroundStyle(included ? palette.accent : palette.muted)
+              .frame(width: 44, height: 48).contentShape(Rectangle())
+          }.buttonStyle(.plain).accessibilityLabel("Include " + workout.name)
+            .accessibilityAddTraits(included ? .isSelected : [])
+            .accessibilityIdentifier("select-history-" + workout.name)
+          Button {
+            inspecting = workout
+          } label: {
+            HStack {
+              VStack(alignment: .leading, spacing: 6) {
+                Text(workout.name).font(.headline)
+                  .foregroundStyle(included ? palette.text : palette.muted)
+                let date = selection.starts[workout.id] ?? workout.start
+                let count = workout.completed
+                Text(
+                  date.formatted(date: .abbreviated, time: .omitted)
+                    + "  ·  \(count) " + (count == 1 ? "set" : "sets")
+                )
+                .font(.subheadline).foregroundStyle(palette.muted)
+              }
+              Spacer()
+              Image(systemName: "chevron.right").font(.caption).foregroundStyle(palette.muted)
+            }.multilineTextAlignment(.leading).contentShape(Rectangle()).padding(.vertical, 10)
+          }.buttonStyle(.plain).accessibilityHint("Review sets and notes or change the date")
+            .accessibilityIdentifier("history-details-" + workout.name)
+        }.listRowInsets(EdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 18))
       }
-      ForEach(workout.blocks) { block in
-        Divider()
-        Text(block.exercise.name).font(.subheadline.bold())
-        ForEach(block.sets) { entry in
-          Text(entry.summary(workout.loggedUnit ?? .kg)).monospacedDigit().foregroundStyle(
-            palette.muted)
+    } header: {
+      HStack {
+        Text("\(workouts.count - selection.excluded.count) of \(workouts.count) selected")
+        Spacer()
+        if workouts.count > 1 {
+          Button(selection.excluded.isEmpty ? "Deselect All" : "Select All") {
+            selection.excluded = selection.excluded.isEmpty ? Set(workouts.map(\.id)) : []
+          }.foregroundStyle(palette.accent)
         }
-        ForEach(block.note?.items ?? []) { item in
-          Label(item.text, systemImage: "doc").accessibilityLabel("Exercise note, " + item.text)
-        }
-        ForEach(block.pinnedAtFinish?.items ?? []) { item in
-          Label(item.text, systemImage: "pin").accessibilityLabel("Pinned note, " + item.text)
+      }.textCase(nil).font(.subheadline.weight(.medium)).frame(minHeight: 44)
+    } footer: {
+      Text("Tap a workout to check sets, notes or dates.")
+    }.listRowBackground(palette.surface)
+      .sheet(item: $inspecting) { item in
+        WorkoutDateReview(workout: item, start: selection.starts[item.id] ?? item.start) { date in
+          selection.starts[item.id] = date
         }
       }
-    }.font(.subheadline).padding(.vertical, 6)
   }
 }

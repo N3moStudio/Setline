@@ -88,7 +88,7 @@ final class WorkflowTests: XCTestCase {
     log.addSet(to: block.id)
     let new = try XCTUnwrap(log.current?.blocks.first?.sets.last)
     XCTAssertEqual(new.reps, 9)
-    XCTAssertNil(new.rpe)
+    XCTAssertEqual(new.rpe, 7)
     XCTAssertFalse(new.done)
     XCTAssertTrue(row.matches("biceps ring"))
   }

@@ -1,15 +1,22 @@
+import PhotosUI
 import SwiftUI
 
 struct Art: View {
+  @Environment(Store.self) private var store
   let exercise: Exercise
   var size: CGFloat = 44
+  var original = false
+  var neutral = false
   var body: some View {
     let path = "Art/" + (exercise.artwork ?? exercise.id) + ".png"
     Group {
-      if let file = Bundle.main.resourceURL?.appendingPathComponent(path),
+      if !original, let photo = store.exercisePhoto(exercise) {
+        Image(uiImage: photo).resizable().scaledToFill()
+      } else if let file = Bundle.main.resourceURL?.appendingPathComponent(path),
         let image = UIImage(contentsOfFile: file.path)
       {
         Image(uiImage: image).resizable().scaledToFit()
+          .saturation(neutral ? 0 : 1).contrast(neutral ? 1.28 : 1)
       } else {
         Image(systemName: "dumbbell.fill").frame(width: size, height: size).background(
           .blue.opacity(0.25), in: Circle())
@@ -183,6 +190,41 @@ struct EditExercise: View {
   @Environment(\.dismiss) var dismiss
   @State var item: Exercise
   var saved: ((Exercise) -> Void)?
+  @State private var picked: PhotosPickerItem?
+  @State private var draft: Data?
+  @State private var changed = false
+  @State private var loading = false
+  @State private var issue: String?
+  private var photo: UIImage? {
+    changed ? draft.flatMap { UIImage(data: $0) } : store.exercisePhoto(item)
+  }
+  private func clearPhoto() {
+    picked = nil
+    draft = nil
+    changed = true
+    issue = nil
+  }
+  private var photoChooser: some View {
+    HStack(spacing: 18) {
+      if let photo {
+        Image(uiImage: photo).resizable().scaledToFill()
+          .frame(width: 72, height: 72).clipShape(Circle())
+      } else {
+        Art(exercise: item, size: 72, original: true)
+      }
+      VStack(alignment: .leading, spacing: 4) {
+        PhotosPicker(selection: $picked, matching: .images) {
+          Label(photo == nil ? "Choose Photo" : "Change Photo", systemImage: "photo")
+            .frame(minHeight: 44)
+        }.accessibilityIdentifier("exercise-photo").disabled(loading)
+        if loading { ProgressView() }
+        if photo != nil {
+          Button("Remove Photo", role: .destructive) { clearPhoto() }
+            .disabled(loading).frame(minHeight: 44)
+        }
+      }
+    }.buttonStyle(.borderless)
+  }
   var body: some View {
     NavigationStack {
       let options = store.base
@@ -228,16 +270,26 @@ struct EditExercise: View {
             ForEach(Metric.allCases) { Text($0.title).tag($0) }
           }
         }.listRowBackground(palette.surface)
+        Section {
+          photoChooser
+        } header: {
+          Text("Exercise photo")
+        } footer: {
+          Text("Photos stay on this iPhone. Choose an illustration below to switch back.")
+        }.listRowBackground(palette.surface)
         Section("Illustration") {
+          let usingPhoto = photo != nil
           let choices = options.filter { $0.category == item.category }
           LazyVGrid(columns: [GridItem(.adaptive(minimum: 54))]) {
             ForEach(choices) { choice in
               Button {
+                clearPhoto()
                 item.artwork = choice.id
               } label: {
-                Art(exercise: choice).padding(4).overlay(
+                Art(exercise: choice, original: true).padding(4).overlay(
                   Circle().stroke(
-                    (item.artwork ?? item.id) == choice.id ? palette.accent : .clear, lineWidth: 2))
+                    !usingPhoto && (item.artwork ?? item.id) == choice.id ? palette.accent : .clear,
+                    lineWidth: 2))
               }.buttonStyle(.plain).accessibilityLabel(choice.name)
             }
           }
@@ -261,11 +313,44 @@ struct EditExercise: View {
                     $0.category == item.category && $0.equipment == item.equipment
                   })?.id ?? options.first(where: { $0.category == item.category })?.id
               }
-              store.log.saveExercise(item)
-              saved?(item)
-              dismiss()
-            }.disabled(title.isEmpty || taken)
+              do {
+                try store.saveExercise(item, photo: draft, changed: changed)
+                saved?(item)
+                dismiss()
+              } catch { issue = error.localizedDescription }
+            }.disabled(title.isEmpty || taken || loading)
           }
+        }
+        .task(id: picked) {
+          guard let picked else {
+            loading = false
+            return
+          }
+          loading = true
+          defer { if !Task.isCancelled { loading = false } }
+          guard let bytes = try? await picked.loadTransferable(type: Data.self),
+            let image = UIImage(data: bytes),
+            let thumb = await image.byPreparingThumbnail(ofSize: CGSize(width: 768, height: 768)),
+            let jpeg = thumb.jpegData(compressionQuality: 0.87)
+          else {
+            if !Task.isCancelled {
+              issue = "Choose a different photo."
+              self.picked = nil
+            }
+            return
+          }
+          guard !Task.isCancelled else { return }
+          draft = jpeg
+          changed = true
+          issue = nil
+        }
+        .alert(
+          "Exercise photo",
+          isPresented: Binding(get: { issue != nil }, set: { if !$0 { issue = nil } })
+        ) {
+          Button("OK") { issue = nil }
+        } message: {
+          Text(issue ?? "")
         }
     }
   }
@@ -277,6 +362,7 @@ struct ExerciseDetails: View {
   var item: Exercise
   @State private var edit = false
   @State private var rest = false
+  @State private var largeImage = false
   var body: some View {
     let ex = store.exercise(item)
     let stats = store.log.weightStats(item.id)
@@ -287,7 +373,23 @@ struct ExerciseDetails: View {
       ScrollView {
         VStack(alignment: .leading, spacing: 17) {
           HStack {
-            Art(exercise: ex, size: 58)
+            Button {
+              largeImage = true
+            } label: {
+              Art(exercise: ex, size: 66)
+            }.buttonStyle(.plain).accessibilityLabel("Enlarge exercise picture")
+              .sheet(isPresented: $largeImage) {
+                NavigationStack {
+                  Group {
+                    if let photo = store.exercisePhoto(ex) {
+                      Image(uiImage: photo).resizable().scaledToFit()
+                    } else {
+                      Art(exercise: ex, size: 280)
+                    }
+                  }.navigationTitle(ex.name).navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Close() } }
+                }.presentationDetents([.medium, .large])
+              }
             VStack(alignment: .leading) {
               Text(ex.name).font(.title3.bold())
               Text(ex.category + " · " + ex.target).font(.subheadline).foregroundStyle(
@@ -310,19 +412,22 @@ struct ExerciseDetails: View {
           Text("Pinned Exercise Notes").font(.headline)
           SavedNoteFields(location: .pinned(exercise: ex.id))
           Text("Defaults").font(.headline)
-          VStack {
-            LabeledContent("Track", value: ex.metric.title)
+          VStack(spacing: 0) {
+            detailRow("Track", ex.metric.title)
             Divider()
-            LabeledContent("Equipment", value: ex.equipment)
+            detailRow("Equipment", ex.equipment)
             if let others = ex.secondary, !others.isEmpty {
-              LabeledContent("Other muscles", value: others.joined(separator: ", "))
+              Divider()
+              detailRow("Other muscles", others.joined(separator: ", "))
             }
+            Divider()
             Button {
               rest = true
             } label: {
-              LabeledContent("Rest timer", value: clock(store.log.rest(for: ex)))
-            }
-          }.card(palette.raised)
+              let seconds = store.log.rest(for: ex)
+              detailRow("Rest timer", seconds == 0 ? "Off" : clock(seconds), editable: true)
+            }.buttonStyle(.plain)
+          }.padding(.horizontal, 14).padding(.vertical, 2).card(palette.raised, padding: 2)
           NavigationLink {
             TransferView(singleExercise: ex)
           } label: {
@@ -347,12 +452,31 @@ struct ExerciseDetails: View {
         .toolbar {
           ToolbarItem(placement: .cancellationAction) { Close() }
           ToolbarItem(placement: .primaryAction) {
-            Button("Edit", systemImage: "pencil") { edit = true }
+            Button("Edit", systemImage: "pencil") { edit = true }.accessibilityIdentifier(
+              "edit-exercise")
           }
         }.sheet(isPresented: $rest) { ExerciseRest(exercise: ex) }.sheet(isPresented: $edit) {
           EditExercise(item: ex)
         }
     }
+  }
+  private func detailRow(_ name: String, _ value: String, editable: Bool = false) -> some View {
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: 16) {
+        Text(name).foregroundStyle(palette.muted).fixedSize()
+        Spacer(minLength: 0)
+        Text(value).fixedSize()
+        if editable {
+          Image(systemName: "chevron.right").font(.footnote).foregroundStyle(palette.muted)
+        }
+      }
+      VStack(alignment: .leading, spacing: 6) {
+        Text(name).font(.subheadline).foregroundStyle(palette.muted)
+        Text(value).fixedSize(horizontal: false, vertical: true)
+      }
+    }.padding(.vertical, 9)
+      .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle())
+      .accessibilityElement(children: .combine)
   }
 }
 #Preview { Library().environment(Store(preview: true)).preferredColorScheme(.dark) }
