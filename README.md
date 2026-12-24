@@ -18,6 +18,8 @@ The repository includes compiled exercise artwork and the library JSON. The iPho
 
 - Start Upper Day or Full Body A, edit set targets and exercise order, or choose from 37 customizable sample sessions. These are single-session examples with no automatic weekly progression. Save a finished workout as a routine or schedule a routine from Calendar.
 - Browse 507 illustrated movements by name, muscle, equipment, category or alias. Add an exercise or edit its name, illustration, notes and tracking defaults. Try searching for RDL.
+- In **Exercises → Filters → With video**, open a movement and tap **Watch form**. The 94 bundled offline videos play at full or half speed. The exercise list and playback preview use frames extracted from their own videos. Other movements retain their original illustrations.
+- Select **Add Form Video** or **Use My Video** on any exercise, including custom ones. Setline stores the movie and a frame from it together on the iPhone, separate from journal exports. Removing the personal clip restores the bundled demo if available.
 - Track reps, weight and reps, time, distance and time, weight and distance, or weight and time. Set separate warm-up and working rest durations. Tap a set number to adjust values, mark it as a warm-up or remove it. For timed sets, enter a target or start with a blank field to count up. Check off a completed set and use Finish to save.
 - Matching working sets autofill from the last session, including weight, reps and RPE. The fields stay editable until checked. Warm-ups and incomplete sets don’t count. Routines keep their planned set count. Quick workouts start with up to three matching sets and **Add Set** recalls the next one. Turn off **Settings → Workouts → Autofill previous sets** to start with the original plan or empty fields. Tap a previous result to copy it manually.
 - Tap the muscle figures in a workout, then tap either figure for a larger view. Switch between Front and Back, pinch to zoom and drag to pan.
@@ -108,3 +110,10 @@ The original concept images in Design predate the current three tabs. Those mock
 ## Presentation credits
 
 Theme palettes, interface sizing and onboarding presentation are based on Elsepin by N3mo Studio. The [MIT notice](Resources/Credits/Elsepin-MIT.txt) and [Elsepin Source License](Resources/Credits/Elsepin-Source-License.txt) are bundled under Settings → Credits. The latter includes a restriction on paid distribution of covered additions.
+
+
+## Form video credits
+
+See [the media credits](Resources/Studio/CREDITS.txt) and [the per-exercise metadata](Resources/Studio/index.json) for creators, original footage, license links, changes and the frame chosen for each thumbnail. The media licenses apply to the videos and derived JPEGs. The appearance of U.S. Department of War (DoW) visual information does not imply or constitute DoW endorsement.
+
+Use `python3 Tools/check.py` to check the catalog, unique file pairs and hashes. With FFmpeg 7.1.5, run `python3 Tools/check_frames.py` to decode each recorded zero-based frame from its final MP4 and compare the JPEG bytes. Encoders in other versions can produce different JPEG bytes.

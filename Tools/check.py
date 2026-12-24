@@ -51,3 +51,26 @@ for item in scheme.iter("BuildableReference"):
 print(
     f"{len(data)} display names • {len(icons)} distinct icons • {len(set(e['equipment'] for e in data))} equipment and setting filters"
 )
+
+studio = assets / "Studio"
+assert "Resources/Studio" in project
+clips = json.loads((studio / "index.json").read_text())
+by_id = {exercise["id"]: exercise for exercise in data}
+ids = {clip["id"] for clip in clips}
+assert len(ids) == len(clips) and "flat-barbell-bench-press" in ids
+for extension, field in (("jpg", "posterSHA256"), ("mp4", "videoSHA256")):
+    assert {path.stem for path in studio.glob(f"*.{extension}")} == ids
+    assert len({clip[field] for clip in clips}) == len(ids)
+    for clip in clips:
+        path = studio / (clip["id"] + "." + extension)
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == clip[field], path
+for clip in clips:
+    key = clip["id"]
+    for field in ("name", "equipment"):
+        assert by_id[key][field] == clip[field], key
+    assert 0 <= clip["frame"] < clip["frames"] and clip["duration"] > 0, key
+    assert clip["author"] and clip["title"] and clip["license"], key
+    assert all(clip[field].startswith("https://") for field in ("source", "terms"))
+    if "dvidshub.net" in clip["source"]:
+        assert "endorsement" in clip["notice"]
+print(f"{len(ids)} unique video and frame pairs • {len(data) - len(ids)} illustration-only exercises")

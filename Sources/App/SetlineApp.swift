@@ -125,6 +125,7 @@ final class Store {
   var avatar: Data?
   private(set) var base = [Exercise]()
   let directory: URL
+  let forms: FormLibrary
   private var canSave: Bool
   var log = Journal() {
     didSet {
@@ -162,6 +163,8 @@ final class Store {
       }
     #endif
     directory = URL.applicationSupportDirectory.appendingPathComponent(folder, isDirectory: true)
+    forms = FormLibrary(
+      directory: directory.appendingPathComponent("FormVideos", isDirectory: true))
     canSave = !preview
     do {
       guard let url = Bundle.main.url(forResource: "catalog", withExtension: "json") else {

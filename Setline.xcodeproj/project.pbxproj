@@ -17,7 +17,9 @@
 		CFD3434CE9C06AD99311721B /* InlineNotes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/InlineNotes.swift"; sourceTree = "<group>"; };
 		CA71A1420DD5AC7485211DAB /* InlineNotes.swift in build */ = {isa = PBXBuildFile; fileRef = CFD3434CE9C06AD99311721B; };
 		4116EE27E03230A284A1C390 /* Library.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/Library.swift"; sourceTree = "<group>"; };
+		71B8FBD361D9D32539EA6840 /* FormVideo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/FormVideo.swift"; sourceTree = "<group>"; };
 		B9E8840E8B7BA6C07CF2FE8E /* Library.swift in build */ = {isa = PBXBuildFile; fileRef = 4116EE27E03230A284A1C390; };
+		8021435F42A9C02FB4010805 /* FormVideo.swift in build */ = {isa = PBXBuildFile; fileRef = 71B8FBD361D9D32539EA6840; };
 		8B35F57C6494B14DCA113066 /* MuscleMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/MuscleMap.swift"; sourceTree = "<group>"; };
 		C662CC823905964D19624F65 /* MuscleMap.swift in build */ = {isa = PBXBuildFile; fileRef = 8B35F57C6494B14DCA113066; };
 		3BFBD6F84FC13C7A5D6D4682 /* Preferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/Preferences.swift"; sourceTree = "<group>"; };
@@ -71,7 +73,9 @@
 		EFB40728F97CFAC4767A2A0C /* catalog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "Resources/catalog.json"; sourceTree = "<group>"; };
 		1CE0A87145CCA30FAC07E4E3 /* catalog.json in build */ = {isa = PBXBuildFile; fileRef = EFB40728F97CFAC4767A2A0C; };
 		75DF3579C73089E317E5BF91 /* Art */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "Resources/Art"; sourceTree = "<group>"; };
+		FC94C52E5BD02D84AAA7D735 /* Studio */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "Resources/Studio"; sourceTree = "<group>"; };
 		73F2C4AD6C0B7F19FE0DD69C /* Art in build */ = {isa = PBXBuildFile; fileRef = 75DF3579C73089E317E5BF91; };
+		5CA68A0E4CCC0280243E3A18 /* Studio in build */ = {isa = PBXBuildFile; fileRef = FC94C52E5BD02D84AAA7D735; };
 		2A6B24AD287220345E96EB80 /* Credits */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "Resources/Credits"; sourceTree = "<group>"; };
 		D89820F723EABF3C1B07F0BC /* Credits in build */ = {isa = PBXBuildFile; fileRef = 2A6B24AD287220345E96EB80; };
 		795A02A63DC9C1E86758E98F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Resources/Assets.xcassets"; sourceTree = "<group>"; };
@@ -89,6 +93,7 @@
 				F195ED9A911EB3852E243A95,
 				CFD3434CE9C06AD99311721B,
 				4116EE27E03230A284A1C390,
+				71B8FBD361D9D32539EA6840,
 				8B35F57C6494B14DCA113066,
 				3BFBD6F84FC13C7A5D6D4682,
 				4C0E907EC3E846C23C43D5A0,
@@ -116,6 +121,7 @@
 				8935AF50A5613FE40F742553,
 				EFB40728F97CFAC4767A2A0C,
 				75DF3579C73089E317E5BF91,
+				FC94C52E5BD02D84AAA7D735,
 				2A6B24AD287220345E96EB80,
 				795A02A63DC9C1E86758E98F,
 				1B0BBDD897D04839A4E40C87,
@@ -129,6 +135,7 @@
 				7744A3218E3879D37D92FA74,
 				CA71A1420DD5AC7485211DAB,
 				B9E8840E8B7BA6C07CF2FE8E,
+				8021435F42A9C02FB4010805,
 				C662CC823905964D19624F65,
 				69B3BE7ABDCD641147736CA3,
 				39FBC822033207F7CE195078,
@@ -160,6 +167,7 @@
 		E89B30AA1DC30A6AD8C34610 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
 				1CE0A87145CCA30FAC07E4E3,
 				73F2C4AD6C0B7F19FE0DD69C,
+				5CA68A0E4CCC0280243E3A18,
 				D89820F723EABF3C1B07F0BC,
 				2575ECEAE1E8E0199F4DBB66,
 			); runOnlyForDeploymentPostprocessing = 0; };
@@ -193,8 +201,8 @@
 				PRODUCT_BUNDLE_IDENTIFIER = studio.n3mo.setline;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
-				MARKETING_VERSION = 0.3.0;
-				CURRENT_PROJECT_VERSION = 3;
+				MARKETING_VERSION = 0.4.0;
+				CURRENT_PROJECT_VERSION = 4;
 				CODE_SIGN_STYLE = Automatic;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -211,8 +219,8 @@
 				PRODUCT_BUNDLE_IDENTIFIER = studio.n3mo.setline;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
-				MARKETING_VERSION = 0.3.0;
-				CURRENT_PROJECT_VERSION = 3;
+				MARKETING_VERSION = 0.4.0;
+				CURRENT_PROJECT_VERSION = 4;
 				CODE_SIGN_STYLE = Automatic;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				GENERATE_INFOPLIST_FILE = YES;

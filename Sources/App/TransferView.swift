@@ -36,6 +36,7 @@ struct TransferView: View {
   @State private var pasting = false
   @State private var pastedText = ""
   @State private var selection = HistorySelection()
+  @State private var inspecting: Session?
   @State private var reading = false
   @State private var package: SetlinePack?
   @State private var preview: ImportPlan?
@@ -150,6 +151,11 @@ struct TransferView: View {
     ) { result in
       if case let .failure(error) = result { notice = error.localizedDescription }
     }
+    .sheet(item: $inspecting) { item in
+      WorkoutDateReview(workout: item, start: selection.starts[item.id] ?? item.start) { date in
+        selection.starts[item.id] = date
+      }
+    }
     .sheet(isPresented: $report) { ReportView(workouts: store.log.history) }
     .sheet(isPresented: $pasting) {
       PasteWorkoutHistory(text: $pastedText) { accept($0) }
@@ -174,7 +180,7 @@ struct TransferView: View {
   @ViewBuilder private func review(_ pack: SetlinePack) -> some View {
     let history = !pack.workouts.isEmpty
     if history {
-      WorkoutChoices(workouts: pack.workouts, selection: $selection)
+      WorkoutChoices(workouts: pack.workouts, selection: $selection, inspecting: $inspecting)
     }
     if !pack.cues.isEmpty
       || pack.workouts.contains(where: {

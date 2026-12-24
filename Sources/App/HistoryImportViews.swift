@@ -144,7 +144,7 @@ struct WorkoutChoices: View {
   @Environment(\.palette) private var palette
   let workouts: [Session]
   @Binding var selection: HistorySelection
-  @State private var inspecting: Session?
+  @Binding var inspecting: Session?
   var body: some View {
     Section {
       ForEach(workouts) { workout in
@@ -198,10 +198,5 @@ struct WorkoutChoices: View {
     } footer: {
       Text("Tap a workout to check sets, notes or dates.")
     }.listRowBackground(palette.surface)
-      .sheet(item: $inspecting) { item in
-        WorkoutDateReview(workout: item, start: selection.starts[item.id] ?? item.start) { date in
-          selection.starts[item.id] = date
-        }
-      }
   }
 }

@@ -40,6 +40,19 @@ final class NavigationTests: XCTestCase {
     bench.tap()
     XCTAssertTrue(app.navigationBars["Exercise Details"].waitForExistence(timeout: 10))
     snapshot("04-Details")
+    let play = app.buttons["play-form"].firstMatch
+    XCTAssertTrue(play.waitForExistence(timeout: 8))
+    play.tap()
+    let half = app.buttons["form-slow"].firstMatch
+    XCTAssertTrue(half.waitForExistence(timeout: 8))
+    let ready = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "enabled == true"), object: half)
+    XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed)
+    half.tap()
+    XCTAssertTrue(half.isSelected)
+    snapshot("40-FormVideo")
+    app.buttons["close-form"].firstMatch.tap()
+    XCTAssertTrue(app.navigationBars["Exercise Details"].waitForExistence(timeout: 10))
     app.buttons["edit-exercise"].firstMatch.tap()
     let photo = app.descendants(matching: .any).matching(identifier: "exercise-photo").firstMatch
     XCTAssertTrue(photo.waitForExistence(timeout: 10))
@@ -249,8 +262,7 @@ final class NavigationTests: XCTestCase {
     let lower = app.buttons["select-history-Lower Day"].firstMatch
     XCTAssertTrue(lower.waitForExistence(timeout: 10))
     lower.tap()
-    let details = app.descendants(matching: .any).matching(identifier: "history-details-Upper Day")
-      .firstMatch
+    let details = app.buttons["history-details-Upper Day"].firstMatch
     XCTAssertTrue(details.waitForExistence(timeout: 10))
     details.tap()
     XCTAssertTrue(app.buttons["save-dates"].firstMatch.waitForExistence(timeout: 10))

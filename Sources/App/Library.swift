@@ -7,9 +7,33 @@ struct Art: View {
   var size: CGFloat = 44
   var original = false
   var neutral = false
+  var showVideo = false
   var body: some View {
+    if !original, showVideo || store.log.exercisePhotos?[exercise.id] == nil,
+      let clip = store.forms.clip(for: exercise),
+      showVideo || exercise.artwork == nil || clip.credit == nil,
+      let image = clip.thumbnail()
+    {
+      if size <= 38 {
+        Image(uiImage: image).resizable().scaledToFill()
+          .frame(width: size, height: size).clipShape(Circle()).accessibilityHidden(true)
+      } else {
+        Image(uiImage: image).resizable().scaledToFit()
+          .frame(width: size * 1.6, height: size).background(Color.black)
+          .clipShape(RoundedRectangle(cornerRadius: size * 0.23))
+          .overlay(alignment: .bottomTrailing) {
+            Image(systemName: "play.fill").font(.system(size: 8))
+              .foregroundStyle(.white).frame(width: 16, height: 16)
+              .background(.black.opacity(0.7), in: Circle()).padding(3)
+          }.accessibilityHidden(true)
+      }
+    } else {
+      picture
+    }
+  }
+  private var picture: some View {
     let path = "Art/" + (exercise.artwork ?? exercise.id) + ".png"
-    Group {
+    return Group {
       if !original, let photo = store.exercisePhoto(exercise) {
         Image(uiImage: photo).resizable().scaledToFill()
       } else if let file = Bundle.main.resourceURL?.appendingPathComponent(path),
@@ -28,9 +52,10 @@ struct MovementLabel: View {
   @Environment(\.palette) private var palette
   @Environment(\.n3moSize) var spacing
   let exercise: Exercise
+  var showVideo = false
   var body: some View {
     HStack(spacing: 12) {
-      Art(exercise: exercise)
+      Art(exercise: exercise, showVideo: showVideo)
       VStack(alignment: .leading, spacing: 2 + spacing.extraTextSpacing) {
         Text(exercise.name).font(.body.weight(.medium)).foregroundStyle(palette.text)
         Text(exercise.category + " · " + exercise.equipment).font(.footnote).foregroundStyle(
@@ -48,6 +73,7 @@ struct Library: View {
   @State private var group = "All"
   @State private var equipment = "All"
   @State private var target = "All"
+  @State private var withVideo = false
   @State private var muscleFilter = false
   @State private var equipmentFilter = false
   @State private var selected = [Exercise]()
@@ -66,9 +92,10 @@ struct Library: View {
       (group == "All" || $0.category == group) && (equipment == "All" || $0.equipment == equipment)
         && (target == "All" || $0.target == target || $0.secondary?.contains(target) == true)
         && (filter.isEmpty || $0.matches(filter))
+        && (!withVideo || store.forms.clip(for: $0) != nil)
     }
   }
-  var filtered: Bool { group != "All" || equipment != "All" || target != "All" }
+  var filtered: Bool { withVideo || group != "All" || equipment != "All" || target != "All" }
   var body: some View {
     NavigationStack {
       let found = results
@@ -87,6 +114,7 @@ struct Library: View {
             group = "All"
             equipment = "All"
             target = "All"
+            withVideo = false
           }
         }
         ForEach(found) { item in
@@ -101,7 +129,7 @@ struct Library: View {
               }
             } label: {
               HStack {
-                MovementLabel(exercise: item)
+                MovementLabel(exercise: item, showVideo: true)
                 Spacer()
                 if onAdd != nil {
                   Image(systemName: selected.contains(item) ? "checkmark.circle.fill" : "circle")
@@ -134,6 +162,7 @@ struct Library: View {
               systemImage: filtered
                 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease"
             ) {
+              Toggle("With video", systemImage: "play.rectangle", isOn: $withVideo)
               Picker("Category", selection: $group) {
                 ForEach(["All"] + Exercise.groups, id: \.self) { Text($0) }
               }.pickerStyle(.menu)
@@ -176,6 +205,7 @@ struct Library: View {
               group = "All"
               equipment = "All"
               target = "All"
+              withVideo = false
             }
           }
         }
@@ -372,30 +402,34 @@ struct ExerciseDetails: View {
     NavigationStack {
       ScrollView {
         VStack(alignment: .leading, spacing: 17) {
+          let hasDemo = store.forms.clip(for: ex) != nil
           HStack {
-            Button {
-              largeImage = true
-            } label: {
-              Art(exercise: ex, size: 66)
-            }.buttonStyle(.plain).accessibilityLabel("Enlarge exercise picture")
-              .sheet(isPresented: $largeImage) {
-                NavigationStack {
-                  Group {
-                    if let photo = store.exercisePhoto(ex) {
-                      Image(uiImage: photo).resizable().scaledToFit()
-                    } else {
-                      Art(exercise: ex, size: 280)
-                    }
-                  }.navigationTitle(ex.name).navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Close() } }
-                }.presentationDetents([.medium, .large])
-              }
+            if !hasDemo || store.log.exercisePhotos?[ex.id] != nil {
+              Button {
+                largeImage = true
+              } label: {
+                Art(exercise: ex, size: 66)
+              }.buttonStyle(.plain).accessibilityLabel("Enlarge exercise picture")
+                .sheet(isPresented: $largeImage) {
+                  NavigationStack {
+                    Group {
+                      if let photo = store.exercisePhoto(ex) {
+                        Image(uiImage: photo).resizable().scaledToFit()
+                      } else {
+                        Art(exercise: ex, size: 280)
+                      }
+                    }.navigationTitle(ex.name).navigationBarTitleDisplayMode(.inline)
+                      .toolbar { ToolbarItem(placement: .confirmationAction) { Close() } }
+                  }.presentationDetents([.medium, .large])
+                }
+            }
             VStack(alignment: .leading) {
               Text(ex.name).font(.title3.bold())
               Text(ex.category + " · " + ex.target).font(.subheadline).foregroundStyle(
                 palette.muted)
             }
           }
+          if hasDemo { FormVideo(exercise: ex) }
           HStack {
             if ex.metric == .weightReps {
               Counter(
@@ -409,6 +443,7 @@ struct ExerciseDetails: View {
             }
             Counter(title: "Workouts", value: String(stats.count), color: palette.raised)
           }
+          if !hasDemo { FormVideo(exercise: ex) }
           Text("Pinned Exercise Notes").font(.headline)
           SavedNoteFields(location: .pinned(exercise: ex.id))
           Text("Defaults").font(.headline)
