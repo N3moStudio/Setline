@@ -14,19 +14,15 @@ struct Art: View {
       showVideo || exercise.artwork == nil || clip.credit == nil,
       let image = clip.thumbnail()
     {
-      if size <= 38 {
-        Image(uiImage: image).resizable().scaledToFill()
-          .frame(width: size, height: size).clipShape(Circle()).accessibilityHidden(true)
-      } else {
-        Image(uiImage: image).resizable().scaledToFit()
-          .frame(width: size * 1.6, height: size).background(Color.black)
-          .clipShape(RoundedRectangle(cornerRadius: size * 0.23))
-          .overlay(alignment: .bottomTrailing) {
+      Image(uiImage: image).resizable().scaledToFill()
+        .frame(width: size, height: size).clipShape(Circle())
+        .overlay(alignment: .bottomTrailing) {
+          if size > 38 {
             Image(systemName: "play.fill").font(.system(size: 8))
               .foregroundStyle(.white).frame(width: 16, height: 16)
-              .background(.black.opacity(0.7), in: Circle()).padding(3)
-          }.accessibilityHidden(true)
-      }
+              .background(.black.opacity(0.8), in: Circle())
+          }
+        }.accessibilityHidden(true)
     } else {
       picture
     }
@@ -95,59 +91,86 @@ struct Library: View {
         && (!withVideo || store.forms.clip(for: $0) != nil)
     }
   }
+  private func filterButton(_ title: String, active: Bool, action: @escaping () -> Void)
+    -> some View
+  {
+    Button(action: action) {
+      HStack(spacing: 6) {
+        Text(title).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)
+          .fixedSize(horizontal: false, vertical: true)
+        Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundStyle(
+          palette.muted)
+      }
+      .padding(.horizontal, 6).padding(.vertical, 6)
+      .frame(maxWidth: .infinity, minHeight: 44)
+      .foregroundStyle(active ? palette.accent : palette.text)
+      .background(palette.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+      .contentShape(Rectangle())
+    }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
+  }
   var filtered: Bool { withVideo || group != "All" || equipment != "All" || target != "All" }
   var body: some View {
     NavigationStack {
       let found = results
       List {
-        HStack(spacing: 10) {
-          Button(equipment == "All" ? "All Equipment" : equipment) { equipmentFilter = true }
-            .frame(maxWidth: .infinity, minHeight: 44).background(
-              palette.raised, in: RoundedRectangle(cornerRadius: 12))
-          Button(target == "All" ? "All Muscles" : target) { muscleFilter = true }
-            .frame(maxWidth: .infinity, minHeight: 44).background(
-              palette.raised, in: RoundedRectangle(cornerRadius: 12))
-        }.font(.subheadline.bold()).buttonStyle(.borderless).listRowInsets(EdgeInsets())
-          .listRowBackground(Color.clear)
-        if filtered {
-          Button("Clear filters · \(found.count) results") {
-            group = "All"
-            equipment = "All"
-            target = "All"
-            withVideo = false
-          }
-        }
-        ForEach(found) { item in
-          HStack {
-            Button {
-              if onAdd == nil {
-                sheet = .detail(item)
-              } else if let i = selected.firstIndex(of: item) {
-                selected.remove(at: i)
-              } else {
-                selected.append(item)
+        Section {
+          VStack(spacing: 6) {
+            HStack(spacing: 10) {
+              filterButton(
+                equipment == "All" ? "All Equipment" : equipment, active: equipment != "All"
+              ) {
+                equipmentFilter = true
               }
-            } label: {
-              HStack {
-                MovementLabel(exercise: item, showVideo: true)
-                Spacer()
-                if onAdd != nil {
-                  Image(systemName: selected.contains(item) ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(selected.contains(item) ? palette.accent : palette.muted)
-                } else {
-                  Image(systemName: "chevron.right").font(.caption).foregroundStyle(palette.muted)
-                }
-              }.contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityIdentifier("pick-" + item.id)
-            if onAdd != nil {
-              Button("Details", systemImage: "info.circle") { sheet = .detail(item) }.labelStyle(
-                .iconOnly
-              ).buttonStyle(.borderless)
+              filterButton(target == "All" ? "All Muscles" : target, active: target != "All") {
+                muscleFilter = true
+              }
             }
-          }.padding(.vertical, 3)
-        }.listRowBackground(palette.raised)
-      }.pageSurface().contentMargins(.top, 10, for: .scrollContent)
-        .overlay { if found.isEmpty && !filtered { ContentUnavailableView.search(text: filter) } }
+            if filtered {
+              Button("Clear filters · \(found.count) results") {
+                group = "All"
+                equipment = "All"
+                target = "All"
+                withVideo = false
+              }.font(.subheadline).frame(minHeight: 44).buttonStyle(.borderless)
+            }
+          }.listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.clear)
+        }
+        Section {
+          if found.isEmpty {
+            ContentUnavailableView.search(text: filter).listRowBackground(Color.clear)
+          }
+          ForEach(found) { item in
+            HStack {
+              Button {
+                if onAdd == nil {
+                  sheet = .detail(item)
+                } else if let i = selected.firstIndex(of: item) {
+                  selected.remove(at: i)
+                } else {
+                  selected.append(item)
+                }
+              } label: {
+                HStack {
+                  MovementLabel(exercise: item, showVideo: true)
+                  Spacer()
+                  if onAdd != nil {
+                    Image(systemName: selected.contains(item) ? "checkmark.circle.fill" : "circle")
+                      .foregroundStyle(selected.contains(item) ? palette.accent : palette.muted)
+                  } else {
+                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(palette.muted)
+                  }
+                }.contentShape(Rectangle())
+              }.buttonStyle(.plain).accessibilityIdentifier("pick-" + item.id)
+              if onAdd != nil {
+                Button("Details", systemImage: "info.circle") { sheet = .detail(item) }.labelStyle(
+                  .iconOnly
+                ).buttonStyle(.borderless)
+              }
+            }.padding(.vertical, 3)
+          }.listRowBackground(palette.raised)
+        }
+      }.listStyle(.insetGrouped).listSectionSpacing(14)
+        .pageSurface().contentMargins(.top, 12, for: .scrollContent)
         .navigationTitle(onAdd == nil ? "Exercises" : "Pick Exercise")
         .navigationBarTitleDisplayMode(.inline)
         .searchable(

@@ -2,11 +2,14 @@ import XCTest
 
 final class NavigationTests: XCTestCase {
   @MainActor
-  private func launch(onboarding: Bool = false, importing: String? = nil) -> XCUIApplication {
+  private func launch(onboarding: Bool = false, importing: String? = nil, photo: Bool = false)
+    -> XCUIApplication
+  {
     continueAfterFailure = false
     let app = XCUIApplication()
     app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
     app.launchEnvironment["SETLINE_TEST_JOURNAL"] = UUID().uuidString
+    if photo { app.launchEnvironment["SETLINE_TEST_PHOTO"] = "1" }
     if onboarding { app.launchEnvironment["SETLINE_ONBOARD"] = "1" }
     if let importing { app.launchEnvironment["SETLINE_TEST_IMPORT"] = importing }
     app.launch()
@@ -27,6 +30,11 @@ final class NavigationTests: XCTestCase {
     stats.tap()
     XCTAssertTrue(app.navigationBars["Statistics"].waitForExistence(timeout: 10))
     snapshot("10-Statistics")
+    let records = app.descendants(matching: .any).matching(identifier: "Personal records")
+      .firstMatch
+    XCTAssertTrue(records.waitForExistence(timeout: 10))
+    app.swipeUp(velocity: .slow)
+    snapshot("41-AdvancedStats")
     app.tabBars.buttons["Home"].tap()
     app.buttons["exercises"].tap()
     let search = app.searchFields.firstMatch
@@ -132,6 +140,18 @@ final class NavigationTests: XCTestCase {
     let upper = app.buttons["start-Upper Day"]
     XCTAssertTrue(upper.waitForExistence(timeout: 10))
     snapshot("11-Routines")
+    let expand = app.buttons["expand-Upper Day"].firstMatch
+    expand.tap()
+    XCTAssertTrue(app.staticTexts["Standing Dumbbell Shoulder Press"].waitForExistence(timeout: 5))
+    expand.tap()
+    app.buttons["options-Upper Day"].firstMatch.tap()
+    app.buttons["Delete"].firstMatch.tap()
+    let alert = app.alerts.firstMatch
+    XCTAssertTrue(alert.waitForExistence(timeout: 8))
+    XCTAssertTrue(alert.buttons["Delete Routine"].exists)
+    snapshot("42-DeleteRoutine")
+    alert.buttons["Cancel"].tap()
+    XCTAssertTrue(upper.exists)
     upper.tap()
     let effort = app.buttons["Select RPE"].firstMatch
     XCTAssertTrue(effort.waitForExistence(timeout: 12))
@@ -196,6 +216,10 @@ final class NavigationTests: XCTestCase {
     next.tap()
     XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 10))
     snapshot("16-Photo")
+    app.swipeRight()
+    XCTAssertTrue(app.textFields["profile-name"].waitForExistence(timeout: 10))
+    next.tap()
+    XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 10))
     app.buttons["Back"].tap()
     XCTAssertTrue(app.textFields["profile-name"].waitForExistence(timeout: 10))
     next.tap()
@@ -203,6 +227,8 @@ final class NavigationTests: XCTestCase {
     next.tap()
     XCTAssertTrue(app.buttons["Kilograms (kg)"].firstMatch.waitForExistence(timeout: 10))
     snapshot("17-Units")
+    let kilograms = app.buttons["Kilograms (kg)"].firstMatch
+    kilograms.tap()
     next.tap()
     let porcelain = app.buttons["theme-porcelain"].firstMatch
     XCTAssertTrue(porcelain.waitForExistence(timeout: 10))
@@ -211,6 +237,12 @@ final class NavigationTests: XCTestCase {
     porcelain.tap()
     XCTAssertTrue(porcelain.isSelected)
     snapshot("18-Colors")
+    app.swipeRight()
+    XCTAssertTrue(kilograms.waitForExistence(timeout: 10))
+    XCTAssertTrue(kilograms.isSelected)
+    next.tap()
+    XCTAssertTrue(porcelain.waitForExistence(timeout: 10))
+    XCTAssertTrue(porcelain.isSelected)
     next.tap()
     let settings = app.buttons["open-settings"]
     XCTAssertTrue(settings.waitForExistence(timeout: 12))
@@ -235,6 +267,52 @@ final class NavigationTests: XCTestCase {
     appearance.tap()
     XCTAssertTrue(app.staticTexts["Standard"].firstMatch.waitForExistence(timeout: 10))
   }
+  @MainActor
+  func testAdjustProfilePhoto() {
+    let app = launch(photo: true)
+    let reset = app.buttons["avatar-reset"].firstMatch
+    let slider = app.sliders["avatar-zoom"].firstMatch
+    for pass in 0...1 {
+      XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 25))
+      app.tabBars.buttons["Profile"].tap()
+      let edit = app.buttons["edit-profile"].firstMatch
+      XCTAssertTrue(edit.waitForExistence(timeout: 10))
+      edit.tap()
+      let adjust = app.buttons["adjust-avatar"].firstMatch
+      XCTAssertTrue(adjust.waitForExistence(timeout: 10))
+      adjust.tap()
+      XCTAssertTrue(slider.waitForExistence(timeout: 10))
+      if pass == 0 {
+        XCTAssertFalse(reset.isEnabled)
+        slider.adjust(toNormalizedSliderPosition: 0.32)
+        let preview = app.descendants(matching: .any).matching(identifier: "avatar-preview")
+          .firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: 10))
+        let from = preview.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 45, dy: -40)))
+        XCTAssertTrue(reset.isEnabled)
+        snapshot("43-PhotoCrop")
+        app.buttons["avatar-done"].firstMatch.tap()
+        let save = app.buttons["save-profile"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        save.tap()
+        XCTAssertTrue(edit.waitForExistence(timeout: 10))
+        snapshot("44-CroppedProfile")
+        app.terminate()
+        app.launch()
+      } else {
+        XCTAssertTrue(reset.isEnabled)
+        reset.tap()
+        XCTAssertFalse(reset.isEnabled)
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(adjust.waitForExistence(timeout: 10))
+        adjust.tap()
+        XCTAssertTrue(reset.waitForExistence(timeout: 10))
+        XCTAssertTrue(reset.isEnabled)
+      }
+    }
+  }
+
   @MainActor
   func testImportMenu() {
     let app = launch()

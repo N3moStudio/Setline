@@ -26,7 +26,9 @@ struct ProfileEditor: View {
   @Environment(\.dismiss) var dismiss
   var onboarding = false
   @State private var name = ""
-  @State private var avatar: Data?
+  @State private var avatar: AvatarPhoto?
+  @State private var draft: AvatarDraft?
+  @State private var photoChanged = false
   @State private var selection: PhotosPickerItem?
   @State private var unit = Unit.lb
   @State private var issue = ""
@@ -90,7 +92,7 @@ struct ProfileEditor: View {
               nameField
               if !issue.isEmpty { Text(issue).foregroundStyle(.orange) }
               Button(action: save) { Text("Save Changes").frame(maxWidth: .infinity).blueButton() }
-                .disabled(loading)
+                .disabled(loading).accessibilityIdentifier("save-profile")
             }.padding(24)
           }.pageSurface().navigationTitle("Edit Profile").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Close() } }
@@ -102,22 +104,33 @@ struct ProfileEditor: View {
       name = store.log.profileName ?? ""
       unit = store.unit
       ready = true
-    }.task(id: selection) {
-      guard let selection else { return }
-      loading = true
-      defer { loading = false }
-      guard let bytes = try? await selection.loadTransferable(type: Data.self),
-        let image = UIImage(data: bytes),
-        let thumb = await image.byPreparingThumbnail(ofSize: CGSize(width: 512, height: 512)),
-        let jpeg = thumb.jpegData(compressionQuality: 0.85)
-      else {
-        issue = "Couldn’t read this photo. Try another image."
-        return
-      }
-      if !Task.isCancelled {
-        avatar = jpeg
+    }
+    .fullScreenCover(item: $draft) { input in
+      AvatarEditor(draft: input) { result in
+        avatar = result
+        photoChanged = true
         issue = ""
       }
+    }
+    .task(id: selection) {
+      guard let picked = selection else { return }
+      loading = true
+      defer {
+        if !Task.isCancelled {
+          loading = false
+          selection = nil
+        }
+      }
+      guard let bytes = try? await picked.loadTransferable(type: Data.self),
+        !Task.isCancelled, let jpeg = await AvatarPhoto.prepare(bytes),
+        let input = AvatarDraft(jpeg)
+      else {
+        if !Task.isCancelled { issue = "Couldn’t read this photo. Try another image." }
+        return
+      }
+      guard !Task.isCancelled else { return }
+      issue = ""
+      draft = input
     }
   }
   private var nameField: some View {
@@ -127,22 +140,33 @@ struct ProfileEditor: View {
     .font(.title3).frame(minHeight: 44).card().accessibilityIdentifier("profile-name")
   }
   private var photoButton: some View {
-    VStack(spacing: 10) {
-      PhotosPicker(selection: $selection, matching: .images) {
-        VStack {
-          Portrait(bytes: avatar, size: 100)
-          Text(avatar == nil ? "Choose Photo" : "Change Photo").font(.headline).foregroundStyle(
-            palette.accent)
-        }
-      }.disabled(loading)
-      if loading { ProgressView() }
-      if avatar != nil {
+    VStack(spacing: 8) {
+      if let avatar {
+        Button {
+          draft = AvatarDraft(avatar.source, crop: avatar.crop)
+          if draft == nil { issue = "Couldn’t read this photo. Choose another image." }
+        } label: {
+          VStack(spacing: 10) {
+            Portrait(bytes: avatar.portrait, size: 116)
+            Label("Adjust Photo", systemImage: "crop").font(.headline)
+          }.foregroundStyle(palette.accent)
+        }.accessibilityIdentifier("adjust-avatar")
+        PhotosPicker("Change Photo", selection: $selection, matching: .images).frame(minHeight: 44)
         Button("Remove Photo", role: .destructive) {
-          avatar = nil
-          selection = nil
+          self.avatar = nil
+          photoChanged = true
+          issue = ""
         }.frame(minHeight: 44)
+      } else {
+        PhotosPicker(selection: $selection, matching: .images) {
+          VStack(spacing: 10) {
+            Portrait(bytes: nil, size: 116)
+            Text("Choose Photo").font(.headline).foregroundStyle(palette.accent)
+          }
+        }
       }
-    }.frame(maxWidth: .infinity)
+      if loading { ProgressView() }
+    }.frame(maxWidth: .infinity).disabled(loading)
   }
   private func weightChoice(_ value: Unit, _ title: String) -> some View {
     Button {
@@ -160,17 +184,10 @@ struct ProfileEditor: View {
   }
   private func save() {
     do {
-      let file = store.file("avatar.jpg")
-      if let avatar {
-        try avatar.write(to: file, options: [.atomic, .completeFileProtection])
-      } else if FileManager.default.fileExists(atPath: file.path) {
-        try FileManager.default.removeItem(at: file)
-      }
       var next = store.log
       next.profileName = name.nonBlank ?? ""
       if onboarding { next.settings.unit = unit }
-      try store.replaceJournal(next)
-      store.avatar = avatar
+      try store.saveProfile(next, photo: avatar, changed: photoChanged)
       if !onboarding { dismiss() }
     } catch { issue = error.localizedDescription }
   }
@@ -190,7 +207,7 @@ struct ProfileHome: View {
           editing = true
         } label: {
           HStack(spacing: 18) {
-            Portrait(bytes: store.avatar)
+            Portrait(bytes: store.avatar?.portrait)
             VStack(alignment: .leading, spacing: 6) {
               Text(store.log.profileName?.nonBlank ?? "My Profile").font(.title3.bold())
               HStack(spacing: 22) {
@@ -200,7 +217,7 @@ struct ProfileHome: View {
               }
             }
           }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-        }.buttonStyle(.plain)
+        }.buttonStyle(.plain).accessibilityIdentifier("edit-profile")
         ProfileChart()
         Text("Dashboard").font(.headline)
         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {

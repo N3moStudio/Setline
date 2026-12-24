@@ -1,17 +1,17 @@
 import Charts
 import SwiftUI
 
-enum Insight: String, CaseIterable {
-  case sets = "Set count per muscle group"
-  case chart = "Muscle distribution"
+enum Insight: String {
+  case sets = "Sets by muscle"
+  case chart = "Weekly comparison"
   case body = "Weekly body map"
-  case main = "Main exercises"
+  case main = "Most used exercises"
   case records = "Personal records"
   case month = "Monthly report"
   var icon: String {
     switch self {
     case .sets: "chart.bar"
-    case .chart: "chart.pie"
+    case .chart: "chart.bar.xaxis"
     case .body: "figure.stand"
     case .main: "dumbbell"
     case .records: "medal"
@@ -32,22 +32,29 @@ struct TrainingInsights: View {
       Text("Last 7 days").font(.headline)
       WeekDiagram(start: start, items: items).card()
       Text("Advanced statistics").font(.headline).padding(.top, 8)
-      VStack(spacing: 0) {
-        ForEach(Insight.allCases, id: \.self) { option in
-          NavigationLink {
-            InsightDetail(kind: option)
-          } label: {
-            HStack {
-              Image(systemName: option.icon).frame(width: 27).foregroundStyle(palette.accent)
-              Text(option.rawValue)
-              Spacer()
-              Image(systemName: "chevron.right").font(.caption).foregroundStyle(palette.muted)
-            }.frame(minHeight: 48).contentShape(Rectangle())
-          }.buttonStyle(.plain)
-          if option != .month { Divider() }
-        }
-      }.card()
+      group("Workout progress", options: [.records, .main, .month])
+      group("Muscle balance", options: [.body, .sets, .chart])
     }
+  }
+
+  private func group(_ heading: String, options: [Insight]) -> some View {
+    VStack(alignment: .leading, spacing: 0) {
+      Text(heading).font(.subheadline.weight(.semibold)).foregroundStyle(palette.muted)
+        .padding(.bottom, 4).accessibilityAddTraits(.isHeader)
+      ForEach(options, id: \.self) { option in
+        if option != options.first { Divider().padding(.leading, 36) }
+        NavigationLink {
+          InsightDetail(kind: option)
+        } label: {
+          HStack(spacing: 10) {
+            Image(systemName: option.icon).frame(width: 26).foregroundStyle(palette.accent)
+            Text(option.rawValue).multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.caption).foregroundStyle(palette.muted)
+          }.frame(minHeight: 46).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+      }
+    }.card(padding: 14)
   }
 }
 
@@ -182,13 +189,13 @@ private struct InsightDetail: View {
     let keys = Set(Exercise.muscles).union(counts.keys).union(prior.keys).sorted()
     return VStack(spacing: 14) {
       if kind == .chart {
-        Text("Working sets · This week vs. last week").font(.subheadline)
+        Text("Working sets · Selected week vs. previous week").font(.subheadline)
         Chart(keys.filter { counts[$0] != nil || prior[$0] != nil }, id: \.self) { key in
           BarMark(x: .value("Sets", counts[key] ?? 0), y: .value("Muscle", key)).position(
-            by: .value("Week", "This week")
+            by: .value("Week", "Selected week")
           ).foregroundStyle(palette.accent)
           BarMark(x: .value("Sets", prior[key] ?? 0), y: .value("Muscle", key)).position(
-            by: .value("Week", "Last week")
+            by: .value("Week", "Previous week")
           ).foregroundStyle(palette.muted.opacity(0.5))
         }.frame(height: max(128, CGFloat(Set(counts.keys).union(prior.keys).count) * 38))
       }

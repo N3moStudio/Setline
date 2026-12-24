@@ -57,22 +57,19 @@ struct RoutineHome: View {
                 }
                 Button("Export", systemImage: "square.and.arrow.up") { sharing = r }
                 Button("Delete", systemImage: "trash", role: .destructive) { removing = r }
-              }.labelStyle(.iconOnly)
+              }.labelStyle(.iconOnly).accessibilityIdentifier("options-" + r.name)
             }
-            Text(r.blocks.map { store.exercise($0.exercise).name }.joined(separator: ", "))
-              .lineLimit(2).font(.subheadline).foregroundStyle(palette.muted)
-            HStack {
-              HStack(spacing: -9) {
-                ForEach(r.blocks.prefix(3)) { b in
-                  Art(exercise: store.exercise(b.exercise), size: 32).overlay(
-                    Circle().stroke(palette.surface, lineWidth: 2))
-                }
+            RoutineSummary(routine: r)
+            ViewThatFits(in: .horizontal) {
+              HStack {
+                counts(r).fixedSize()
+                Spacer(minLength: 8)
+                startButton(r).fixedSize()
               }
-              Text("\(r.setCount) sets").font(.footnote).foregroundStyle(palette.muted)
-              Spacer()
-              Button("Start Routine") { if store.log.start(r) { workout = true } }
-                .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(palette.accent)
-                .disabled(store.log.current != nil).accessibilityIdentifier("start-" + r.name)
+              VStack(alignment: .leading, spacing: 10) {
+                counts(r)
+                startButton(r)
+              }
             }
           }.card()
         }
@@ -94,21 +91,65 @@ struct RoutineHome: View {
           }
         }
       }
-      .confirmationDialog(
-        "Delete this routine? Completed workouts will stay in your history.",
+      .alert(
+        "Delete “\(removing?.name ?? "")”?",
         isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-        titleVisibility: .visible, presenting: removing
+        presenting: removing
       ) { item in
+        Button("Cancel", role: .cancel) { removing = nil }
         Button("Delete Routine", role: .destructive) {
           store.log.routines.removeAll { $0.id == item.id }
         }
+      } message: { _ in
+        Text("Completed workouts will stay in your history.")
       }
+  }
+  private func counts(_ routine: Routine) -> some View {
+    let exercises = routine.blocks.count == 1 ? "1 exercise" : "\(routine.blocks.count) exercises"
+    let sets = routine.setCount == 1 ? "1 set" : "\(routine.setCount) sets"
+    return Text("\(exercises) · \(sets)").font(.footnote).foregroundStyle(palette.muted)
+  }
+  private func startButton(_ routine: Routine) -> some View {
+    Button("Start Routine") { if store.log.start(routine) { workout = true } }
+      .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(palette.accent)
+      .foregroundStyle(
+        palette.style == nil && palette.scheme == .dark ? Color.black : palette.onAccent
+      )
+      .disabled(store.log.current != nil).accessibilityIdentifier("start-" + routine.name)
   }
   private func action(_ title: String, _ symbol: String) -> some View {
     VStack(spacing: 10) {
       Image(systemName: symbol).font(.title2).foregroundStyle(palette.accent)
       Text(title).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7)
     }.frame(maxWidth: .infinity, minHeight: 70).card(padding: 12)
+  }
+}
+
+private struct RoutineSummary: View {
+  @Environment(Store.self) private var store
+  @Environment(\.palette) private var palette
+  @State private var expanded = false
+  let routine: Routine
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 5) {
+      ForEach(routine.blocks.prefix(expanded ? routine.blocks.count : 2)) { block in
+        Text(store.exercise(block.exercise).name)
+          .foregroundStyle(palette.muted).fixedSize(horizontal: false, vertical: true)
+      }
+      if routine.blocks.count > 2 {
+        Button {
+          expanded.toggle()
+        } label: {
+          HStack(spacing: 5) {
+            Text(expanded ? "Show less" : "Show \(routine.blocks.count - 2) more")
+            Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.caption2)
+          }.frame(minHeight: 34).frame(maxWidth: .infinity, alignment: .leading).contentShape(
+            Rectangle())
+        }.buttonStyle(.plain).foregroundStyle(palette.accent)
+          .accessibilityIdentifier("expand-" + routine.name)
+      }
+    }.font(.subheadline)
   }
 }
 

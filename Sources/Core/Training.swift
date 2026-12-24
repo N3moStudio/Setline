@@ -125,6 +125,7 @@ struct Journal: Codable, Equatable {
   // the user intentionally removed all routines.
   var savedRoutines: [Routine]?
   var profileName: String?
+  var profilePhotoID: UUID?
   var routines: [Routine] {
     get { savedRoutines ?? [] }
     set { savedRoutines = newValue }

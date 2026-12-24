@@ -100,3 +100,65 @@ final class PresentationTests: XCTestCase {
     XCTAssertNil(N3moPageMotion.destination(from: 1, by: 2, count: 4, moving: false))
   }
 }
+
+extension PresentationTests {
+  func testBackSwipeRequiresAnIntentionalHorizontalGesture() {
+    func accepts(_ x: CGFloat, _ y: CGFloat, projected: CGFloat = 0) -> Bool {
+      N3moPageMotion.completesBack(
+        CGSize(width: x, height: y), predicted: CGSize(width: projected, height: 0), width: 390)
+    }
+    XCTAssertTrue(accepts(155, 18))
+    XCTAssertTrue(accepts(53, -4, projected: 240))
+    XCTAssertFalse(accepts(-165, 0))
+    XCTAssertFalse(accepts(28, 5, projected: 255))
+    XCTAssertFalse(accepts(52, 2))
+    XCTAssertFalse(accepts(124, 289, projected: 330))
+    XCTAssertFalse(accepts(110, 105))
+    XCTAssertEqual(N3moPageMotion.backDistance(CGSize(width: 440, height: 2), width: 390), 390)
+    XCTAssertNil(N3moPageMotion.destination(from: 0, by: -1, count: 4, moving: false))
+  }
+
+  func testPortraitCoversTheCircleAndScalesToSavedPixels() throws {
+    for size in [
+      CGSize(width: 400, height: 300), CGSize(width: 360, height: 800),
+      CGSize(width: 550, height: 550),
+    ] {
+      for zoom: CGFloat in [-3, 1, 1.3, 3, 7] {
+        for shift: CGFloat in [-100, -0.21, 0, 0.5, 100] {
+          let edit = AvatarCrop().adjusted(
+            for: size, zoom: zoom, pan: CGSize(width: shift, height: -shift))
+          XCTAssertTrue(AvatarCrop.range.contains(edit.zoom))
+          let preview = edit.rect(for: size, side: 280)
+          let saved = edit.rect(for: size, side: 512)
+          XCTAssertLessThanOrEqual(saved.minX, 0.001)
+          XCTAssertLessThanOrEqual(saved.minY, 0.001)
+          XCTAssertGreaterThanOrEqual(saved.maxX, 511.999)
+          XCTAssertGreaterThanOrEqual(saved.maxY, 511.999)
+          XCTAssertEqual(preview.width / preview.height, size.width / size.height, accuracy: 0.001)
+          XCTAssertEqual(saved.midX, preview.midX * 512 / 280, accuracy: 0.001)
+          XCTAssertEqual(saved.midY, preview.midY * 512 / 280, accuracy: 0.001)
+          let roundTrip = try PropertyListDecoder().decode(
+            AvatarCrop.self, from: PropertyListEncoder().encode(edit))
+          XCTAssertEqual(roundTrip, edit)
+        }
+      }
+    }
+  }
+
+  func testPanZoomAndDeviceLocalPhotoReference() throws {
+    let size = CGSize(width: 400, height: 400)
+    let moved = AvatarCrop().adjusted(for: size, zoom: 2, pan: CGSize(width: 0.2, height: -0.1))
+    let rect = moved.rect(for: size, side: 300)
+    XCTAssertEqual(rect.midX, 210, accuracy: 0.01)
+    XCTAssertEqual(rect.midY, 120, accuracy: 0.01)
+    XCTAssertEqual(moved.adjusted(for: size, zoom: 1), AvatarCrop())
+    var log = Journal()
+    log.profilePhotoID = UUID()
+    let recovered = try JSONDecoder().decode(Journal.self, from: JSONEncoder().encode(log))
+    XCTAssertEqual(recovered.profilePhotoID, log.profilePhotoID)
+    let backup = try JournalBackup.read(JournalBackup(log).encoded())
+    XCTAssertNil(backup.journal.profilePhotoID)
+    XCTAssertEqual(backup.restoring(over: log).profilePhotoID, log.profilePhotoID)
+    XCTAssertNil(backup.restoring(over: Journal()).profilePhotoID)
+  }
+}

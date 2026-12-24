@@ -16,6 +16,9 @@ The repository includes compiled exercise artwork and the library JSON. The iPho
 
 ## Features in this build
 
+- Swipe right on any onboarding step after the first to go back. Your name, photo, weight unit and color choices stay in place.
+- Adjust a profile photo in setup or by tapping the profile header. Drag to move the image, pinch or use the slider to zoom, and tap Done. Save Changes commits the crop. The image and framing stay on this device and are excluded from journal backups.
+- In Statistics, Workout progress groups personal records, most used exercises and the monthly report. Muscle balance groups the weekly body map, sets by muscle and weekly comparison.
 - Start Upper Day or Full Body A, edit set targets and exercise order, or choose from 37 customizable sample sessions. These are single-session examples with no automatic weekly progression. Save a finished workout as a routine or schedule a routine from Calendar.
 - Browse 507 illustrated movements by name, muscle, equipment, category or alias. Add an exercise or edit its name, illustration, notes and tracking defaults. Try searching for RDL.
 - In **Exercises → Filters → With video**, open a movement and tap **Watch form**. The 94 bundled offline videos play at full or half speed. The exercise list and playback preview use frames extracted from their own videos. Other movements retain their original illustrations.

@@ -14,3 +14,17 @@ enum N3moPageMotion {
     return (0..<count).contains(next) ? next : nil
   }
 }
+
+extension N3moPageMotion {
+  static func backDistance(_ delta: CGSize, width: CGFloat) -> CGFloat {
+    guard width > 0, delta.width > abs(delta.height) * 1.4 else { return 0 }
+    return min(delta.width, width)
+  }
+
+  static func completesBack(_ delta: CGSize, predicted: CGSize, width: CGFloat) -> Bool {
+    let distance = backDistance(delta, width: width)
+    guard distance >= 32 else { return false }
+    return distance >= min(120, width * 0.28)
+      || (predicted.width >= width * 0.48 && predicted.width > distance)
+  }
+}

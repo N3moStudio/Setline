@@ -22,6 +22,8 @@
     @AccessibilityFocusState private var headingFocus: ID?
     @ScaledMetric(relativeTo: .largeTitle) private var headingSize: CGFloat = 38
     @State private var moving = false
+    @GestureState(resetTransaction: Transaction(animation: .easeOut(duration: 0.18)))
+    private var backDrag: CGFloat = 0
 
     init(
       steps: [ID], current: Binding<ID>, theme: SetlinePalette,
@@ -73,10 +75,12 @@
                 }
                 .scrollIndicators(.hidden)
                 .frame(width: proxy.size.width, height: proxy.size.height)
+                .contentShape(Rectangle())
+                .simultaneousGesture(backSwipe(from: id, width: proxy.size.width))
                 .offset(
                   x: N3moPageMotion.offset(
                     index: position, current: index,
-                    width: proxy.size.width)
+                    width: proxy.size.width) + (moving ? 0 : backDrag)
                 )
                 .accessibilityHidden(!active)
                 .allowsHitTesting(active && !moving)
@@ -117,6 +121,21 @@
         .tint(accent)
         .background(paper.ignoresSafeArea())
       }
+    }
+
+    private func backSwipe(from id: ID, width: CGFloat) -> some Gesture {
+      DragGesture(minimumDistance: 18, coordinateSpace: .global)
+        .updating($backDrag) { value, distance, _ in
+          guard !moving, !reduceMotion, id == current, id != steps.first else { return }
+          distance = N3moPageMotion.backDistance(value.translation, width: width)
+        }
+        .onEnded { value in
+          guard !moving, id == current, id != steps.first,
+            N3moPageMotion.completesBack(
+              value.translation, predicted: value.predictedEndTranslation, width: width)
+          else { return }
+          move(-1)
+        }
     }
 
     private func navigation(_ index: Int) -> some View {

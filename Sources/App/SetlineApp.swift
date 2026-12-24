@@ -122,7 +122,7 @@ struct Root: View {
 @MainActor @Observable
 final class Store {
   var message: String?
-  var avatar: Data?
+  var avatar: AvatarPhoto?
   private(set) var base = [Exercise]()
   let directory: URL
   let forms: FormLibrary
@@ -182,12 +182,20 @@ final class Store {
         log = try JSONDecoder().decode(Journal.self, from: Data(contentsOf: file))
       }
       log.installExamplesIfNeeded(base)
-      avatar = try? Data(contentsOf: directory.appendingPathComponent("avatar.jpg"))
+      avatar = AvatarPhoto.read(in: directory, id: log.profilePhotoID)
       #if DEBUG
         if folder.hasPrefix("UITests-"),
           ProcessInfo.processInfo.environment["SETLINE_ONBOARD"] == nil
         {
           log.profileName = "Alex"
+          if ProcessInfo.processInfo.environment["SETLINE_TEST_PHOTO"] == "1",
+            log.profilePhotoID == nil, avatar == nil,
+            let sample = Bundle.main.url(
+              forResource: "flat-barbell-bench-press", withExtension: "jpg", subdirectory: "Studio"),
+            let jpeg = try? Data(contentsOf: sample)
+          {
+            avatar = AvatarPhoto(source: jpeg, crop: AvatarCrop(), portrait: jpeg)
+          }
           if let csv = ProcessInfo.processInfo.environment["SETLINE_TEST_IMPORT"],
             log.history.isEmpty
           {
