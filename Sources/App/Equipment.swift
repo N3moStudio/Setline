@@ -123,7 +123,8 @@ private struct EditGym: View {
             }.disabled(title.isEmpty || gym.plates.isEmpty || !(0...1000).contains(gym.bar))
           }
         }
-        .confirmationDialog("Delete this gym?", isPresented: $deleting) {
+        .alert("Delete this gym?", isPresented: $deleting) {
+          Button("Cancel", role: .cancel) {}
           Button("Delete Gym", role: .destructive) {
             var options = store.log.settings.options
             options.gyms.removeAll { $0.id == gym.id }

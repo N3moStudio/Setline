@@ -303,7 +303,7 @@ struct SessionLink: View {
         Text(session.name).font(.headline)
         Text(
           session.start.formatted(date: .abbreviated, time: .shortened)
-            + " · \(session.completed) sets"
+            + " · " + setCountLabel(session.completed)
         ).font(.subheadline).foregroundStyle(palette.muted)
       }.card()
     }.buttonStyle(.plain).accessibilityIdentifier("session-" + session.name)
@@ -353,12 +353,27 @@ struct SessionSummary: View {
     }.pageSurface().navigationTitle(session.name).sheet(isPresented: $start) { WorkoutSheet() }
       .sheet(isPresented: $report) { ReportView(workouts: [session]) }
       .sheet(item: $routine) { RoutineEditor(draft: $0) }
-      .toolbar { Button("Delete", systemImage: "trash", role: .destructive) { delete = true } }
-      .confirmationDialog("Delete workout?", isPresented: $delete) {
+      .toolbar {
+        Button("Delete", systemImage: "trash", role: .destructive) { delete = true }
+          .accessibilityIdentifier("delete-workout")
+      }
+      .alert("Delete “\(session.name)”?", isPresented: $delete) {
+        Button("Cancel", role: .cancel) {}
         Button("Delete Workout", role: .destructive) {
-          store.log.history.removeAll { $0.id == session.id }
-          dismiss()
+          // The live session reads history. Use the original ID throughout the mutation.
+          var journal = store.log
+          journal.deleteWorkout(id: snapshot.id)
+          do {
+            try store.replaceJournal(journal)
+            dismiss()
+          } catch {
+            store.message = "Couldn’t delete this workout. Your history is unchanged."
+          }
         }
+      } message: {
+        Text(
+          "This will permanently remove the workout from \(snapshot.start.formatted(date: .abbreviated, time: .standard)) and its notes. Pinned notes will stay."
+        )
       }
   }
 }

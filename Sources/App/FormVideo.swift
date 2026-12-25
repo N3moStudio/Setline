@@ -1,6 +1,5 @@
 import AVKit
 import CoreTransferable
-import ImageIO
 import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
@@ -18,24 +17,6 @@ struct FormClip: Identifiable {
   let duration: Double
   let credit: Credit?
   var id: URL { movie }
-
-  // List rows decode only a small JPEG. No player, network request or movie decode per row.
-  @MainActor private static let cache = NSCache<NSURL, UIImage>()
-  @MainActor func thumbnail() -> UIImage? {
-    if let cached = Self.cache.object(forKey: poster as NSURL) { return cached }
-    let options: [CFString: Any] = [
-      kCGImageSourceCreateThumbnailFromImageAlways: true,
-      kCGImageSourceCreateThumbnailWithTransform: true,
-      kCGImageSourceThumbnailMaxPixelSize: 240,
-    ]
-    guard let source = CGImageSourceCreateWithURL(poster as CFURL, nil),
-      let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
-    else { return nil }
-    let thumbnail = UIImage(cgImage: image)
-    Self.cache.countLimit = 64
-    Self.cache.setObject(thumbnail, forKey: poster as NSURL)
-    return thumbnail
-  }
 }
 
 @Observable @MainActor
@@ -223,10 +204,8 @@ struct FormVideo: View {
         if !Task.isCancelled { failed = true }
       }
     }
-    .confirmationDialog(
-      "Remove your video and thumbnail from Setline?", isPresented: $removing,
-      titleVisibility: .visible
-    ) {
+    .alert("Remove your video and thumbnail from Setline?", isPresented: $removing) {
+      Button("Cancel", role: .cancel) {}
       Button("Remove Video", role: .destructive) {
         do { try store.forms.remove(exercise.id) } catch { failed = true }
       }

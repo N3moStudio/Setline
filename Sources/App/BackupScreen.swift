@@ -68,10 +68,8 @@ struct BackupScreen: View {
           message = "Could not open this Setline backup. Your journal is unchanged."
         }
       }
-      .confirmationDialog(
-        "Replace the current journal?", isPresented: $confirming,
-        titleVisibility: .visible, presenting: pending
-      ) { backup in
+      .alert("Replace the current journal?", isPresented: $confirming, presenting: pending) {
+        backup in
         Button("Replace Journal", role: .destructive) {
           do {
             try store.restore(backup)

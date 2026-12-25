@@ -47,7 +47,14 @@ final class NavigationTests: XCTestCase {
     XCTAssertTrue(bench.waitForExistence(timeout: 10))
     bench.tap()
     XCTAssertTrue(app.navigationBars["Exercise Details"].waitForExistence(timeout: 10))
+    let picture = app.buttons["Enlarge exercise picture"].firstMatch
+    XCTAssertTrue(picture.waitForExistence(timeout: 8))
     snapshot("04-Details")
+    picture.tap()
+    let viewer = app.navigationBars["Flat Barbell Bench Press"].firstMatch
+    XCTAssertTrue(viewer.waitForExistence(timeout: 8))
+    snapshot("45-ExercisePicture")
+    viewer.buttons["Close"].firstMatch.tap()
     let play = app.buttons["play-form"].firstMatch
     XCTAssertTrue(play.waitForExistence(timeout: 8))
     play.tap()
@@ -109,14 +116,69 @@ final class NavigationTests: XCTestCase {
     app.buttons["anatomy-done"].firstMatch.tap()
     XCTAssertTrue(back.waitForExistence(timeout: 10))
     app.buttons["Close"].firstMatch.tap()
-    app.buttons["finish-workout"].firstMatch.tap()
-    let save = app.buttons["Save Workout"].firstMatch
+    let addSet = app.buttons["Add Set"].firstMatch
+    XCTAssertTrue(addSet.waitForExistence(timeout: 10))
+    addSet.tap()
+    let finish = app.buttons["finish-workout"].firstMatch
+    finish.tap()
+    let save = app.alerts.buttons["Save Workout"].firstMatch
+    XCTAssertTrue(save.waitForExistence(timeout: 10))
+    XCTAssertTrue(
+      app.alerts.staticTexts.matching(
+        NSPredicate(format: "label CONTAINS %@", "1 unfinished set")
+      ).firstMatch.exists)
+    snapshot("46-FinishWorkout")
+    app.alerts.buttons["Cancel"].firstMatch.tap()
+    XCTAssertTrue(app.buttons["Undo set"].firstMatch.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.buttons["Complete set"].firstMatch.exists)
+    finish.tap()
     XCTAssertTrue(save.waitForExistence(timeout: 10))
     save.tap()
     XCTAssertTrue(start.waitForExistence(timeout: 10))
     app.tabBars.buttons["Profile"].tap()
     XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 10))
     snapshot("07-Logged")
+  }
+  @MainActor
+  func testDeleteOneOfTwoMatchingWorkouts() {
+    let app = launch(
+      importing: """
+        Date,Time,Duration minutes,Workout,Exercise,Weight,Unit,Reps,RPE
+        2026-03-14,18:30,48,Full Body A,Flat Barbell Bench Press,115,lb,5,7.5
+        2026-03-13,18:30,38,Full Body A,Chest-Supported Dumbbell Row,30,lb,10,8
+        """)
+    XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 25))
+    app.tabBars.buttons["Profile"].tap()
+    let workouts = app.descendants(matching: .any).matching(identifier: "session-Full Body A")
+    XCTAssertTrue(workouts.firstMatch.waitForExistence(timeout: 10))
+    XCTAssertEqual(workouts.count, 2)
+    workouts.firstMatch.tap()
+    let trash = app.buttons["delete-workout"].firstMatch
+    XCTAssertTrue(trash.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["Flat Barbell Bench Press"].firstMatch.exists)
+    trash.tap()
+    let confirm = app.alerts.buttons["Delete Workout"].firstMatch
+    XCTAssertTrue(confirm.waitForExistence(timeout: 8))
+    snapshot("47-DeleteWorkout")
+    app.alerts.buttons["Cancel"].firstMatch.tap()
+    XCTAssertTrue(trash.waitForExistence(timeout: 8))
+    trash.tap()
+    XCTAssertTrue(confirm.waitForExistence(timeout: 8))
+    confirm.tap()
+    XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 10))
+    XCTAssertTrue(workouts.firstMatch.waitForExistence(timeout: 10))
+    XCTAssertEqual(workouts.count, 1)
+    snapshot("48-AfterDelete")
+    app.terminate()
+    app.launchEnvironment["SETLINE_TEST_IMPORT"] = nil
+    app.launch()
+    XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 25))
+    app.tabBars.buttons["Profile"].tap()
+    XCTAssertTrue(workouts.firstMatch.waitForExistence(timeout: 10))
+    XCTAssertEqual(workouts.count, 1)
+    workouts.firstMatch.tap()
+    XCTAssertTrue(
+      app.staticTexts["Chest-Supported Dumbbell Row"].firstMatch.waitForExistence(timeout: 10))
   }
   @MainActor
   func testEquipment() {
@@ -432,6 +494,14 @@ final class NavigationTests: XCTestCase {
     XCTAssertEqual(first.value as? String, "7")
     XCTAssertEqual(app.textFields["set-input-reps"].firstMatch.value as? String, "10")
     snapshot("24-Previous")
+    app.buttons["Exercise options"].firstMatch.tap()
+    let prior = app.buttons["Previous workout"].firstMatch
+    XCTAssertTrue(prior.waitForExistence(timeout: 8))
+    prior.tap()
+    let previous = app.navigationBars["Previous workout"].firstMatch
+    XCTAssertTrue(previous.waitForExistence(timeout: 8))
+    snapshot("49-PreviousSets")
+    previous.buttons["Close"].firstMatch.tap()
     let minimize = app.buttons["Minimize"].firstMatch
     XCTAssertTrue(minimize.waitForExistence(timeout: 10))
     minimize.tap()

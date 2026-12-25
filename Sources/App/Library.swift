@@ -7,29 +7,9 @@ struct Art: View {
   var size: CGFloat = 44
   var original = false
   var neutral = false
-  var showVideo = false
   var body: some View {
-    if !original, showVideo || store.log.exercisePhotos?[exercise.id] == nil,
-      let clip = store.forms.clip(for: exercise),
-      showVideo || exercise.artwork == nil || clip.credit == nil,
-      let image = clip.thumbnail()
-    {
-      Image(uiImage: image).resizable().scaledToFill()
-        .frame(width: size, height: size).clipShape(Circle())
-        .overlay(alignment: .bottomTrailing) {
-          if size > 38 {
-            Image(systemName: "play.fill").font(.system(size: 8))
-              .foregroundStyle(.white).frame(width: 16, height: 16)
-              .background(.black.opacity(0.8), in: Circle())
-          }
-        }.accessibilityHidden(true)
-    } else {
-      picture
-    }
-  }
-  private var picture: some View {
     let path = "Art/" + (exercise.artwork ?? exercise.id) + ".png"
-    return Group {
+    Group {
       if !original, let photo = store.exercisePhoto(exercise) {
         Image(uiImage: photo).resizable().scaledToFill()
       } else if let file = Bundle.main.resourceURL?.appendingPathComponent(path),
@@ -48,10 +28,9 @@ struct MovementLabel: View {
   @Environment(\.palette) private var palette
   @Environment(\.n3moSize) var spacing
   let exercise: Exercise
-  var showVideo = false
   var body: some View {
     HStack(spacing: 12) {
-      Art(exercise: exercise, showVideo: showVideo)
+      Art(exercise: exercise)
       VStack(alignment: .leading, spacing: 2 + spacing.extraTextSpacing) {
         Text(exercise.name).font(.body.weight(.medium)).foregroundStyle(palette.text)
         Text(exercise.category + " · " + exercise.equipment).font(.footnote).foregroundStyle(
@@ -151,7 +130,7 @@ struct Library: View {
                 }
               } label: {
                 HStack {
-                  MovementLabel(exercise: item, showVideo: true)
+                  MovementLabel(exercise: item)
                   Spacer()
                   if onAdd != nil {
                     Image(systemName: selected.contains(item) ? "checkmark.circle.fill" : "circle")
@@ -427,25 +406,23 @@ struct ExerciseDetails: View {
         VStack(alignment: .leading, spacing: 17) {
           let hasDemo = store.forms.clip(for: ex) != nil
           HStack {
-            if !hasDemo || store.log.exercisePhotos?[ex.id] != nil {
-              Button {
-                largeImage = true
-              } label: {
-                Art(exercise: ex, size: 66)
-              }.buttonStyle(.plain).accessibilityLabel("Enlarge exercise picture")
-                .sheet(isPresented: $largeImage) {
-                  NavigationStack {
-                    Group {
-                      if let photo = store.exercisePhoto(ex) {
-                        Image(uiImage: photo).resizable().scaledToFit()
-                      } else {
-                        Art(exercise: ex, size: 280)
-                      }
-                    }.navigationTitle(ex.name).navigationBarTitleDisplayMode(.inline)
-                      .toolbar { ToolbarItem(placement: .confirmationAction) { Close() } }
-                  }.presentationDetents([.medium, .large])
-                }
-            }
+            Button {
+              largeImage = true
+            } label: {
+              Art(exercise: ex, size: 66)
+            }.buttonStyle(.plain).accessibilityLabel("Enlarge exercise picture")
+              .sheet(isPresented: $largeImage) {
+                NavigationStack {
+                  Group {
+                    if let photo = store.exercisePhoto(ex) {
+                      Image(uiImage: photo).resizable().scaledToFit()
+                    } else {
+                      Art(exercise: ex, size: 280)
+                    }
+                  }.navigationTitle(ex.name).navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Close() } }
+                }.presentationDetents([.medium, .large])
+              }
             VStack(alignment: .leading) {
               Text(ex.name).font(.title3.bold())
               Text(ex.category + " · " + ex.target).font(.subheadline).foregroundStyle(

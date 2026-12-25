@@ -77,7 +77,8 @@ struct Block: Identifiable, Codable, Equatable {
   var sets = [Entry()]
   var note: NoteList?
   var pinnedAtFinish: NoteList?
-  var work: [Entry] { sets.filter { $0.done && !$0.warmup && $0.valid(for: exercise.metric) } }
+  var completedSets: [Entry] { sets.filter { $0.done && $0.valid(for: exercise.metric) } }
+  var work: [Entry] { completedSets.filter { !$0.warmup } }
 }
 struct Session: Identifiable, Codable, Equatable {
   var id = UUID()
@@ -88,7 +89,8 @@ struct Session: Identifiable, Codable, Equatable {
   var loggedUnit: Unit?
   var note: String?
   var routineID: UUID?
-  var completed: Int { blocks.flatMap(\.sets).filter(\.done).count }
+  var completed: Int { blocks.reduce(0) { $0 + $1.completedSets.count } }
+  var unfinished: Int { blocks.reduce(0) { $0 + $1.sets.count } - completed }
   func repeated(at date: Date, keepingEffort: Bool = false) -> Self {
     var copy = Session(start: date, name: name, routineID: routineID)
     copy.blocks = blocks.map {
@@ -155,11 +157,15 @@ struct Journal: Codable, Equatable {
   func rest(for exercise: Exercise) -> Int {
     (overrides[exercise.id] ?? exercise).restSeconds ?? settings.rest
   }
+  mutating func deleteWorkout(id: UUID) {
+    guard let index = history.firstIndex(where: { $0.id == id }) else { return }
+    history.remove(at: index)
+  }
   @discardableResult mutating func finish(at end: Date = .now) -> Bool {
     guard var session = current else { return false }
     session.blocks = session.blocks.compactMap { item in
       var block = item
-      block.sets = item.sets.filter { $0.done && $0.valid(for: item.exercise.metric) }
+      block.sets = item.completedSets
       block.pinnedAtFinish = notes[item.exercise.id]?.nonBlank
       block.note = item.note?.nonBlank
       return block.sets.isEmpty ? nil : block

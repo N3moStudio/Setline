@@ -105,9 +105,7 @@ struct RoutineHome: View {
       }
   }
   private func counts(_ routine: Routine) -> some View {
-    let exercises = routine.blocks.count == 1 ? "1 exercise" : "\(routine.blocks.count) exercises"
-    let sets = routine.setCount == 1 ? "1 set" : "\(routine.setCount) sets"
-    return Text("\(exercises) · \(sets)").font(.footnote).foregroundStyle(palette.muted)
+    Text(routine.countSummary).font(.footnote).foregroundStyle(palette.muted)
   }
   private func startButton(_ routine: Routine) -> some View {
     Button("Start Routine") { if store.log.start(routine) { workout = true } }
@@ -194,7 +192,7 @@ struct ExploreRoutines: View {
                 Text(item.category.uppercased()).font(.caption2.bold()).foregroundStyle(
                   palette.accent)
                 Text(item.routine.name).font(.headline)
-                Text("\(item.routine.blocks.count) exercises · \(item.routine.setCount) sets")
+                Text(item.routine.countSummary)
                   .foregroundStyle(palette.muted).font(.footnote)
               }
               Spacer()
@@ -244,7 +242,7 @@ struct RoutineEditor: View {
           }
         } header: {
           if !draft.blocks.isEmpty {
-            Text("\(draft.blocks.count) exercises · \(draft.setCount) sets")
+            Text(draft.countSummary)
           }
         } footer: {
           if !draft.blocks.isEmpty {
@@ -303,6 +301,13 @@ struct RoutineEditor: View {
   }
 }
 
+extension Routine {
+  fileprivate var countSummary: String {
+    let exercises = blocks.count == 1 ? "1 exercise" : "\(blocks.count) exercises"
+    return exercises + " · " + setCountLabel(setCount)
+  }
+}
+
 private struct RoutineBlock: View {
   @Environment(\.palette) private var palette
   @Environment(Store.self) var store
@@ -313,7 +318,7 @@ private struct RoutineBlock: View {
       MovementLabel(exercise: store.exercise(block.exercise))
       if let last = store.log.previous(for: block.exercise) {
         Text(
-          "Previous · \(last.sets.count) working sets · "
+          "Previous · \(setCountLabel(last.sets.count)) · "
             + last.date.formatted(date: .abbreviated, time: .omitted)
         )
         .font(.footnote).foregroundStyle(palette.muted)
@@ -332,7 +337,7 @@ private struct RoutineBlock: View {
         }.buttonStyle(.borderless)
       }
       Stepper(
-        "\(block.sets.count) sets",
+        setCountLabel(block.sets.count),
         onIncrement: {
           block.sets.append(block.sets.last?.next() ?? Entry())
         }, onDecrement: block.sets.count > 1 ? { block.sets.removeLast() } : nil)

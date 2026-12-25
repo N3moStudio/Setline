@@ -59,14 +59,7 @@ struct Root: View {
       value: store.log.profileName == nil
     )
     .sheet(isPresented: $resume) { WorkoutSheet() }
-    .confirmationDialog(
-      "Discard this workout and all its sets?", isPresented: $discard, titleVisibility: .visible
-    ) {
-      Button("Discard Workout", role: .destructive) {
-        store.log.current = nil
-        store.log.restUntil = nil
-      }
-    }
+    .discardWorkoutAlert(isPresented: $discard)
     .task(id: store.log.alerts) { await Alerts.update(store.log.alerts) }
     .alert(
       "Setline",
@@ -301,5 +294,6 @@ struct Close: View {
   }
 }
 func display(_ v: Double) -> String { v.formatted(.number.precision(.fractionLength(0...2))) }
+func setCountLabel(_ count: Int) -> String { count == 1 ? "1 set" : "\(count) sets" }
 func clock(_ s: Int) -> String { String(format: "%d:%02d", s / 60, s % 60) }
 #Preview { Root().environment(Store(preview: true)).preferredColorScheme(.dark) }

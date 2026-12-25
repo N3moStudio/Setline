@@ -7,6 +7,46 @@ final class TrainingTests: XCTestCase {
     id: "bench", name: "Flat Barbell Bench Press", category: "Push", equipment: "Barbell",
     target: "Chest", metric: .weightReps, aliases: ["Bench Press"])
   let when = Date(timeIntervalSince1970: 1_767_186_000)
+  func testDeleteOnlyTheSelectedWorkoutEvenWithIdenticalNameAndTime() throws {
+    let kept = Session(
+      start: when, name: "Full Body A",
+      blocks: [
+        Block(exercise: bench, sets: [Entry(kg: 50, reps: 5, done: true)])
+      ], note: "Keep")
+    let removed = Session(
+      start: when, name: kept.name,
+      blocks: [
+        Block(exercise: bench, sets: [Entry(kg: 70, reps: 5, done: true)])
+      ], note: "Remove")
+    var book = Journal(history: [removed, kept], current: Session(name: kept.name))
+    book.notes[bench.id] = NoteList()
+    _ = book.notes[bench.id]?.add(.init("Keep pin"))
+    book.scheduled = [kept.repeated(at: when)]
+    var expected = book
+    expected.history = [kept]
+    book.deleteWorkout(id: removed.id)
+    book.deleteWorkout(id: removed.id)
+    XCTAssertEqual(book, expected)
+    XCTAssertEqual(book.bests(bench.id), [5: 50])
+    XCTAssertEqual(
+      try JSONDecoder().decode(Journal.self, from: JSONEncoder().encode(book)), expected)
+  }
+
+  func testFinishCountsMatchSavedSets() {
+    let sets = [
+      Entry(kg: 35, reps: 6, done: true, warmup: true),
+      Entry(kg: 50, reps: 5, done: true, rpe: 7.5),
+      Entry(kg: 50, reps: 5), Entry(reps: 5, done: true),
+    ]
+    let workout = Session(blocks: [Block(exercise: bench, sets: sets)])
+    XCTAssertEqual(workout.completed, 2)
+    XCTAssertEqual(workout.unfinished, 2)
+    var book = Journal(current: workout)
+    XCTAssertTrue(book.finish())
+    XCTAssertEqual(book.history.first?.blocks.first?.sets, Array(sets.prefix(2)))
+    XCTAssertEqual(book.history.first?.unfinished, 0)
+  }
+
   func testCannotFinishEmpty() {
     var book = Journal(current: Session())
     XCTAssertFalse(book.finish())

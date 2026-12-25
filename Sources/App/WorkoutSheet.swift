@@ -3,10 +3,12 @@ import SwiftUI
 private enum EditorRoute: Identifiable {
   case library
   case details(Exercise)
+  case previous(Exercise, PreviousPerformance)
   case calculator(Double)
   case rest(Exercise?)
   var id: String {
     if case let .details(e) = self { return e.id }
+    if case let .previous(e, _) = self { return "previous-" + e.id }
     if case .calculator = self { return "calculator" }
     if case .rest = self { return "timer" }
     return "picker"
@@ -19,6 +21,7 @@ struct WorkoutSheet: View {
   @Environment(\.dynamicTypeSize) private var type
   @State private var route: EditorRoute?
   @State private var end = false
+  @State private var saveFailed = false
   @State private var discard = false
   @FocusState private var editing: Bool
   @FocusState private var noteFocus: NoteCursor?
@@ -70,7 +73,11 @@ struct WorkoutSheet: View {
                 .foregroundStyle(palette.accent).frame(maxWidth: .infinity, minHeight: 44)
                 .overlay(RoundedRectangle(cornerRadius: 9).stroke(palette.text.opacity(0.18)))
             }.accessibilityIdentifier("add-exercise").frame(maxWidth: .infinity)
-            Button("Discard Workout", role: .destructive) { discard = true }.font(.subheadline)
+            Button("Discard Workout", role: .destructive) {
+              editing = false
+              noteFocus = nil
+              discard = true
+            }.font(.subheadline)
               .foregroundStyle(.red).frame(maxWidth: .infinity, minHeight: 44)
           }.padding(.horizontal, 16).padding(.vertical, 12)
         }.pageSurface().scrollDismissesKeyboard(.interactively)
@@ -118,6 +125,7 @@ struct WorkoutSheet: View {
             ToolbarItem(placement: .confirmationAction) {
               Button("Finish") {
                 editing = false
+                noteFocus = nil
                 end = true
               }.disabled(session.completed == 0).accessibilityIdentifier(
                 "finish-workout")
@@ -141,27 +149,54 @@ struct WorkoutSheet: View {
         }
       case .rest(let item): ExerciseRest(exercise: item)
       case .details(let item): ExerciseDetails(item: item)
+      case .previous(let exercise, let last):
+        NavigationStack {
+          ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+              MovementLabel(exercise: exercise)
+              Text(last.date.formatted(date: .abbreviated, time: .shortened))
+                .font(.subheadline).foregroundStyle(palette.muted)
+              LoggedSets(block: Block(exercise: exercise, sets: last.sets), unit: store.unit)
+            }.padding()
+          }.pageSurface().navigationTitle("Previous workout")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Close() } }
+        }.presentationDetents([.medium, .large])
       case .calculator(let kg):
         NavigationStack {
           PlateCalculator(initialKg: kg)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Close() } }
         }
       }
-    }.confirmationDialog("Save completed sets only?", isPresented: $end, titleVisibility: .visible)
-    {
+    }
+    .alert("Finish workout?", isPresented: $end, presenting: store.log.current) { _ in
+      Button("Cancel", role: .cancel) {}
       Button("Save Workout") {
         var journal = store.log
         guard journal.finish() else { return }
-        store.log = journal
-        dismiss()
+        do {
+          try store.replaceJournal(journal)
+          dismiss()
+        } catch {
+          saveFailed = true
+        }
       }
-    }.confirmationDialog("Discard all sets?", isPresented: $discard, titleVisibility: .visible) {
-      Button("Discard Workout", role: .destructive) {
-        store.log.current = nil
-        store.log.restUntil = nil
-        dismiss()
+    } message: { workout in
+      let count = workout.unfinished
+      if count == 0 {
+        Text("Save \(setCountLabel(workout.completed)) to your history?")
+      } else {
+        let omitted = count == 1 ? "1 unfinished set" : "\(count) unfinished sets"
+        Text(
+          "Save \(setCountLabel(workout.completed)) to your history? \(omitted) will be left out.")
       }
     }
+    .alert("Couldn’t save workout", isPresented: $saveFailed) {
+      Button("OK") {}
+    } message: {
+      Text("Your workout is still open. Check your available storage and try again.")
+    }
+    .discardWorkoutAlert(isPresented: $discard) { dismiss() }
   }
   private func workoutBlock(_ block: Block, session: Session) -> some View {
     let last = store.log.previous(for: block.exercise, before: session.start)
@@ -182,6 +217,13 @@ struct WorkoutSheet: View {
         }.buttonStyle(.plain)
         Spacer(minLength: 0)
         Menu("Exercise options", systemImage: "ellipsis") {
+          if let last {
+            Button("Previous workout", systemImage: "clock.arrow.circlepath") {
+              editing = false
+              noteFocus = nil
+              route = .previous(block.exercise, last)
+            }
+          }
           Button("Plate Calculator", systemImage: "dumbbell.fill") {
             let next = block.sets.first { !$0.done && $0.kg > 0 }
             route = .calculator(next?.kg ?? block.sets.last?.kg ?? 0)
@@ -195,17 +237,6 @@ struct WorkoutSheet: View {
       }
       ExerciseNotes(session: session.id, block: block, focus: $noteFocus) {
         route = .rest(block.exercise)
-      }
-      if let last {
-        DisclosureGroup(
-          "Previous · \(previous.count) working \(previous.count == 1 ? "set" : "sets")"
-        ) {
-          VStack(alignment: .leading, spacing: 6) {
-            Text(last.date.formatted(date: .abbreviated, time: .omitted)).foregroundStyle(
-              palette.muted)
-            ForEach(previous) { old in Text(old.summary(store.unit)) }
-          }.frame(maxWidth: .infinity, alignment: .leading)
-        }.font(.footnote).tint(palette.muted).foregroundStyle(palette.muted)
       }
       if !type.isAccessibilitySize { SetHeading(metric: block.exercise.metric).padding(.top, 7) }
       ForEach(block.sets) { entry in
@@ -254,6 +285,34 @@ struct WorkoutSheet: View {
     else { return }
     session.blocks.swapAt(i, i + offset)
     store.log.current = session
+  }
+}
+
+extension View {
+  func discardWorkoutAlert(isPresented: Binding<Bool>, onDiscard: @escaping () -> Void = {})
+    -> some View
+  {
+    modifier(DiscardWorkoutAlert(isPresented: isPresented, onDiscard: onDiscard))
+  }
+}
+
+private struct DiscardWorkoutAlert: ViewModifier {
+  @Environment(Store.self) private var store
+  @Binding var isPresented: Bool
+  let onDiscard: () -> Void
+  func body(content: Content) -> some View {
+    content.alert("Discard workout?", isPresented: $isPresented) {
+      Button("Cancel", role: .cancel) {}
+      Button("Discard Workout", role: .destructive) {
+        var journal = store.log
+        journal.current = nil
+        journal.restUntil = nil
+        store.log = journal
+        onDiscard()
+      }
+    } message: {
+      Text("This workout and its sets won’t be saved to history.")
+    }
   }
 }
 
@@ -347,8 +406,9 @@ private struct SetRow: View {
           }
         }
         Button("Remove set", role: .destructive) {
+          let id = entry.id
           if let i = store.log.current?.blocks.firstIndex(where: { $0.id == block }) {
-            store.log.current?.blocks[i].sets.removeAll { $0.id == entry.id }
+            store.log.current?.blocks[i].sets.removeAll { $0.id == id }
           }
         }
       } label: {
