@@ -32,7 +32,9 @@ final class NavigationTests: XCTestCase {
     snapshot("10-Statistics")
     let records = app.descendants(matching: .any).matching(identifier: "Personal records")
       .firstMatch
-    app.swipeUp(velocity: .slow)
+    let origin = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.76))
+    let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.40))
+    origin.press(forDuration: 0.08, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.45)
     XCTAssertTrue(records.waitForExistence(timeout: 10))
     snapshot("41-AdvancedStats")
     app.tabBars.buttons["Home"].tap()
@@ -147,9 +149,16 @@ final class NavigationTests: XCTestCase {
     snapshot("71-ExerciseRecords")
     tap("tab-History")
     XCTAssertTrue(app.buttons["tab-History"].firstMatch.isSelected)
+    let note = app.descendants(matching: .any).matching(
+      NSPredicate(format: "label CONTAINS %@", "Last rep was slow.")
+    ).firstMatch
+    XCTAssertTrue(note.waitForExistence(timeout: 10))
+    // Page selection updates before the interactive page controller finishes moving.
+    RunLoop.current.run(until: Date().addingTimeInterval(0.55))
     snapshot("72-ExerciseHistory")
     tap("tab-How To")
     XCTAssertTrue(app.buttons["tab-How To"].firstMatch.isSelected)
+    RunLoop.current.run(until: Date().addingTimeInterval(0.55))
     snapshot("73-ExerciseGuide")
     tap("add-from-details")
     XCTAssertTrue(app.buttons["exercise-rest"].firstMatch.waitForExistence(timeout: 15))

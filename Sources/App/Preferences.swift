@@ -26,7 +26,7 @@ struct Preferences: View {
               }.fixedSize(horizontal: false, vertical: true)
               Spacer(minLength: 0)
               arrow
-            }.padding(20).multilineTextAlignment(.leading)
+            }.padding(.horizontal, 17).padding(.vertical, 10).multilineTextAlignment(.leading)
               .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
           }.buttonStyle(.plain).listRowInsets(EdgeInsets())
             .accessibilityLabel("Appearance")
@@ -51,7 +51,8 @@ struct Preferences: View {
           }
         } header: {
           heading("Personal")
-        }.listRowBackground(palette.surface)
+        }.listRowInsets(EdgeInsets(top: 3, leading: 16, bottom: 3, trailing: 16)).listRowBackground(
+          palette.surface)
         Section {
           NavigationLink {
             WorkoutPreferences()
@@ -79,7 +80,8 @@ struct Preferences: View {
           }.accessibilityIdentifier("units-settings")
         } header: {
           heading("Training")
-        }.listRowBackground(palette.surface)
+        }.listRowInsets(EdgeInsets(top: 3, leading: 16, bottom: 3, trailing: 16)).listRowBackground(
+          palette.surface)
         Section {
           NavigationLink {
             TransferView()
@@ -93,7 +95,8 @@ struct Preferences: View {
           }
         } header: {
           heading("Data")
-        }.listRowBackground(palette.surface)
+        }.listRowInsets(EdgeInsets(top: 3, leading: 16, bottom: 3, trailing: 16)).listRowBackground(
+          palette.surface)
         Section {
           NavigationLink {
             DesignNotices()
@@ -107,8 +110,9 @@ struct Preferences: View {
             Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
           Text("Setline " + (version ?? "")).font(.footnote).foregroundStyle(palette.muted)
             .frame(maxWidth: .infinity).padding(.vertical, 8)
-        }.listRowBackground(palette.surface)
-      }.listSectionSpacing(18).pageSurface()
+        }.listRowInsets(EdgeInsets(top: 3, leading: 16, bottom: 3, trailing: 16)).listRowBackground(
+          palette.surface)
+      }.listSectionSpacing(12).contentMargins(.top, 10, for: .scrollContent).pageSurface()
         .navigationTitle("Settings").navigationBarTitleDisplayMode(.inline).toolbar {
           ToolbarItem(placement: .cancellationAction) { Close() }
         }

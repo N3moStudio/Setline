@@ -180,7 +180,7 @@ private struct MeasurementChart: View {
           ForEach(GraphRange.allCases, id: \.self) { item in
             Text(item == .quarter ? "Last 3 months" : item.rawValue).tag(item)
           }
-        }.pickerStyle(.menu).accessibilityIdentifier("measurement-range")
+        }.pickerStyle(.menu).labelsHidden().accessibilityIdentifier("measurement-range")
       }
       if entries.isEmpty {
         ContentUnavailableView(

@@ -85,7 +85,7 @@ struct ExerciseDetails: View {
       }.pageSurface().navigationTitle("Exercise Details").navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
           if let actionTitle, let add {
-            Button(action: add) { Text(actionTitle).blueButton() }
+            Button(action: add) { Text(actionTitle).frame(maxWidth: .infinity).blueButton() }
               .accessibilityIdentifier("add-from-details").padding(.horizontal).padding(
                 .vertical, 8
               ).background(.bar)

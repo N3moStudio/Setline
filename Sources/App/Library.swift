@@ -224,8 +224,9 @@ struct Library: View {
               finishSelection()
             } label: {
               Text(replacing == nil ? "Add \(selected.count) selected" : "Replace Exercise")
-                .blueButton()
-            }.accessibilityIdentifier("add-selected").padding()
+                .frame(maxWidth: .infinity).blueButton()
+            }.accessibilityIdentifier("add-selected").padding(.horizontal).padding(.vertical, 8)
+              .background(.bar)
           }
         }
         .alert("Replace “\(replacing?.exercise.name ?? "")”?", isPresented: $confirmReplace) {
