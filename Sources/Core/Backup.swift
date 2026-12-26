@@ -48,7 +48,6 @@ extension Journal {
       distinct(sessions.map(\.id)), distinct(measurements.map(\.id)),
       distinct(options.gyms.map(\.id)), distinct(settings.sections),
       Set(settings.sections) == Set(SectionKind.allCases),
-      (15...900).contains(settings.rest), (15...900).contains(settings.warmup),
       (0...7).contains(options.firstDay), (1...60).contains(options.timeStep),
       (0.25...10).contains(options.weightStep), (0...60).contains(options.minutesBefore),
       overrides.allSatisfy({ $0.key == $0.value.id && $0.value.isPortable })

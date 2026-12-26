@@ -63,20 +63,47 @@ final class TrainingTests: XCTestCase {
     XCTAssertTrue(Entry(kg: 25, reps: 10).valid(for: .weightReps))
     XCTAssertFalse(Entry(kg: .infinity, reps: 1).valid(for: .weightReps))
   }
-  func testCompletionRestAndUndo() {
+  func testExerciseRestStartsOffAndPersistsForOnlyThatExercise() throws {
     let set = Entry(kg: 40, reps: 12)
     let item = Block(exercise: bench, sets: [set])
     var book = Journal(current: Session(blocks: [item]))
     book.mark(item.id, set.id, now: when)
-    XCTAssertEqual(book.restUntil, when.addingTimeInterval(90))
+    XCTAssertNil(book.restUntil)
     book.mark(item.id, set.id, now: when)
     XCTAssertNil(book.restUntil)
     XCTAssertEqual(book.current?.completed, 0)
+    book.setRest(105, for: bench)
+    book = try JSONDecoder().decode(Journal.self, from: JSONEncoder().encode(book))
+    var other = bench
+    other.id = "incline"
+    XCTAssertEqual(book.rest(for: other), 0)
+    book.mark(item.id, set.id, now: when)
+    XCTAssertEqual(book.restUntil, when.addingTimeInterval(105))
+    book.mark(item.id, set.id, now: when)
+    XCTAssertNil(book.restUntil)
     book.current?.blocks[0].sets[0].warmup = true
     book.mark(item.id, set.id, now: when)
-    XCTAssertEqual(book.restUntil, when.addingTimeInterval(60))
+    XCTAssertEqual(book.restUntil, when.addingTimeInterval(105))
     XCTAssertTrue(book.finish())
     XCTAssertNil(book.restUntil)
+    XCTAssertEqual(book.rest(for: bench), 105)
+    book.setRest(0, for: bench)
+    XCTAssertEqual(book.rest(for: bench), 0)
+  }
+  func testOldJournalWithGlobalDurationsDoesNotStartAManualTimer() throws {
+    var data = try XCTUnwrap(
+      JSONSerialization.jsonObject(with: JSONEncoder().encode(Settings())) as? [String: Any])
+    data["rest"] = 90
+    data["warmup"] = 60
+    let settings = try JSONDecoder().decode(
+      Settings.self, from: JSONSerialization.data(withJSONObject: data))
+    let block = Block(exercise: bench, sets: [Entry(kg: 35, reps: 6, warmup: true)])
+    var book = Journal(current: Session(blocks: [block]), settings: settings)
+    XCTAssertEqual(book.rest(for: bench), 0)
+    book.mark(block.id, block.sets[0].id)
+    XCTAssertNil(book.restUntil)
+    XCTAssertFalse(
+      String(decoding: try JSONEncoder().encode(settings), as: UTF8.self).contains("\"rest\":"))
   }
   func testOnlyCompletedWorkInStats() {
     let sets = [

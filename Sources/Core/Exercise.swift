@@ -77,8 +77,6 @@ struct Settings: Codable, Equatable {
   var startRest = true
   var autoClose = true
   var showNotes = true
-  var rest = 90
-  var warmup = 60
   var sections = SectionKind.allCases
   var hidden: Set<SectionKind> = []
   var monday = false

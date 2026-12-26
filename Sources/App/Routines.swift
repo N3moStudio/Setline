@@ -215,6 +215,7 @@ struct RoutineEditor: View {
   @State var draft: Routine
   var onSaved: (() -> Void)? = nil
   @State private var adding = false
+  @State private var replacing: Block?
   private var existing: Bool { store.log.routines.contains { $0.id == draft.id } }
   private var conflict: Bool {
     store.log.routines.contains { $0.id != draft.id && $0.name.matchKey == draft.name.matchKey }
@@ -236,7 +237,7 @@ struct RoutineEditor: View {
         }.listRowBackground(palette.surface)
         Section {
           ForEach($draft.blocks) { $block in
-            RoutineBlock(block: $block)
+            RoutineBlock(block: $block) { replacing = block }
           }.onDelete { draft.blocks.remove(atOffsets: $0) }.onMove {
             draft.blocks.move(fromOffsets: $0, toOffset: $1)
           }
@@ -286,6 +287,16 @@ struct RoutineEditor: View {
             }.disabled(!draft.valid || conflict).accessibilityIdentifier("save-routine")
           }
         }
+        .sheet(item: $replacing) { old in
+          Library(replacing: old) { selection in
+            guard let item = selection.first,
+              let index = draft.blocks.firstIndex(where: { $0.id == old.id })
+            else { return }
+            let next = store.log.replacement(
+              for: old, with: item, in: Session(blocks: draft.blocks))
+            draft.blocks[index] = Block(exercise: next.exercise, sets: next.sets.map { $0.next() })
+          }
+        }
         .sheet(isPresented: $adding) {
           Library { selection in
             for e in selection {
@@ -312,10 +323,16 @@ private struct RoutineBlock: View {
   @Environment(\.palette) private var palette
   @Environment(Store.self) var store
   @Binding var block: Block
+  let replace: () -> Void
   @State private var target: Entry?
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
-      MovementLabel(exercise: store.exercise(block.exercise))
+      HStack {
+        MovementLabel(exercise: store.exercise(block.exercise))
+        Spacer(minLength: 4)
+        Button("Replace Exercise", systemImage: "arrow.triangle.2.circlepath", action: replace)
+          .labelStyle(.iconOnly).buttonStyle(.borderless).frame(minWidth: 44, minHeight: 44)
+      }
       if let last = store.log.previous(for: block.exercise) {
         Text(
           "Previous · \(setCountLabel(last.sets.count)) · "

@@ -2,12 +2,14 @@ import SwiftUI
 
 private enum EditorRoute: Identifiable {
   case library
+  case replace(Block)
   case details(Exercise)
   case previous(Exercise, PreviousPerformance)
   case calculator(Double)
-  case rest(Exercise?)
+  case rest(Exercise)
   var id: String {
     if case let .details(e) = self { return e.id }
+    if case let .replace(block) = self { return "replace-" + block.id.uuidString }
     if case let .previous(e, _) = self { return "previous-" + e.id }
     if case .calculator = self { return "calculator" }
     if case .rest = self { return "timer" }
@@ -21,6 +23,8 @@ struct WorkoutSheet: View {
   @Environment(\.dynamicTypeSize) private var type
   @State private var route: EditorRoute?
   @State private var end = false
+  @State private var updateName: String?
+  @State private var removing: Block?
   @State private var saveFailed = false
   @State private var discard = false
   @FocusState private var editing: Bool
@@ -120,12 +124,20 @@ struct WorkoutSheet: View {
                 }
               }.accessibilityIdentifier("edit-workout-note")
 
-              Button("Rest Timer", systemImage: "timer") { route = .rest(nil) }
+              Menu("Rest timers", systemImage: "timer") {
+                ForEach(timerExercises(session)) { item in
+                  let seconds = store.log.rest(for: item)
+                  Button(item.name + " · " + (seconds == 0 ? "Off" : clock(seconds))) {
+                    route = .rest(item)
+                  }
+                }
+              }.disabled(session.blocks.isEmpty)
             }
             ToolbarItem(placement: .confirmationAction) {
               Button("Finish") {
                 editing = false
                 noteFocus = nil
+                updateName = store.log.pendingRoutineUpdate?.name
                 end = true
               }.disabled(session.completed == 0).accessibilityIdentifier(
                 "finish-workout")
@@ -146,6 +158,10 @@ struct WorkoutSheet: View {
         Library { selected in
           let blocks = selected.map { store.log.newBlock($0) }
           store.log.current?.blocks.append(contentsOf: blocks)
+        }
+      case .replace(let old):
+        Library(replacing: old) { selection in
+          if let item = selection.first { store.log.replaceExercise(old.id, with: item) }
         }
       case .rest(let item): ExerciseRest(exercise: item)
       case .details(let item): ExerciseDetails(item: item)
@@ -169,21 +185,24 @@ struct WorkoutSheet: View {
         }
       }
     }
-    .alert("Finish workout?", isPresented: $end, presenting: store.log.current) { _ in
+    .alert(
+      updateName.map { "Update “\($0)”?" } ?? "Finish workout?", isPresented: $end,
+      presenting: store.log.current
+    ) { _ in
       Button("Cancel", role: .cancel) {}
-      Button("Save Workout") {
-        var journal = store.log
-        guard journal.finish() else { return }
-        do {
-          try store.replaceJournal(journal)
-          dismiss()
-        } catch {
-          saveFailed = true
-        }
+      if updateName != nil {
+        Button("Update Routine & Save") { save(updatingRoutine: true) }
+        Button("Keep Routine & Save") { save() }
+      } else {
+        Button("Save Workout") { save() }
       }
     } message: { workout in
       let count = workout.unfinished
-      if count == 0 {
+      if updateName != nil {
+        Text(
+          "Use the new exercise list next time? Both options save only today’s completed sets to history."
+        )
+      } else if count == 0 {
         Text("Save \(setCountLabel(workout.completed)) to your history?")
       } else {
         let omitted = count == 1 ? "1 unfinished set" : "\(count) unfinished sets"
@@ -191,12 +210,43 @@ struct WorkoutSheet: View {
           "Save \(setCountLabel(workout.completed)) to your history? \(omitted) will be left out.")
       }
     }
+    .alert(
+      "Remove exercise?",
+      isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+      presenting: removing
+    ) { block in
+      Button("Cancel", role: .cancel) {}
+      Button("Remove Exercise", role: .destructive) {
+        store.log.current?.blocks.removeAll { $0.id == block.id }
+      }
+    } message: { block in
+      Text(
+        "This removes \(block.exercise.name), its sets and its notes from this workout. Pinned notes will stay."
+      )
+    }
     .alert("Couldn’t save workout", isPresented: $saveFailed) {
       Button("OK") {}
     } message: {
       Text("Your workout is still open. Check your available storage and try again.")
     }
     .discardWorkoutAlert(isPresented: $discard) { dismiss() }
+  }
+  private func save(updatingRoutine: Bool = false) {
+    var journal = store.log
+    guard journal.finish(updatingRoutine: updatingRoutine) else {
+      saveFailed = true
+      return
+    }
+    do {
+      try store.replaceJournal(journal)
+      dismiss()
+    } catch {
+      saveFailed = true
+    }
+  }
+  private func timerExercises(_ session: Session) -> [Exercise] {
+    var seen = Set<String>()
+    return session.blocks.map { store.exercise($0.exercise) }.filter { seen.insert($0.id).inserted }
   }
   private func workoutBlock(_ block: Block, session: Session) -> some View {
     let last = store.log.previous(for: block.exercise, before: session.start)
@@ -217,6 +267,11 @@ struct WorkoutSheet: View {
         }.buttonStyle(.plain)
         Spacer(minLength: 0)
         Menu("Exercise options", systemImage: "ellipsis") {
+          Button("Replace Exercise", systemImage: "arrow.triangle.2.circlepath") {
+            editing = false
+            noteFocus = nil
+            route = .replace(block)
+          }
           if let last {
             Button("Previous workout", systemImage: "clock.arrow.circlepath") {
               editing = false
@@ -231,9 +286,14 @@ struct WorkoutSheet: View {
           Button("Move up", systemImage: "arrow.up") { move(block.id, by: -1) }
           Button("Move down", systemImage: "arrow.down") { move(block.id, by: 1) }
           Button("Remove", systemImage: "trash", role: .destructive) {
-            store.log.current?.blocks.removeAll { $0.id == block.id }
+            if block.hasLoggedData {
+              removing = block
+            } else {
+              store.log.current?.blocks.removeAll { $0.id == block.id }
+            }
           }
         }.labelStyle(.iconOnly).tint(palette.text).frame(minWidth: 44, minHeight: 44)
+          .accessibilityIdentifier("exercise-options")
       }
       ExerciseNotes(session: session.id, block: block, focus: $noteFocus) {
         route = .rest(block.exercise)

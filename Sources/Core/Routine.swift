@@ -55,7 +55,8 @@ struct Routine: Identifiable, Codable, Equatable {
       }
       return Block(exercise: item, sets: targets)
     }
-    return Session(start: date, name: name, blocks: fresh, routineID: id)
+    return Session(
+      start: date, name: name, blocks: fresh, routineID: id, initialBlockIDs: fresh.map(\.id))
   }
 
   var valid: Bool {
@@ -110,6 +111,51 @@ struct PreviousPerformance {
 }
 
 extension Journal {
+  /// Reuse untouched targets, including distinct targets for repeated exercises.
+  /// A heavier set, a new RPE or skipping an exercise isn't a change to the plan.
+  var pendingRoutineUpdate: Routine? {
+    guard let session = current, let id = session.routineID,
+      var routine = routines.first(where: { $0.id == id }),
+      !session.blocks.isEmpty,
+      session.initialBlockIDs != session.blocks.map(\.id),
+      session.blocks.map(\.exercise.id) != routine.blocks.map(\.exercise.id)
+    else { return nil }
+    let originals = routine.blocks
+    routine.blocks = session.blocks.map { block in
+      if let index = session.initialBlockIDs?.firstIndex(of: block.id),
+        originals.indices.contains(index), originals[index].exercise.id == block.exercise.id,
+        originals[index].exercise.metric == block.exercise.metric
+      {
+        return originals[index]
+      }
+      let targets = block.sets.map { $0.next() }
+      return Block(
+        exercise: overrides[block.exercise.id] ?? block.exercise,
+        sets: targets.isEmpty ? [Entry()] : targets)
+    }
+    return routine.valid ? routine : nil
+  }
+
+  /// A different movement gets its own history, never the outgoing movement's numbers.
+  func replacement(for old: Block, with exercise: Exercise, in session: Session) -> Block {
+    let item = overrides[exercise.id] ?? exercise
+    let blanks = old.sets.map { Entry(warmup: $0.warmup) }
+    var next = Block(exercise: item, sets: blanks.isEmpty ? [Entry()] : blanks)
+    guard let index = session.blocks.firstIndex(where: { $0.id == old.id }) else { return next }
+    var plan = session
+    plan.blocks[index] = next
+    next = fillingTargets(in: plan).blocks[index]
+    return next
+  }
+  mutating func replaceExercise(_ id: UUID, with exercise: Exercise) {
+    guard var session = current, let i = session.blocks.firstIndex(where: { $0.id == id }),
+      session.blocks[i].exercise.id != exercise.id
+    else { return }
+    let next = replacement(for: session.blocks[i], with: exercise, in: session)
+    session.blocks[i] = next
+    current = session
+  }
+
   mutating func installExamplesIfNeeded(_ catalog: [Exercise]) {
     if savedRoutines == nil { routines = Routine.examples(catalog) }
   }

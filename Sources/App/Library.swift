@@ -43,7 +43,9 @@ struct Library: View {
   @Environment(\.palette) private var palette
   @Environment(Store.self) var store
   @Environment(\.dismiss) var dismiss
+  var replacing: Block? = nil
   var onAdd: (([Exercise]) -> Void)? = nil
+  @State private var confirmReplace = false
   @State private var filter = ""
   @State private var group = "All"
   @State private var equipment = "All"
@@ -64,7 +66,8 @@ struct Library: View {
   }
   var results: [Exercise] {
     items.filter {
-      (group == "All" || $0.category == group) && (equipment == "All" || $0.equipment == equipment)
+      $0.id != replacing?.exercise.id && (group == "All" || $0.category == group)
+        && (equipment == "All" || $0.equipment == equipment)
         && (target == "All" || $0.target == target || $0.secondary?.contains(target) == true)
         && (filter.isEmpty || $0.matches(filter))
         && (!withVideo || store.forms.clip(for: $0) != nil)
@@ -123,6 +126,8 @@ struct Library: View {
               Button {
                 if onAdd == nil {
                   sheet = .detail(item)
+                } else if replacing != nil {
+                  selected = [item]
                 } else if let i = selected.firstIndex(of: item) {
                   selected.remove(at: i)
                 } else {
@@ -150,7 +155,9 @@ struct Library: View {
         }
       }.listStyle(.insetGrouped).listSectionSpacing(14)
         .pageSurface().contentMargins(.top, 12, for: .scrollContent)
-        .navigationTitle(onAdd == nil ? "Exercises" : "Pick Exercise")
+        .navigationTitle(
+          replacing != nil ? "Replace Exercise" : (onAdd == nil ? "Exercises" : "Pick Exercise")
+        )
         .navigationBarTitleDisplayMode(.inline)
         .searchable(
           text: $filter, placement: .navigationBarDrawer(displayMode: .always),
@@ -179,14 +186,26 @@ struct Library: View {
           }
         }
         .safeAreaInset(edge: .bottom) {
-          if let add = onAdd, !selected.isEmpty {
+          if onAdd != nil, !selected.isEmpty {
             Button {
-              add(selected.map { store.exercise($0) })
-              dismiss()
+              if let replacing, replacing.hasLoggedData {
+                confirmReplace = true
+              } else {
+                acceptSelection()
+              }
             } label: {
-              Text("Add \(selected.count) selected").blueButton()
+              Text(replacing == nil ? "Add \(selected.count) selected" : "Replace Exercise")
+                .blueButton()
             }.accessibilityIdentifier("add-selected").padding()
           }
+        }
+        .alert("Replace “\(replacing?.exercise.name ?? "")”?", isPresented: $confirmReplace) {
+          Button("Cancel", role: .cancel) {}
+          Button("Replace Exercise", role: .destructive) { acceptSelection() }
+        } message: {
+          Text(
+            "This removes its sets and exercise notes from this workout. Pinned notes and past workouts will stay."
+          )
         }
         .sheet(isPresented: $muscleFilter) {
           FilterSheet(title: "All Muscles", items: items, selected: $target, muscles: true)
@@ -213,6 +232,10 @@ struct Library: View {
         }
         .onAppear { items = store.library }
     }
+  }
+  private func acceptSelection() {
+    onAdd?(selected.map { store.exercise($0) })
+    dismiss()
   }
 }
 

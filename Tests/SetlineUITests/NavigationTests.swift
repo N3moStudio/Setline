@@ -90,6 +90,17 @@ final class NavigationTests: XCTestCase {
     selected.tap()
     XCTAssertTrue(app.buttons["Complete set"].firstMatch.waitForExistence(timeout: 10))
     snapshot("05-Session")
+    let rest = app.buttons["exercise-rest"].firstMatch
+    XCTAssertTrue(rest.label.contains("Off"))
+    rest.tap()
+    let twoMinutes = app.buttons["rest-choice-120"].firstMatch
+    XCTAssertTrue(twoMinutes.waitForExistence(timeout: 10))
+    twoMinutes.tap()
+    XCTAssertTrue(twoMinutes.isSelected)
+    snapshot("50-ExerciseRest")
+    app.buttons["save-exercise-rest"].firstMatch.tap()
+    XCTAssertTrue(rest.waitForExistence(timeout: 10))
+    XCTAssertTrue(rest.label.contains("2:00"))
     let reps = app.textFields["set-input-reps"].firstMatch
     XCTAssertTrue(reps.waitForExistence(timeout: 10))
     reps.tap()
@@ -138,6 +149,51 @@ final class NavigationTests: XCTestCase {
     app.tabBars.buttons["Profile"].tap()
     XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 10))
     snapshot("07-Logged")
+  }
+  @MainActor
+  func testReplaceExerciseAndUpdateRoutine() {
+    let app = launch()
+    XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 25))
+    app.tabBars.buttons["Routines"].tap()
+    let start = app.buttons["start-Upper Day"].firstMatch
+    XCTAssertTrue(start.waitForExistence(timeout: 10))
+    start.tap()
+    let menu = app.buttons["exercise-options"].firstMatch
+    XCTAssertTrue(menu.waitForExistence(timeout: 10))
+    menu.tap()
+    let replace = app.buttons["Replace Exercise"].firstMatch
+    XCTAssertTrue(replace.waitForExistence(timeout: 10))
+    snapshot("51-ReplaceMenu")
+    replace.tap()
+    let backExtension = app.buttons["pick-45-bench-back-extension"].firstMatch
+    XCTAssertTrue(backExtension.waitForExistence(timeout: 10))
+    backExtension.tap()
+    let accept = app.buttons["add-selected"].firstMatch
+    XCTAssertTrue(accept.waitForExistence(timeout: 8))
+    snapshot("52-ReplaceExercise")
+    accept.tap()
+    let exercise = app.buttons["45° Bench Back Extension"].firstMatch
+    XCTAssertTrue(exercise.waitForExistence(timeout: 10))
+    let reps = app.textFields["set-input-reps"].firstMatch
+    reps.tap()
+    reps.typeText("5")
+    let done = app.toolbars.buttons["Done"].firstMatch
+    if done.exists && done.isHittable { done.tap() }
+    app.buttons["Complete set"].firstMatch.tap()
+    XCTAssertTrue(app.buttons["Undo set"].firstMatch.waitForExistence(timeout: 10))
+    XCTAssertFalse(app.buttons["Skip"].exists)
+    app.buttons["finish-workout"].firstMatch.tap()
+    let update = app.alerts.buttons["Update Routine & Save"].firstMatch
+    XCTAssertTrue(update.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.alerts.buttons["Keep Routine & Save"].firstMatch.exists)
+    XCTAssertTrue(app.alerts.buttons["Cancel"].firstMatch.exists)
+    snapshot("53-UpdateRoutine")
+    update.tap()
+    XCTAssertTrue(start.waitForExistence(timeout: 10))
+    start.tap()
+    XCTAssertTrue(exercise.waitForExistence(timeout: 10))
+    XCTAssertEqual(app.textFields["set-input-reps"].firstMatch.value as? String, "5")
+    snapshot("54-UpdatedRoutine")
   }
   @MainActor
   func testDeleteOneOfTwoMatchingWorkouts() {
@@ -494,7 +550,7 @@ final class NavigationTests: XCTestCase {
     XCTAssertEqual(first.value as? String, "7")
     XCTAssertEqual(app.textFields["set-input-reps"].firstMatch.value as? String, "10")
     snapshot("24-Previous")
-    app.buttons["Exercise options"].firstMatch.tap()
+    app.buttons["exercise-options"].firstMatch.tap()
     let prior = app.buttons["Previous workout"].firstMatch
     XCTAssertTrue(prior.waitForExistence(timeout: 8))
     prior.tap()

@@ -78,6 +78,9 @@ struct Block: Identifiable, Codable, Equatable {
   var note: NoteList?
   var pinnedAtFinish: NoteList?
   var completedSets: [Entry] { sets.filter { $0.done && $0.valid(for: exercise.metric) } }
+  var hasLoggedData: Bool {
+    note?.nonBlank != nil || sets.contains { $0.done || $0.started != nil }
+  }
   var work: [Entry] { completedSets.filter { !$0.warmup } }
 }
 struct Session: Identifiable, Codable, Equatable {
@@ -89,6 +92,8 @@ struct Session: Identifiable, Codable, Equatable {
   var loggedUnit: Unit?
   var note: String?
   var routineID: UUID?
+  // Active block IDs in their starting order, before any edits or reordering.
+  var initialBlockIDs: [UUID]?
   var completed: Int { blocks.reduce(0) { $0 + $1.completedSets.count } }
   var unfinished: Int { blocks.reduce(0) { $0 + $1.sets.count } - completed }
   func repeated(at date: Date, keepingEffort: Bool = false) -> Self {
@@ -98,6 +103,7 @@ struct Session: Identifiable, Codable, Equatable {
         exercise: $0.exercise,
         sets: $0.sets.map { $0.next(keepingEffort: keepingEffort && $0.done && !$0.warmup) })
     }
+    if routineID != nil { copy.initialBlockIDs = copy.blocks.map(\.id) }
     return copy
   }
 }
@@ -149,19 +155,31 @@ struct Journal: Codable, Equatable {
     guard entry.valid(for: session.blocks[i].exercise.metric) || entry.done else { return }
     session.blocks[i].sets[j].done.toggle()
     current = session
-    let seconds = entry.warmup ? settings.warmup : rest(for: session.blocks[i].exercise)
+    let seconds = rest(for: session.blocks[i].exercise)
     restUntil =
       !entry.done && settings.timer && settings.startRest && seconds > 0
       ? now.addingTimeInterval(Double(seconds)) : nil
   }
   func rest(for exercise: Exercise) -> Int {
-    (overrides[exercise.id] ?? exercise).restSeconds ?? settings.rest
+    (overrides[exercise.id] ?? exercise).restSeconds ?? 0
+  }
+  mutating func setRest(_ seconds: Int, for exercise: Exercise) {
+    guard (0...3600).contains(seconds) else { return }
+    var item = overrides[exercise.id] ?? exercise
+    item.restSeconds = seconds
+    saveExercise(item)
+    if seconds > 0 {
+      settings.timer = true
+      settings.startRest = true
+    }
   }
   mutating func deleteWorkout(id: UUID) {
     guard let index = history.firstIndex(where: { $0.id == id }) else { return }
     history.remove(at: index)
   }
-  @discardableResult mutating func finish(at end: Date = .now) -> Bool {
+  @discardableResult mutating func finish(at end: Date = .now, updatingRoutine: Bool = false)
+    -> Bool
+  {
     guard var session = current else { return false }
     session.blocks = session.blocks.compactMap { item in
       var block = item
@@ -171,6 +189,14 @@ struct Journal: Codable, Equatable {
       return block.sets.isEmpty ? nil : block
     }
     guard !session.blocks.isEmpty else { return false }
+    // Build the routine from the unfiltered plan. History gets only completed sets.
+    if updatingRoutine {
+      guard let update = pendingRoutineUpdate,
+        let index = routines.firstIndex(where: { $0.id == update.id })
+      else { return false }
+      routines[index] = update
+    }
+    session.initialBlockIDs = nil
     session.end = end
     session.note = session.note?.nonBlank
     session.loggedUnit = settings.unit

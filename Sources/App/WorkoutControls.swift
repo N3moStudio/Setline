@@ -4,46 +4,48 @@ struct ExerciseRest: View {
   @Environment(\.palette) private var palette
   @Environment(Store.self) var store
   @Environment(\.dismiss) var dismiss
-  var exercise: Exercise?
-  @State private var seconds = 90
+  let exercise: Exercise
+  @State private var seconds = 0
   var body: some View {
     NavigationStack {
-      VStack(spacing: 14) {
-        Text(exercise?.name ?? "Start a countdown").foregroundStyle(palette.muted)
+      ScrollView {
+        VStack(spacing: 12) {
+          Text(exercise.name).font(.headline).multilineTextAlignment(.center)
+          Text("Applies to this exercise in every workout.").font(.subheadline).foregroundStyle(
+            palette.muted
+          )
           .multilineTextAlignment(.center)
-        Picker("Time", selection: $seconds) {
-          if exercise != nil {
-            Text("Default · " + clock(store.log.settings.rest)).tag(-1)
+          Picker("Rest time", selection: $seconds) {
             Text("Off").tag(0)
-          }
-          ForEach(values, id: \.self) { time in Text(clock(time)).monospacedDigit().tag(time) }
-        }.pickerStyle(.wheel).frame(height: 156).clipped()
-        Button {
-          if var item = exercise {
-            item = store.exercise(item)
-            item.restSeconds = seconds < 0 ? nil : seconds
-            store.log.saveExercise(item)
-            if seconds != 0 {
-              store.log.settings.timer = true
-              store.log.settings.startRest = true
+            ForEach(values, id: \.self) { time in Text(clock(time)).monospacedDigit().tag(time) }
+          }.pickerStyle(.wheel).frame(height: 150).clipped()
+          HStack(spacing: 8) {
+            ForEach([0, 60, 120, 180], id: \.self) { value in
+              Button {
+                seconds = value
+              } label: {
+                Text(value == 0 ? "Off" : clock(value)).monospacedDigit()
+                  .frame(maxWidth: .infinity, minHeight: 44)
+              }.buttonStyle(.plain).foregroundStyle(
+                seconds == value ? palette.accent : palette.text
+              )
+              .background(palette.raised, in: RoundedRectangle(cornerRadius: 10))
+              .accessibilityIdentifier("rest-choice-" + String(value))
+              .accessibilityAddTraits(seconds == value ? .isSelected : [])
             }
-          } else {
-            store.log.settings.timer = true
-            store.log.restUntil = Date.now.addingTimeInterval(Double(seconds))
           }
-          dismiss()
-        } label: {
-          Text(exercise == nil ? "Start Timer" : "Done").frame(maxWidth: .infinity).blueButton()
-        }
-      }.padding().navigationTitle("Rest Timer").navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .cancellationAction) { Close() } }
-        .onAppear {
-          if let exercise {
-            seconds = store.exercise(exercise).restSeconds ?? -1
-          } else {
-            seconds = store.log.settings.rest
+        }.padding()
+      }.navigationTitle("Rest Timer").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+          ToolbarItem(placement: .cancellationAction) { Close() }
+          ToolbarItem(placement: .confirmationAction) {
+            Button("Done") {
+              store.log.setRest(seconds, for: exercise)
+              dismiss()
+            }.accessibilityIdentifier("save-exercise-rest")
           }
         }
+        .onAppear { seconds = store.log.rest(for: exercise) }
     }.presentationDetents([.medium, .large])
   }
   private var values: [Int] {

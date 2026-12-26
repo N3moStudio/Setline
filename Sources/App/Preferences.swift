@@ -96,15 +96,9 @@ struct Preferences: View {
               } header: {
                 Text("Rest timer")
               } footer: {
-                Text("Leave the timer open to see how much extra time you rested.")
-              }.listRowBackground(palette.surface)
-              Section("Default rest") {
-                Stepper(
-                  "Warm-up sets   " + clock(store.log.settings.warmup), value: settings.warmup,
-                  in: 15...900, step: 15)
-                Stepper(
-                  "Working sets   " + clock(store.log.settings.rest), value: settings.rest,
-                  in: 15...900, step: 15)
+                Text(
+                  "Tap Rest under an exercise to set its timer. Exercises start with rest off and remember the time you choose."
+                )
               }.listRowBackground(palette.surface)
               Section {
                 Toggle("Stop timed sets when time is up", isOn: options.stopAtTarget)

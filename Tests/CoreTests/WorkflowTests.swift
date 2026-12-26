@@ -33,6 +33,82 @@ final class WorkflowTests: XCTestCase {
     XCTAssertTrue(log.routines.isEmpty)
   }
 
+  func testReplaceAndFinishEitherKeepsOrUpdatesTheSameRoutine() throws {
+    let first = Block(exercise: row, sets: [Entry(reps: 8), Entry(reps: 7)])
+    let second = Block(exercise: row, sets: [Entry(reps: 12)])
+    let routine = Routine(name: "Pull", blocks: [first, second], instructions: "Start with rows")
+    let replacement = try XCTUnwrap(try catalog.first { $0.id == "flat-barbell-bench-press" })
+    let last = Block(exercise: replacement, sets: [Entry(kg: 60, reps: 9, done: true, rpe: 8)])
+    var book = Journal(
+      history: [Session(start: now.addingTimeInterval(-3600), blocks: [last])],
+      savedRoutines: [routine])
+    book.notes[row.id] = "Old cue"
+    book.notes[replacement.id] = "New cue"
+    book.setRest(120, for: replacement)
+    XCTAssertTrue(book.start(routine, at: now))
+    let original = try XCTUnwrap(book.current?.blocks.first)
+    book.replaceExercise(original.id, with: replacement)
+    let swap = try XCTUnwrap(book.current?.blocks.first)
+    XCTAssertEqual(swap.sets.count, 2)
+    XCTAssertEqual(swap.sets.first?.kg, 60)
+    XCTAssertEqual(swap.sets.first?.rpe, 8)
+    XCTAssertEqual(swap.sets.last?.reps, 0)
+    XCTAssertFalse(swap.sets[0].done)
+    XCTAssertNotNil(book.pendingRoutineUpdate)
+    XCTAssertFalse(book.finish(updatingRoutine: true))
+    XCTAssertEqual(book.routines, [routine])
+    book.mark(swap.id, swap.sets[0].id, now: now)
+    XCTAssertEqual(book.restUntil, now.addingTimeInterval(120))
+    book.current?.blocks[0].note = "Just today"
+    book = try JSONDecoder().decode(Journal.self, from: JSONEncoder().encode(book))
+    var keep = book
+    XCTAssertTrue(keep.finish(at: now))
+    XCTAssertEqual(keep.routines, [routine])
+    XCTAssertTrue(book.finish(at: now, updatingRoutine: true))
+    XCTAssertEqual(book.history, keep.history)
+    XCTAssertEqual(book.history[0].blocks.count, 1)
+    XCTAssertEqual(book.history[0].blocks[0].sets.count, 1)
+    XCTAssertEqual(book.history[0].blocks[0].note, "Just today")
+    XCTAssertEqual(book.history[0].blocks[0].pinnedAtFinish, "New cue")
+    XCTAssertEqual(book.notes[row.id], "Old cue")
+    XCTAssertNil(book.restUntil)
+    XCTAssertEqual(book.routines.count, 1)
+    let updated = book.routines[0]
+    XCTAssertTrue(updated.valid)
+    XCTAssertEqual(updated.id, routine.id)
+    XCTAssertEqual(updated.name, routine.name)
+    XCTAssertEqual(updated.instructions, routine.instructions)
+    XCTAssertEqual(updated.blocks[1], second)
+    XCTAssertEqual(updated.blocks[0].exercise.id, replacement.id)
+    XCTAssertEqual(updated.blocks[0].sets.count, 2)
+    XCTAssertNil(updated.blocks[0].sets[0].rpe)
+    XCTAssertTrue(book.start(updated))
+    XCTAssertNil(book.pendingRoutineUpdate)
+    XCTAssertEqual(book.current?.blocks[0].exercise.id, replacement.id)
+  }
+
+  func testRoutinePromptFollowsListEditsOnlyAndNeverRecreatesADeletedRoutine() throws {
+    let routine = try XCTUnwrap(Routine.examples(try catalog).first)
+    var book = Journal(savedRoutines: [routine])
+    XCTAssertTrue(book.start(routine, at: now))
+    book.current?.blocks[0].sets[0] = Entry(kg: 90, reps: 4, done: true, rpe: 8)
+    XCTAssertNil(book.pendingRoutineUpdate)
+    book.current?.blocks.append(Block(exercise: row))
+    XCTAssertEqual(book.pendingRoutineUpdate?.blocks.last?.exercise, row)
+    book.current?.blocks.removeLast()
+    XCTAssertNil(book.pendingRoutineUpdate)
+    book.current?.blocks.swapAt(0, 1)
+    XCTAssertEqual(book.pendingRoutineUpdate?.blocks[0], routine.blocks[1])
+    book.current?.blocks.removeFirst()
+    XCTAssertEqual(book.pendingRoutineUpdate?.blocks.count, routine.blocks.count - 1)
+    book.routines = []
+    XCTAssertNil(book.pendingRoutineUpdate)
+    XCTAssertFalse(book.finish(updatingRoutine: true))
+    XCTAssertNotNil(book.current)
+    XCTAssertTrue(book.finish())
+    XCTAssertTrue(book.routines.isEmpty)
+  }
+
   func testExploreSessionsResolveTheWholeSelector() throws {
     let items = DiscoverRoutine.library(try catalog)
     XCTAssertEqual(items.count, 37)
