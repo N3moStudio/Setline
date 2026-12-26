@@ -37,21 +37,30 @@ final class Alerts: NSObject, UIApplicationDelegate, ObservableObject,
     return true
   }
 
+  // UIKit may restore a window snapshot from inside the completion handler.
+  // Complete on the main queue even when there is no workout to resume.
   nonisolated func userNotificationCenter(
-    _ center: UNUserNotificationCenter, willPresent notification: UNNotification
-  ) async -> UNNotificationPresentationOptions {
-    notification.request.identifier.hasPrefix("setline.") ? [.banner, .sound] : []
+    _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+    withCompletionHandler completionHandler: @escaping @Sendable (UNNotificationPresentationOptions)
+      -> Void
+  ) {
+    let ours = notification.request.identifier.hasPrefix("setline.")
+    DispatchQueue.main.async { completionHandler(ours ? [.banner, .sound] : []) }
   }
 
   nonisolated func userNotificationCenter(
-    _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
-  ) async {
+    _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping @Sendable () -> Void
+  ) {
     let request = response.notification.request
-    guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
-      request.identifier == "setline.rest",
-      let raw = request.content.userInfo["workoutID"] as? String, let id = UUID(uuidString: raw)
-    else { return }
-    await MainActor.run { self.requestedWorkout = id }
+    let resume =
+      response.actionIdentifier == UNNotificationDefaultActionIdentifier
+      && request.identifier == "setline.rest"
+    let id = (request.content.userInfo["workoutID"] as? String).flatMap(UUID.init(uuidString:))
+    DispatchQueue.main.async {
+      if resume, let id { self.requestedWorkout = id }
+      completionHandler()
+    }
   }
 
   static func requestPermission() async -> Bool {
