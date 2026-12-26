@@ -941,10 +941,11 @@ extension NavigationTests {
     if minus.exists { minus.tap(); minus.tap() }
     snapshot("86-WorkoutRest")
     XCUIDevice.shared.press(.home)
-    sleep(2)
+    sleep(7)
     snapshot("87-Activity")
     let restComplete = system.staticTexts["Rest complete"].firstMatch
     let visible = restComplete.waitForExistence(timeout: 65)
+    if visible { usleep(400000) }
     snapshot("88-Notification")
     if visible { restComplete.tap() } else { app.activate() }
     XCTAssertTrue(app.buttons["Undo set"].firstMatch.waitForExistence(timeout: 12))
