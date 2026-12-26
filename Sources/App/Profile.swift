@@ -237,10 +237,10 @@ struct ProfileHome: View {
             tile("Calendar", "calendar")
           }.accessibilityIdentifier("calendar-dashboard")
           NavigationLink {
-            Measures()
+            BodyTrend()
           } label: {
             tile("Measures", "ruler")
-          }
+          }.accessibilityIdentifier("measures-dashboard")
         }.buttonStyle(.plain)
         Text("Workouts").font(.headline)
         if store.log.history.isEmpty {
@@ -328,43 +328,5 @@ private struct ProfileChart: View {
         ForEach([GraphValue.duration, .load, .reps], id: \.self) { Text($0.rawValue).tag($0) }
       }.pickerStyle(.segmented)
     }.onChange(of: range) { _, _ in focus = nil }.card()
-  }
-}
-
-struct Measures: View {
-  @Environment(\.palette) private var palette
-  @Environment(Store.self) var store
-  var body: some View {
-    let options = store.log.settings.options
-    ScrollView {
-      LazyVStack(alignment: .leading, spacing: 12) {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-          ForEach(Measurement.kinds, id: \.self) { kind in
-            NavigationLink {
-              BodyTrend(kind: kind)
-            } label: {
-              MeasurementTile(kind: kind)
-            }
-          }
-        }.buttonStyle(.plain)
-        Text("Measurement history").font(.headline)
-        if store.log.measurements.isEmpty {
-          Text("Choose a measurement above to log your first entry.").foregroundStyle(palette.muted)
-        }
-        ForEach(store.log.measurements.sorted { $0.when > $1.when }) { item in
-          NavigationLink {
-            BodyTrend(kind: item.kind)
-          } label: {
-            VStack(alignment: .leading) {
-              LabeledContent(
-                item.kind,
-                value: display(options.displayed(item, weight: store.unit)) + " "
-                  + options.measurementUnit(item.kind, weight: store.unit))
-              Text(item.when.formatted()).font(.footnote).foregroundStyle(palette.muted)
-            }.card()
-          }.buttonStyle(.plain)
-        }
-      }.padding().padding(.bottom, 56)
-    }.pageSurface().navigationTitle("Measures")
   }
 }

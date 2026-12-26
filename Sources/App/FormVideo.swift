@@ -138,7 +138,11 @@ private struct PickedMovie: Transferable {
 struct FormVideo: View {
   @Environment(Store.self) private var store
   @Environment(\.palette) private var palette
+  @Environment(\.scenePhase) private var phase
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   let exercise: Exercise
+  var active: Bool
+  @State private var paused = false
   @State private var showing: FormClip?
   @State private var selection: PhotosPickerItem?
   @State private var loading = false
@@ -155,6 +159,12 @@ struct FormVideo: View {
           Image(uiImage: frame).resizable().scaledToFit()
             .frame(maxWidth: .infinity, maxHeight: 300)
             .background(.black)
+            .overlay {
+              if active && !reduceMotion && phase == .active && showing == nil {
+                FormLoop(movie: clip.movie, paused: paused)
+                  .allowsHitTesting(false).accessibilityHidden(true)
+              }
+            }
             .overlay(alignment: .bottomLeading) {
               HStack(spacing: 7) {
                 Image(systemName: "play.fill")
@@ -167,6 +177,18 @@ struct FormVideo: View {
             .clipShape(RoundedRectangle(cornerRadius: 18))
         }.buttonStyle(.plain).accessibilityLabel("Watch form for " + exercise.name)
           .accessibilityIdentifier("play-form")
+          .overlay(alignment: .topTrailing) {
+            if !reduceMotion {
+              Button {
+                paused.toggle()
+              } label: {
+                Image(systemName: paused ? "play.fill" : "pause.fill").font(.caption)
+                  .foregroundStyle(.white).frame(width: 30, height: 30)
+                  .background(.black.opacity(0.7), in: Circle()).frame(width: 48, height: 48)
+                  .contentShape(Rectangle())
+              }.buttonStyle(.plain).accessibilityLabel(paused ? "Resume preview" : "Pause preview")
+            }
+          }
       }
       HStack {
         if let credit = clip?.credit {
@@ -216,6 +238,42 @@ struct FormVideo: View {
       Text("Your previous selection is unchanged. Check storage and try again.")
     }
   }
+}
+
+/// The poster remains visible while AVFoundation prepares the first frame.
+/// The inactive page and the fullscreen player never share a queue.
+private struct FormLoop: UIViewRepresentable {
+  let movie: URL
+  let paused: Bool
+  final class Surface: UIView {
+    override class var layerClass: AnyClass { AVPlayerLayer.self }
+    let player = AVQueuePlayer()
+    var looper: AVPlayerLooper?
+    var url: URL?
+    func reset() {
+      player.pause()
+      looper?.disableLooping()
+      looper = nil
+      player.removeAllItems()
+      url = nil
+    }
+  }
+  func makeUIView(context: Context) -> Surface {
+    let view = Surface()
+    view.player.isMuted = true
+    view.player.preventsDisplaySleepDuringVideoPlayback = false
+    (view.layer as? AVPlayerLayer)?.player = view.player
+    return view
+  }
+  func updateUIView(_ view: Surface, context: Context) {
+    if view.url != movie {
+      view.reset()
+      view.url = movie
+      view.looper = AVPlayerLooper(player: view.player, templateItem: AVPlayerItem(url: movie))
+    }
+    if paused { view.player.pause() } else { view.player.play() }
+  }
+  static func dismantleUIView(_ uiView: Surface, coordinator: ()) { uiView.reset() }
 }
 
 private struct FormPlayback: View {

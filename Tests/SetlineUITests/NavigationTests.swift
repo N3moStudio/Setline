@@ -32,8 +32,8 @@ final class NavigationTests: XCTestCase {
     snapshot("10-Statistics")
     let records = app.descendants(matching: .any).matching(identifier: "Personal records")
       .firstMatch
-    XCTAssertTrue(records.waitForExistence(timeout: 10))
     app.swipeUp(velocity: .slow)
+    XCTAssertTrue(records.waitForExistence(timeout: 10))
     snapshot("41-AdvancedStats")
     app.tabBars.buttons["Home"].tap()
     app.buttons["exercises"].tap()
@@ -75,6 +75,87 @@ final class NavigationTests: XCTestCase {
     XCTAssertTrue(photo.waitForExistence(timeout: 10))
     snapshot("36-PhotoPicker")
   }
+  @MainActor
+  func testLogMultipleMeasurements() {
+    let app = launch()
+    XCTAssertTrue(app.tabBars.buttons["Profile"].waitForExistence(timeout: 25))
+    app.tabBars.buttons["Profile"].tap()
+    let measures = app.descendants(matching: .any).matching(identifier: "measures-dashboard")
+      .firstMatch
+    XCTAssertTrue(measures.waitForExistence(timeout: 12))
+    measures.tap()
+    let add = app.buttons["add-measurements"].firstMatch
+    XCTAssertTrue(add.waitForExistence(timeout: 10))
+    add.tap()
+    let save = app.buttons["save-measurements"].firstMatch
+    XCTAssertTrue(save.waitForExistence(timeout: 10))
+    snapshot("65-LogMeasurements")
+    save.tap()
+    let ok = app.alerts.buttons["OK"].firstMatch
+    XCTAssertTrue(ok.waitForExistence(timeout: 10))
+    ok.tap()
+    for (kind, value) in [("Body Weight", "165"), ("Waist", "32")] {
+      let field = app.textFields["measurement-" + kind].firstMatch
+      XCTAssertTrue(field.waitForExistence(timeout: 10))
+      field.tap()
+      field.typeText(value)
+    }
+    save.tap()
+    let waist = app.buttons["trend-Waist"].firstMatch
+    XCTAssertTrue(waist.waitForExistence(timeout: 12))
+    waist.tap()
+    XCTAssertTrue(app.staticTexts["Waist History"].firstMatch.waitForExistence(timeout: 10))
+    snapshot("66-Measurements")
+  }
+
+  @MainActor
+  func testExerciseFiltersDetailsAndAdd() {
+    let app = launch(
+      importing: """
+        Date,Time,Duration minutes,Workout,Exercise,Weight,Unit,Reps,RPE,Pinned note,Exercise note,Workout note
+        2026-01-12,16:45,38,Pull Day,Wide-Grip Cable Lat Pulldown,85,lb,10,7,Control the return.,Steady pace.,Evening session
+        2026-03-14,18:30,48,Upper Day,Wide-Grip Cable Lat Pulldown,95,lb,10,8,Control the return.,,
+        2026-03-14,18:30,48,Upper Day,Wide-Grip Cable Lat Pulldown,105,lb,8,9,,Last rep was slow.,
+        """)
+    func tap(_ id: String) {
+      let target = app.buttons[id].firstMatch
+      XCTAssertTrue(target.waitForExistence(timeout: 15), id)
+      target.tap()
+    }
+    XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 25))
+    tap("start-workout")
+    tap("add-exercise")
+    tap("filter-Equipment")
+    tap("choice-Cable")
+    tap("choice-Dumbbells")
+    XCTAssertTrue(app.buttons["choice-Cable"].firstMatch.isSelected)
+    snapshot("67-EquipmentFilters")
+    tap("show-results")
+    tap("filter-Muscles")
+    tap("choice-Lats")
+    tap("choice-Abs")
+    XCTAssertTrue(app.buttons["choice-Lats"].firstMatch.isSelected)
+    snapshot("68-MuscleFilters")
+    tap("show-results")
+    let info = "info-wide-grip-cable-lat-pulldown"
+    XCTAssertTrue(app.buttons[info].firstMatch.waitForExistence(timeout: 10))
+    snapshot("69-RecentExercises")
+    tap(info)
+    XCTAssertTrue(app.buttons["tab-Summary"].firstMatch.waitForExistence(timeout: 10))
+    snapshot("70-ExerciseSummary")
+    app.swipeUp(velocity: .slow)
+    snapshot("71-ExerciseRecords")
+    tap("tab-History")
+    XCTAssertTrue(app.buttons["tab-History"].firstMatch.isSelected)
+    snapshot("72-ExerciseHistory")
+    tap("tab-How To")
+    XCTAssertTrue(app.buttons["tab-How To"].firstMatch.isSelected)
+    snapshot("73-ExerciseGuide")
+    tap("add-from-details")
+    XCTAssertTrue(app.buttons["exercise-rest"].firstMatch.waitForExistence(timeout: 15))
+    XCTAssertTrue(app.buttons["Complete set"].firstMatch.exists)
+  }
+
   @MainActor
   func testPickExercise() {
     let app = launch()
@@ -602,6 +683,12 @@ final class NavigationTests: XCTestCase {
       for j in 0..<3 {
         csv +=
           "Studio Session,\(times),Bench Press (Barbell),,\(j),normal,\(90-n*5),\(10-j),\(7+j)\n"
+        if j <= (n % 2) {
+          csv += "Studio Session,\(times),Wide-Grip Cable Lat Pulldown,,\(j),normal,95,10,7\n"
+        }
+        if j >= (n % 2) {
+          csv += "Studio Session,\(times),Dumbbell Goblet Squat,,\(j),normal,45,12,8\n"
+        }
         if j == 2 {
           csv += "Studio Session,\(times),Bicep Curl (Dumbbell),,0,normal,20,12,7\n"
         }
@@ -620,6 +707,14 @@ final class NavigationTests: XCTestCase {
     stats.tap()
     XCTAssertTrue(app.navigationBars["Statistics"].waitForExistence(timeout: 10))
     snapshot("23-Muscles")
+    app.swipeUp(velocity: .slow)
+    let comparison = app.descendants(matching: .any).matching(
+      identifier: "Muscle distribution (Chart)"
+    ).firstMatch
+    XCTAssertTrue(comparison.waitForExistence(timeout: 10))
+    comparison.tap()
+    XCTAssertTrue(app.navigationBars["Muscle distribution (Chart)"].waitForExistence(timeout: 10))
+    snapshot("74-Distribution")
     app.tabBars.buttons["Routines"].tap()
     let start = app.buttons["start-Upper Day"]
     XCTAssertTrue(start.waitForExistence(timeout: 10))

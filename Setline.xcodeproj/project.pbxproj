@@ -17,8 +17,10 @@
 		CFD3434CE9C06AD99311721B /* InlineNotes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/InlineNotes.swift"; sourceTree = "<group>"; };
 		CA71A1420DD5AC7485211DAB /* InlineNotes.swift in build */ = {isa = PBXBuildFile; fileRef = CFD3434CE9C06AD99311721B; };
 		4116EE27E03230A284A1C390 /* Library.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/Library.swift"; sourceTree = "<group>"; };
+		75D773C3E7C34B6C891E14FB /* ExerciseOverview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/ExerciseOverview.swift"; sourceTree = "<group>"; };
 		71B8FBD361D9D32539EA6840 /* FormVideo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/FormVideo.swift"; sourceTree = "<group>"; };
 		B9E8840E8B7BA6C07CF2FE8E /* Library.swift in build */ = {isa = PBXBuildFile; fileRef = 4116EE27E03230A284A1C390; };
+		675FD266CDD0A72119FFC8FB /* ExerciseOverview.swift in build */ = {isa = PBXBuildFile; fileRef = 75D773C3E7C34B6C891E14FB; };
 		8021435F42A9C02FB4010805 /* FormVideo.swift in build */ = {isa = PBXBuildFile; fileRef = 71B8FBD361D9D32539EA6840; };
 		8B35F57C6494B14DCA113066 /* MuscleMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/MuscleMap.swift"; sourceTree = "<group>"; };
 		C662CC823905964D19624F65 /* MuscleMap.swift in build */ = {isa = PBXBuildFile; fileRef = 8B35F57C6494B14DCA113066; };
@@ -73,7 +75,11 @@
 		1EF8C0D929F0AD1CAE52F216 /* Transfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Core/Transfer.swift"; sourceTree = "<group>"; };
 		A1B0FA4BD51FA1660E7BCEEB /* Transfer.swift in build */ = {isa = PBXBuildFile; fileRef = 1EF8C0D929F0AD1CAE52F216; };
 		8935AF50A5613FE40F742553 /* Trends.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Core/Trends.swift"; sourceTree = "<group>"; };
+		5A02DD865DA74EB1F420EFEE /* FormGuide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Core/FormGuide.swift"; sourceTree = "<group>"; };
+		14F5DB80939346DAEAAED09D /* ExerciseProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Core/ExerciseProgress.swift"; sourceTree = "<group>"; };
 		4D2897B229A1F7318090FA89 /* Trends.swift in build */ = {isa = PBXBuildFile; fileRef = 8935AF50A5613FE40F742553; };
+		3A2879D838448E8D893DDA5A /* FormGuide.swift in build */ = {isa = PBXBuildFile; fileRef = 5A02DD865DA74EB1F420EFEE; };
+		D1CEE586A1E6ED5B0421BC96 /* ExerciseProgress.swift in build */ = {isa = PBXBuildFile; fileRef = 14F5DB80939346DAEAAED09D; };
 		EFB40728F97CFAC4767A2A0C /* catalog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "Resources/catalog.json"; sourceTree = "<group>"; };
 		1CE0A87145CCA30FAC07E4E3 /* catalog.json in build */ = {isa = PBXBuildFile; fileRef = EFB40728F97CFAC4767A2A0C; };
 		75DF3579C73089E317E5BF91 /* Art */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "Resources/Art"; sourceTree = "<group>"; };
@@ -97,6 +103,7 @@
 				F195ED9A911EB3852E243A95,
 				CFD3434CE9C06AD99311721B,
 				4116EE27E03230A284A1C390,
+				75D773C3E7C34B6C891E14FB,
 				71B8FBD361D9D32539EA6840,
 				8B35F57C6494B14DCA113066,
 				3BFBD6F84FC13C7A5D6D4682,
@@ -125,6 +132,8 @@
 				A1D13E28FB22144A52970677,
 				1EF8C0D929F0AD1CAE52F216,
 				8935AF50A5613FE40F742553,
+				5A02DD865DA74EB1F420EFEE,
+				14F5DB80939346DAEAAED09D,
 				EFB40728F97CFAC4767A2A0C,
 				75DF3579C73089E317E5BF91,
 				FC94C52E5BD02D84AAA7D735,
@@ -141,6 +150,7 @@
 				7744A3218E3879D37D92FA74,
 				CA71A1420DD5AC7485211DAB,
 				B9E8840E8B7BA6C07CF2FE8E,
+				675FD266CDD0A72119FFC8FB,
 				8021435F42A9C02FB4010805,
 				C662CC823905964D19624F65,
 				69B3BE7ABDCD641147736CA3,
@@ -169,6 +179,8 @@
 				9E22F0FBCB3C13DF6EA37D01,
 				A1B0FA4BD51FA1660E7BCEEB,
 				4D2897B229A1F7318090FA89,
+				3A2879D838448E8D893DDA5A,
+				D1CEE586A1E6ED5B0421BC96,
 			); runOnlyForDeploymentPostprocessing = 0; };
 		CAFD6B725820BD8EFB592E21 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (
 			); runOnlyForDeploymentPostprocessing = 0; };

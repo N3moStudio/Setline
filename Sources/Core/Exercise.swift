@@ -109,17 +109,19 @@ struct TrainingOptions: Codable, Equatable {
   var minutesBefore = 15
 
   func measurementUnit(_ kind: String, weight: Unit) -> String {
-    if kind == "Body Weight" { return weight.rawValue }
+    if kind == "Body Weight" || kind == "Lean Body Mass" { return weight.rawValue }
     if kind == "Body Fat %" { return "%" }
     return inches ? "in" : "cm"
   }
   func storedValue(_ value: Double, kind: String, weight: Unit) -> Double {
-    if kind == "Body Weight" { return weight.kilos(value) }
+    if kind == "Body Weight" || kind == "Lean Body Mass" { return weight.kilos(value) }
     if kind == "Body Fat %" { return value }
     return inches ? value * 2.54 : value
   }
   func displayed(_ item: Measurement, weight: Unit) -> Double {
-    if item.kind == "Body Weight" { return weight.display(item.value) }
+    if item.kind == "Body Weight" || item.kind == "Lean Body Mass" {
+      return weight.display(item.value)
+    }
     if item.kind == "Body Fat %" { return item.value }
     return inches ? item.value / 2.54 : item.value
   }
@@ -218,17 +220,23 @@ struct ExerciseSearch {
   ]
   let items: [Exercise]
   private let entries: [IndexEntry]
+  let recentIDs: [String]
 
   init(items: [Exercise] = [], history: [Session] = []) {
     var uses = [String: Int]()
     var latest = [String: Date]()
-    for session in history {
-      let ids = Set(session.blocks.filter { !$0.completedSets.isEmpty }.map(\.exercise.id))
-      for id in ids {
+    var ordered = [String]()
+    for session in history.sorted(by: { $0.start > $1.start }) {
+      var seen = Set<String>()
+      for block in session.blocks where !block.completedSets.isEmpty {
+        let id = block.exercise.id
+        guard seen.insert(id).inserted else { continue }
+        if latest[id] == nil { ordered.append(id) }
         uses[id, default: 0] += 1
         latest[id] = max(latest[id] ?? .distantPast, session.start)
       }
     }
+    recentIDs = ordered
     self.items = items
     entries = items.map { item in
       let names = ([item.name] + item.aliases).map(Exercise.tokens)

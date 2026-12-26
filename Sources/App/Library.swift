@@ -48,11 +48,10 @@ struct Library: View {
   @State private var confirmReplace = false
   @State private var filter = ""
   @State private var group = "All"
-  @State private var equipment = "All"
-  @State private var target = "All"
+  @State private var filters = ExerciseFilters()
+  @State private var addAfterDetails = false
   @State private var withVideo = false
-  @State private var muscleFilter = false
-  @State private var equipmentFilter = false
+  @State private var filterSheet: FilterKind?
   @State private var selected = [Exercise]()
   @State private var sheet: Destination?
   @State private var search = ExerciseSearch()
@@ -68,93 +67,127 @@ struct Library: View {
       return "new"
     }
   }
-  var results: [Exercise] {
+  private var candidates: [Exercise] {
     search.results(for: filter).filter {
       $0.id != replacing?.exercise.id && (group == "All" || $0.category == group)
-        && (equipment == "All" || $0.equipment == equipment)
-        && (target == "All" || $0.target == target || $0.secondary?.contains(target) == true)
         && (!withVideo || store.forms.clip(for: $0) != nil)
     }
   }
-  private func filterButton(_ title: String, active: Bool, action: @escaping () -> Void)
-    -> some View
-  {
-    Button(action: action) {
-      HStack(spacing: 6) {
+  private func filterButton(_ kind: FilterKind) -> some View {
+    let values = filters[keyPath: kind.key]
+    let active = !values.isEmpty
+    let title =
+      active
+      ? (values.count < 3
+        ? values.sorted().joined(separator: ", ") : "\(kind.rawValue) (\(values.count))")
+      : "All " + kind.rawValue
+    return HStack(spacing: 0) {
+      Button {
+        filterSheet = kind
+      } label: {
         Text(title).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)
-          .fixedSize(horizontal: false, vertical: true)
-        Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundStyle(
-          palette.muted)
+          .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 6).padding(
+            .vertical, 6
+          )
+          .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+      }.accessibilityIdentifier("filter-" + kind.rawValue).accessibilityAddTraits(
+        active ? .isSelected : [])
+      if active {
+        Button {
+          filters[keyPath: kind.key].removeAll()
+        } label: {
+          Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44).contentShape(
+            Rectangle())
+        }.accessibilityLabel("Clear " + kind.rawValue)
       }
-      .padding(.horizontal, 6).padding(.vertical, 6)
-      .frame(maxWidth: .infinity, minHeight: 44)
-      .foregroundStyle(active ? palette.accent : palette.text)
-      .background(palette.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-      .contentShape(Rectangle())
-    }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
+    }.foregroundStyle(active ? palette.accent : palette.text).buttonStyle(.plain)
+      .background(
+        active ? palette.accent.opacity(0.18) : palette.raised,
+        in: RoundedRectangle(cornerRadius: 12))
   }
-  var filtered: Bool { withVideo || group != "All" || equipment != "All" || target != "All" }
+  private var filtered: Bool { withVideo || group != "All" || !filters.isEmpty }
+  private func clearAll() {
+    group = "All"
+    filters = ExerciseFilters()
+    withVideo = false
+  }
+  private func rows(_ list: [Exercise]) -> some View {
+    ForEach(list) { item in
+      HStack {
+        Button {
+          if onAdd == nil {
+            sheet = .detail(item)
+          } else if replacing != nil {
+            selected = [item]
+          } else if let i = selected.firstIndex(where: { $0.id == item.id }) {
+            selected.remove(at: i)
+          } else {
+            selected.append(item)
+          }
+        } label: {
+          HStack {
+            MovementLabel(exercise: item)
+            Spacer()
+            if onAdd != nil {
+              Image(
+                systemName: selected.contains(where: { $0.id == item.id })
+                  ? "checkmark.circle.fill" : "circle"
+              )
+              .foregroundStyle(
+                selected.contains(where: { $0.id == item.id }) ? palette.accent : palette.muted)
+            } else {
+              Image(systemName: "chevron.right").font(.caption).foregroundStyle(palette.muted)
+            }
+          }.contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityIdentifier("pick-" + item.id)
+        if onAdd != nil {
+          Button("Details", systemImage: "info.circle") { sheet = .detail(item) }.labelStyle(
+            .iconOnly
+          ).buttonStyle(.borderless).frame(width: 44, height: 44).accessibilityIdentifier(
+            "info-" + item.id)
+        }
+      }.padding(.vertical, 3)
+    }.listRowBackground(Color.clear).listRowInsets(
+      EdgeInsets(top: 7, leading: 0, bottom: 7, trailing: 0))
+  }
   var body: some View {
     NavigationStack {
-      let found = results
+      let found = candidates.filter(filters.matches)
+      let lists = ExerciseFilters.sections(
+        found, recentIDs: Exercise.tokens(filter).isEmpty ? search.recentIDs : [])
       List {
         Section {
           VStack(spacing: 6) {
             HStack(spacing: 10) {
-              filterButton(
-                equipment == "All" ? "All Equipment" : equipment, active: equipment != "All"
-              ) {
-                equipmentFilter = true
-              }
-              filterButton(target == "All" ? "All Muscles" : target, active: target != "All") {
-                muscleFilter = true
-              }
+              filterButton(.equipment)
+              filterButton(.muscles)
             }
-            if filtered {
-              Button("Clear filters · \(found.count) results") {
-                group = "All"
-                equipment = "All"
-                target = "All"
-                withVideo = false
-              }.font(.subheadline).frame(minHeight: 44).buttonStyle(.borderless)
+            if withVideo || group != "All" {
+              Button("Clear filters · \(found.count) results", action: clearAll)
+                .font(.subheadline).frame(minHeight: 44).buttonStyle(.borderless)
             }
           }.listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.clear)
         }
+        if !lists.recent.isEmpty {
+          Section {
+            rows(lists.recent)
+          } header: {
+            sectionTitle("Recent Exercises")
+          }
+        }
         Section {
           if found.isEmpty {
-            ContentUnavailableView.search(text: filter).listRowBackground(Color.clear)
+            ContentUnavailableView {
+              Label("No exercises found", systemImage: "magnifyingglass")
+            } description: {
+              Text("Try a different search or change your filters.")
+            } actions: {
+              if filtered { Button("Clear Filters", action: clearAll) }
+            }.listRowBackground(Color.clear)
           }
-          ForEach(found) { item in
-            HStack {
-              Button {
-                if onAdd == nil {
-                  sheet = .detail(item)
-                } else if replacing != nil {
-                  selected = [item]
-                } else if let i = selected.firstIndex(of: item) {
-                  selected.remove(at: i)
-                } else {
-                  selected.append(item)
-                }
-              } label: {
-                HStack {
-                  MovementLabel(exercise: item)
-                  Spacer()
-                  if onAdd != nil {
-                    Image(systemName: selected.contains(item) ? "checkmark.circle.fill" : "circle")
-                      .foregroundStyle(selected.contains(item) ? palette.accent : palette.muted)
-                  } else {
-                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(palette.muted)
-                  }
-                }.contentShape(Rectangle())
-              }.buttonStyle(.plain).accessibilityIdentifier("pick-" + item.id)
-              if onAdd != nil {
-                Button("Details", systemImage: "info.circle") { sheet = .detail(item) }.labelStyle(
-                  .iconOnly
-                ).buttonStyle(.borderless)
-              }
-            }.padding(.vertical, 3)
-          }.listRowBackground(palette.raised)
+          rows(lists.others)
+        } header: {
+          if !lists.recent.isEmpty && !lists.others.isEmpty { sectionTitle("All Exercises") }
         }
       }.listStyle(.insetGrouped).listSectionSpacing(14)
         .pageSurface().contentMargins(.top, 12, for: .scrollContent)
@@ -178,12 +211,9 @@ struct Library: View {
               Picker("Category", selection: $group) {
                 ForEach(["All"] + Exercise.groups, id: \.self) { Text($0) }
               }.pickerStyle(.menu)
-              Picker("Equipment", selection: $equipment) {
-                ForEach(["All"] + Set(items.map(\.equipment)).sorted(), id: \.self) { Text($0) }
-              }.pickerStyle(.menu)
-              Picker("Target", selection: $target) {
-                ForEach(["All"] + Set(items.map(\.target)).sorted(), id: \.self) { Text($0) }
-              }.pickerStyle(.menu)
+              Button("Equipment…") { filterSheet = .equipment }
+              Button("Muscles…") { filterSheet = .muscles }
+              if filtered { Button("Clear Filters", action: clearAll) }
             }
             Button("Create") { sheet = .add }
           }
@@ -191,11 +221,7 @@ struct Library: View {
         .safeAreaInset(edge: .bottom) {
           if onAdd != nil, !selected.isEmpty {
             Button {
-              if let replacing, replacing.hasLoggedData {
-                confirmReplace = true
-              } else {
-                acceptSelection()
-              }
+              finishSelection()
             } label: {
               Text(replacing == nil ? "Add \(selected.count) selected" : "Replace Exercise")
                 .blueButton()
@@ -210,15 +236,34 @@ struct Library: View {
             "This removes its sets and exercise notes from this workout. Pinned notes and past workouts will stay."
           )
         }
-        .sheet(isPresented: $muscleFilter) {
-          FilterSheet(title: "All Muscles", items: items, selected: $target, muscles: true)
+        .sheet(item: $filterSheet) { kind in
+          FilterSheet(kind: kind, items: items, candidates: candidates, filters: $filters)
         }
-        .sheet(isPresented: $equipmentFilter) {
-          FilterSheet(title: "All Equipment", items: items, selected: $equipment, muscles: false)
-        }
-        .sheet(item: $sheet, onDismiss: refresh) { destination in
+        .sheet(
+          item: $sheet,
+          onDismiss: {
+            refresh()
+            if addAfterDetails {
+              addAfterDetails = false
+              finishSelection()
+            }
+          }
+        ) { destination in
           switch destination {
-          case .detail(let exercise): ExerciseDetails(item: exercise)
+          case .detail(let exercise):
+            ExerciseDetails(
+              item: exercise,
+              actionTitle: onAdd == nil
+                ? nil : (replacing == nil ? "Add Exercise" : "Replace Exercise")
+            ) {
+              if replacing != nil {
+                selected = [exercise]
+              } else if !selected.contains(where: { $0.id == exercise.id }) {
+                selected.append(exercise)
+              }
+              addAfterDetails = true
+              sheet = nil
+            }
           case .add:
             EditExercise(
               item: Exercise(
@@ -226,15 +271,19 @@ struct Library: View {
                 target: "Chest", metric: .reps, aliases: [])
             ) { item in
               filter = item.name
-              group = "All"
-              equipment = "All"
-              target = "All"
-              withVideo = false
+              clearAll()
             }
           }
         }
         .onAppear(perform: refresh)
     }
+  }
+  private func sectionTitle(_ text: String) -> some View {
+    Text(text).font(.headline).textCase(nil).foregroundStyle(palette.text).listRowInsets(
+      EdgeInsets())
+  }
+  private func finishSelection() {
+    if let replacing, replacing.hasLoggedData { confirmReplace = true } else { acceptSelection() }
   }
   private func acceptSelection() {
     onAdd?(selected.map { store.exercise($0) })
@@ -414,177 +463,149 @@ struct EditExercise: View {
   }
 }
 
-struct ExerciseDetails: View {
-  @Environment(\.palette) private var palette
-  @Environment(Store.self) var store
-  var item: Exercise
-  @State private var edit = false
-  @State private var rest = false
-  @State private var largeImage = false
-  var body: some View {
-    let ex = store.exercise(item)
-    let stats = store.log.weightStats(item.id)
-    let sessions = store.log.history.filter {
-      $0.blocks.contains(where: { $0.exercise.id == item.id })
-    }
-    NavigationStack {
-      ScrollView {
-        VStack(alignment: .leading, spacing: 17) {
-          let hasDemo = store.forms.clip(for: ex) != nil
-          HStack {
-            Button {
-              largeImage = true
-            } label: {
-              Art(exercise: ex, size: 66)
-            }.buttonStyle(.plain).accessibilityLabel("Enlarge exercise picture")
-              .sheet(isPresented: $largeImage) {
-                NavigationStack {
-                  Group {
-                    if let photo = store.exercisePhoto(ex) {
-                      Image(uiImage: photo).resizable().scaledToFit()
-                    } else {
-                      Art(exercise: ex, size: 280)
-                    }
-                  }.navigationTitle(ex.name).navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Close() } }
-                }.presentationDetents([.medium, .large])
-              }
-            VStack(alignment: .leading) {
-              Text(ex.name).font(.title3.bold())
-              Text(ex.category + " · " + ex.target).font(.subheadline).foregroundStyle(
-                palette.muted)
-            }
-          }
-          if hasDemo { FormVideo(exercise: ex) }
-          HStack {
-            if ex.metric == .weightReps {
-              Counter(
-                title: "Best e1RM (\(store.unit.rawValue))",
-                value: stats.top > 0 ? display(store.unit.display(stats.estimated)) : "–",
-                color: palette.raised)
-              Counter(
-                title: "Heaviest Set",
-                value: stats.top > 0 ? display(store.unit.display(stats.top)) : "–",
-                color: palette.raised)
-            }
-            Counter(title: "Workouts", value: String(stats.count), color: palette.raised)
-          }
-          if !hasDemo { FormVideo(exercise: ex) }
-          Text("Pinned Exercise Notes").font(.headline)
-          SavedNoteFields(location: .pinned(exercise: ex.id))
-          Text("Defaults").font(.headline)
-          VStack(spacing: 0) {
-            detailRow("Track", ex.metric.title)
-            Divider()
-            detailRow("Equipment", ex.equipment)
-            if let others = ex.secondary, !others.isEmpty {
-              Divider()
-              detailRow("Other muscles", others.joined(separator: ", "))
-            }
-            Divider()
-            Button {
-              rest = true
-            } label: {
-              let seconds = store.log.rest(for: ex)
-              detailRow("Rest timer", seconds == 0 ? "Off" : clock(seconds), editable: true)
-            }.buttonStyle(.plain)
-          }.padding(.horizontal, 14).padding(.vertical, 2).card(palette.raised, padding: 2)
-          NavigationLink {
-            TransferView(singleExercise: ex)
-          } label: {
-            Label("Export Exercise", systemImage: "square.and.arrow.up")
-          }
-          Text("History").font(.headline)
-          if sessions.isEmpty {
-            Text("You haven’t logged this exercise yet.").foregroundStyle(palette.muted).card(
-              palette.raised)
-          }
-          ForEach(sessions) { session in
-            NavigationLink {
-              SessionSummary(session: session)
-            } label: {
-              LabeledContent(
-                session.name, value: session.start.formatted(date: .abbreviated, time: .omitted)
-              ).card(palette.raised)
-            }
-          }
-        }.padding()
-      }.pageSurface().navigationTitle("Exercise Details").navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-          ToolbarItem(placement: .cancellationAction) { Close() }
-          ToolbarItem(placement: .primaryAction) {
-            Button("Edit", systemImage: "pencil") { edit = true }.accessibilityIdentifier(
-              "edit-exercise")
-          }
-        }.sheet(isPresented: $rest) { ExerciseRest(exercise: ex) }.sheet(isPresented: $edit) {
-          EditExercise(item: ex)
-        }
-    }
-  }
-  private func detailRow(_ name: String, _ value: String, editable: Bool = false) -> some View {
-    ViewThatFits(in: .horizontal) {
-      HStack(spacing: 16) {
-        Text(name).foregroundStyle(palette.muted).fixedSize()
-        Spacer(minLength: 0)
-        Text(value).fixedSize()
-        if editable {
-          Image(systemName: "chevron.right").font(.footnote).foregroundStyle(palette.muted)
-        }
-      }
-      VStack(alignment: .leading, spacing: 6) {
-        Text(name).font(.subheadline).foregroundStyle(palette.muted)
-        Text(value).fixedSize(horizontal: false, vertical: true)
-      }
-    }.padding(.vertical, 9)
-      .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle())
-      .accessibilityElement(children: .combine)
-  }
-}
 #Preview { Library().environment(Store(preview: true)).preferredColorScheme(.dark) }
 
+private enum FilterKind: String, Identifiable {
+  case equipment = "Equipment"
+  case muscles = "Muscles"
+  var id: String { rawValue }
+  var key: WritableKeyPath<ExerciseFilters, Set<String>> {
+    self == .muscles ? \.muscles : \.equipment
+  }
+}
+
 private struct FilterSheet: View {
-  @Environment(\.dismiss) var dismiss
-  let title: String
+  @Environment(\.dismiss) private var dismiss
+  @Environment(\.palette) private var palette
+  @Environment(\.dynamicTypeSize) private var size
+  let kind: FilterKind
   let items: [Exercise]
-  @Binding var selected: String
-  let muscles: Bool
-  private var groups: [String] {
-    let keys = items.flatMap { muscles ? [$0.target] + ($0.secondary ?? []) : [$0.equipment] }
-    return Set(keys).sorted()
+  let candidates: [Exercise]
+  @Binding var filters: ExerciseFilters
+  @State private var draft: ExerciseFilters
+
+  init(
+    kind: FilterKind, items: [Exercise], candidates: [Exercise], filters: Binding<ExerciseFilters>
+  ) {
+    self.kind = kind
+    self.items = items
+    self.candidates = candidates
+    self._filters = filters
+    self._draft = State(initialValue: filters.wrappedValue)
+  }
+  private struct Choices: Identifiable {
+    let id: String
+    let values: [String]
+  }
+  private var sections: [Choices] {
+    var left = Set(
+      items.flatMap { kind == .muscles ? [$0.target] + ($0.secondary ?? []) : [$0.equipment] })
+    var groups = [Choices]()
+    func take(_ name: String, _ choices: [String]) {
+      let values = choices.filter { left.remove($0) != nil }
+      if !values.isEmpty { groups.append(Choices(id: name, values: values)) }
+    }
+    if kind == .muscles {
+      take(
+        "Upper Body",
+        [
+          "Abs", "Biceps", "Chest", "Forearms", "Grip", "Lats", "Lower back", "Neck", "Obliques",
+          "Shoulders", "Traps", "Triceps", "Upper back", "Back",
+        ])
+      take("Lower Body", ["Adductors", "Calves", "Glutes", "Hamstrings", "Quads", "Legs"])
+    } else {
+      take(
+        "",
+        [
+          "Bodyweight", "Barbell", "Dumbbells", "Kettlebell", "Machine", "Cable", "Resistance band",
+          "Plate", "Bench / box", "Pull-up bar", "Smith machine", "Rings",
+        ])
+      take(
+        "Conditioning",
+        [
+          "Stationary bike", "Treadmill", "Stair climber", "Rowing machine", "Ski ergometer",
+          "Elliptical", "Rope", "Outdoors", "Pool", "Heavy bag", "Sled",
+        ])
+    }
+    if !left.isEmpty { groups.append(Choices(id: "Other", values: left.sorted())) }
+    return groups
   }
   var body: some View {
+    let count = candidates.filter(draft.matches).count
     NavigationStack {
       ScrollView {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 146))], spacing: 10) {
-          ForEach(groups, id: \.self) { group in
-            Button {
-              selected = group
-              dismiss()
-            } label: {
-              HStack(spacing: 8) {
-                if let item = items.first(where: {
-                  muscles
-                    ? $0.target == group || $0.secondary?.contains(group) == true
-                    : $0.equipment == group
-                }) {
-                  Art(exercise: item, size: 38)
-                }
-                Text(group).font(.subheadline.weight(.medium)).multilineTextAlignment(.leading)
-                if group == selected { Image(systemName: "checkmark") }
-              }.frame(minHeight: 44).card(padding: 10)
-            }.buttonStyle(.plain)
-          }
-        }.padding()
-      }.pageSurface().navigationTitle(title).navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-          ToolbarItem(placement: .cancellationAction) { Close() }
-          ToolbarItem(placement: .confirmationAction) {
-            Button("Clear") {
-              selected = "All"
-              dismiss()
+        VStack(alignment: .leading, spacing: 16) {
+          ForEach(sections) { section in
+            if !section.id.isEmpty {
+              Text(section.id).font(.subheadline.weight(.medium)).foregroundStyle(palette.muted)
+            }
+            LazyVGrid(
+              columns: Array(
+                repeating: GridItem(.flexible(), spacing: 10), count: size >= .xxLarge ? 1 : 2),
+              spacing: 10
+            ) {
+              ForEach(section.values, id: \.self) { value in tile(value) }
             }
           }
+        }.padding(16)
+      }.pageSurface()
+        .navigationTitle(kind == .equipment ? "Equipment" : "Muscle Group")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .cancellationAction) { Close() } }
+        .safeAreaInset(edge: .bottom) {
+          let buttons =
+            size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+          buttons {
+            Button {
+              draft[keyPath: kind.key].removeAll()
+            } label: {
+              Text("Clear Filters").font(.body.weight(.medium)).frame(
+                maxWidth: .infinity, minHeight: 48
+              )
+              .foregroundStyle(palette.text).background(
+                palette.raised, in: RoundedRectangle(cornerRadius: 14))
+            }.disabled(draft[keyPath: kind.key].isEmpty)
+            Button {
+              filters = draft
+              dismiss()
+            } label: {
+              Text(count == 1 ? "Show 1 result" : "Show \(count) results").blueButton()
+            }.accessibilityIdentifier("show-results").disabled(count == 0)
+          }.padding(.horizontal, 16).padding(.vertical, 10).background(.bar)
         }
-    }
+    }.presentationDragIndicator(.visible)
+  }
+  private func tile(_ value: String) -> some View {
+    let active = draft[keyPath: kind.key].contains(value)
+    let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+    return Button {
+      if active {
+        draft[keyPath: kind.key].remove(value)
+      } else {
+        draft[keyPath: kind.key].insert(value)
+      }
+    } label: {
+      HStack(spacing: 8) {
+        if kind == .muscles {
+          MuscleMap(muscles: [value]).frame(width: 44, height: 44).background(.white, in: Circle())
+            .accessibilityHidden(true)
+        } else if let item = items.first(where: { $0.equipment == value }) {
+          Art(exercise: item, size: 42, original: true, neutral: true)
+        }
+        Text(value).font(.subheadline.weight(.medium)).multilineTextAlignment(.leading)
+          .fixedSize(horizontal: false, vertical: true)
+      }.padding(9).frame(maxWidth: .infinity, minHeight: 68, alignment: .leading)
+        .background(active ? palette.accent.opacity(0.17) : palette.raised, in: shape)
+        .overlay(shape.stroke(active ? palette.accent : Color.clear, lineWidth: 1.5))
+        .overlay(alignment: .topTrailing) {
+          if active {
+            Image(systemName: "checkmark.circle.fill").font(.caption).foregroundStyle(
+              palette.accent
+            ).padding(3)
+          }
+        }.contentShape(shape)
+    }.buttonStyle(.plain).accessibilityLabel(value).accessibilityIdentifier("choice-" + value)
+      .accessibilityAddTraits(active ? .isSelected : [])
   }
 }

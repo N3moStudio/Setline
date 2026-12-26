@@ -1,0 +1,143 @@
+import Foundation
+
+/// A set of alternatives within each filter. Both filters must match.
+struct ExerciseFilters: Equatable {
+  var equipment: Set<String> = []
+  var muscles: Set<String> = []
+  var isEmpty: Bool { equipment.isEmpty && muscles.isEmpty }
+
+  func matches(_ exercise: Exercise) -> Bool {
+    (equipment.isEmpty || equipment.contains(exercise.equipment))
+      && (muscles.isEmpty || muscles.contains(exercise.target)
+        || !muscles.isDisjoint(with: exercise.secondary ?? []))
+  }
+
+  static func sections(_ matches: [Exercise], recentIDs: [String], limit: Int = 8)
+    -> (recent: [Exercise], others: [Exercise])
+  {
+    guard !recentIDs.isEmpty, limit > 0 else { return ([], matches) }
+    let byID = Dictionary(matches.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    let recent = Array(recentIDs.lazy.compactMap { byID[$0] }.prefix(limit))
+    let ids = Set(recent.map(\.id))
+    return (recent, matches.filter { !ids.contains($0.id) })
+  }
+}
+
+enum ExerciseMeasure: String, CaseIterable, Identifiable {
+  case heaviest = "Heaviest Weight"
+  case max = "Estimated 1RM"
+  case setVolume = "Best Set Volume"
+  case volume = "Session Volume"
+  case reps = "Most Reps"
+  case totalReps = "Session Reps"
+  case duration = "Longest Set"
+  case totalTime = "Session Time"
+  case distance = "Longest Distance"
+  case totalDistance = "Session Distance"
+  var id: Self { self }
+
+  static func choices(for metric: Metric) -> [Self] {
+    switch metric {
+    case .weightReps: [.heaviest, .max, .setVolume, .volume, .reps, .totalReps]
+    case .reps: [.reps, .totalReps]
+    case .time: [.duration, .totalTime]
+    case .distanceTime: [.distance, .totalDistance, .duration, .totalTime]
+    case .weightTime: [.heaviest, .duration, .totalTime]
+    case .weightDistance: [.heaviest, .distance, .totalDistance]
+    }
+  }
+
+  func value(_ entries: [Entry]) -> Double {
+    switch self {
+    case .heaviest: entries.map(\.kg).max() ?? 0
+    case .max: entries.map(\.estimatedMax).max() ?? 0
+    case .setVolume: entries.map { $0.kg * Double($0.reps) }.max() ?? 0
+    case .volume: entries.reduce(0) { $0 + $1.kg * Double($1.reps) }
+    case .reps: Double(entries.map(\.reps).max() ?? 0)
+    case .totalReps: entries.reduce(0) { $0 + Double($1.reps) }
+    case .duration: Double(entries.map(\.seconds).max() ?? 0)
+    case .totalTime: entries.reduce(0) { $0 + Double($1.seconds) }
+    case .distance: entries.map(\.meters).max() ?? 0
+    case .totalDistance: entries.reduce(0) { $0 + $1.meters }
+    }
+  }
+
+  func displayValue(_ value: Double, unit: Unit) -> Double {
+    switch self {
+    case .heaviest, .max, .volume, .setVolume: unit.display(value)
+    default: value
+    }
+  }
+}
+
+struct ExerciseProgress {
+  struct Result: Identifiable {
+    let id: UUID
+    let date: Date
+    let entries: [Entry]
+  }
+
+  let sessions: [Session]
+  let results: [Result]
+  let measures: [ExerciseMeasure]
+  let calendar: Calendar
+
+  init(exercise: Exercise, history: [Session], calendar: Calendar = .current) {
+    self.calendar = calendar
+    measures = ExerciseMeasure.choices(for: exercise.metric)
+    sessions = history.filter {
+      $0.blocks.contains { $0.exercise.id == exercise.id && !$0.completedSets.isEmpty }
+    }.sorted { $0.start > $1.start }
+    // Keep historical sets visible after a change of tracking type, but don't
+    // mix their numbers into a different metric's graph or records.
+    results = sessions.reversed().compactMap { session in
+      let work = session.blocks.filter {
+        $0.exercise.id == exercise.id && $0.exercise.metric == exercise.metric
+      }.flatMap(\.work)
+      return work.isEmpty ? nil : Result(id: session.id, date: session.start, entries: work)
+    }
+  }
+
+  func series(for range: GraphRange, now: Date = .now) -> [Result] {
+    let start =
+      range == .all
+      ? Date.distantPast
+      : calendar.date(
+        byAdding: .month, value: range == .year ? -12 : -3,
+        to: calendar.startOfDay(for: now)) ?? .distantPast
+    return results.filter { $0.date >= start && $0.date <= now }
+  }
+
+  struct Records: Identifiable {
+    let year: Int?
+    var id: Int? { year }
+    let values: [ExerciseMeasure: Double]
+    let bestByReps: [Int: Double]
+    let bestVolumeSet: Entry?
+  }
+
+  var records: [Records] {
+    guard !results.isEmpty else { return [] }
+    func best(_ list: [Result], year: Int?) -> Records {
+      var values: [ExerciseMeasure: Double] = [:]
+      var bestByReps: [Int: Double] = [:]
+      for result in list {
+        for key in measures {
+          values[key] = max(values[key] ?? 0, key.value(result.entries))
+        }
+        if measures.contains(.max) {
+          for entry in result.entries where entry.kg > 0 {
+            bestByReps[entry.reps] = max(bestByReps[entry.reps] ?? 0, entry.kg)
+          }
+        }
+      }
+      let set = list.flatMap(\.entries).max { $0.kg * Double($0.reps) < $1.kg * Double($1.reps) }
+      return Records(year: year, values: values, bestByReps: bestByReps, bestVolumeSet: set)
+    }
+    let groups = Dictionary(grouping: results) { calendar.component(.year, from: $0.date) }
+    return [best(results, year: nil)]
+      + groups.keys.sorted(by: >).map {
+        best(groups[$0] ?? [], year: $0)
+      }
+  }
+}

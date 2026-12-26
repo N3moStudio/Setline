@@ -11,6 +11,9 @@ struct JournalBackup: Codable {
     created = date
     journal = log
     journal.photos = []
+    for index in journal.measurements.indices {
+      journal.measurements[index].progressPhotoID = nil
+    }
     journal.exercisePhotos = nil
     journal.profilePhotoID = nil
     journal.settings.options.restAlert = false
@@ -30,6 +33,14 @@ struct JournalBackup: Codable {
   func restoring(over previous: Journal) -> Journal {
     var restored = journal
     restored.photos = previous.photos
+    let localLinks = Dictionary(
+      previous.measurements.compactMap { entry in
+        entry.progressPhotoID.map { (entry.id, $0) }
+      }, uniquingKeysWith: { first, _ in first })
+    for index in restored.measurements.indices {
+      let id = restored.measurements[index].id
+      restored.measurements[index].progressPhotoID = localLinks[id]
+    }
     restored.exercisePhotos = previous.exercisePhotos
     restored.profilePhotoID = previous.profilePhotoID
     restored.settings.options.restAlert = previous.settings.options.restAlert
@@ -46,6 +57,10 @@ extension Journal {
     guard distinct(routines.map(\.id)), routines.allSatisfy(\.valid), photos.isEmpty,
       exercisePhotos == nil, profilePhotoID == nil,
       distinct(sessions.map(\.id)), distinct(measurements.map(\.id)),
+      measurements.allSatisfy({
+        $0.progressPhotoID == nil && $0.value > 0 && $0.value.isFinite
+          && ($0.kind != "Body Fat %" || $0.value <= 100)
+      }),
       distinct(options.gyms.map(\.id)), distinct(settings.sections),
       Set(settings.sections) == Set(SectionKind.allCases),
       (0...7).contains(options.firstDay), (1...60).contains(options.timeStep),

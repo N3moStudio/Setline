@@ -113,10 +113,62 @@ struct Measurement: Identifiable, Codable, Equatable {
   var when = Date()
   var kind: String
   var value: Double
+  // One picture can accompany all the values logged in one visit.
+  var progressPhotoID: UUID?
   static let kinds = [
-    "Body Weight", "Body Fat %", "Neck", "Chest", "Waist", "Hips", "Left Arm", "Right Arm",
+    "Body Weight", "Waist", "Body Fat %", "Lean Body Mass", "Neck", "Shoulder", "Chest",
+    "Left Bicep", "Right Bicep", "Left Forearm", "Right Forearm", "Abdomen", "Hips",
     "Left Thigh", "Right Thigh", "Left Calf", "Right Calf",
   ]
+  static func orderedKinds(_ names: Set<String>) -> [String] {
+    // Keep older entries such as Left Arm distinct from new bicep measurements.
+    kinds.filter(names.contains) + names.subtracting(kinds).sorted()
+  }
+
+  enum InputError: LocalizedError, Equatable {
+    case empty
+    case invalid(String)
+    var errorDescription: String? {
+      switch self {
+      case .empty: "Enter at least one measurement."
+      case .invalid("Body Fat %"): "Enter body fat as a percentage above 0 and up to 100."
+      case .invalid(let kind): "Enter a positive number for \(kind)."
+      }
+    }
+  }
+
+  static func batch(
+    _ fields: [String: String], when: Date, settings: Settings, photoID: UUID? = nil
+  ) throws -> [Measurement] {
+    var result = [Measurement]()
+    for kind in orderedKinds(Set(fields.keys)) {
+      guard let text = fields[kind]?.nonBlank else { continue }
+      let decimal = text.replacingOccurrences(of: ",", with: ".")
+        .replacingOccurrences(of: "٫", with: ".")
+      guard decimal.allSatisfy({ $0.isNumber || $0 == "." }),
+        let number = Double(decimal), number.isFinite, number > 0,
+        kind != "Body Fat %" || number <= 100
+      else { throw InputError.invalid(kind) }
+      let value = settings.options.storedValue(number, kind: kind, weight: settings.unit)
+      guard value.isFinite, value > 0 else { throw InputError.invalid(kind) }
+      result.append(Measurement(when: when, kind: kind, value: value, progressPhotoID: photoID))
+    }
+    guard !result.isEmpty else { throw InputError.empty }
+    return result
+  }
+
+  static func trend(
+    _ entries: [Measurement], kind: String, range: GraphRange, now: Date = .now, calendar: Calendar
+  ) -> [Measurement] {
+    let start =
+      range == .all
+      ? Date.distantPast
+      : calendar.date(
+        byAdding: .month, value: range == .quarter ? -3 : -12, to: calendar.startOfDay(for: now)
+      ) ?? .distantPast
+    return entries.filter { $0.kind == kind && $0.when >= start && $0.when <= now }
+      .sorted { $0.when < $1.when }
+  }
 }
 
 struct Journal: Codable, Equatable {

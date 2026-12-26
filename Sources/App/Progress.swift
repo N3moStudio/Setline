@@ -2,6 +2,7 @@ import Charts
 import SwiftUI
 
 struct ProgressHome: View {
+  @Environment(\.dynamicTypeSize) private var type
   @Environment(Store.self) var store
   @State private var customize = false
   @State private var expanded = false
@@ -14,8 +15,14 @@ struct ProgressHome: View {
           VStack(alignment: .leading, spacing: 12) {
             if kind == .body {
               Text("Body").font(.headline)
-              LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                ForEach(Measurement.kinds.prefix(expanded ? 12 : 2), id: \.self) { type in
+              LazyVGrid(
+                columns: Array(
+                  repeating: GridItem(.flexible()), count: type.isAccessibilitySize ? 1 : 2),
+                spacing: 12
+              ) {
+                ForEach(
+                  Measurement.kinds.prefix(expanded ? Measurement.kinds.count : 2), id: \.self
+                ) { type in
                   NavigationLink {
                     BodyTrend(kind: type)
                   } label: {
@@ -23,7 +30,11 @@ struct ProgressHome: View {
                   }.buttonStyle(.plain)
                 }
               }
-              Button(expanded ? "Show fewer measurements" : "Show all measurements (10 more)") {
+              Button(
+                expanded
+                  ? "Show fewer measurements"
+                  : "Show all measurements (\(Measurement.kinds.count - 2) more)"
+              ) {
                 expanded.toggle()
               }.frame(maxWidth: .infinity)
             } else if kind == .photos {
@@ -58,7 +69,9 @@ struct ProgressHome: View {
           Label("Customize", systemImage: "slider.horizontal.3").frame(maxWidth: .infinity)
         }.buttonStyle(.bordered).buttonBorderShape(.capsule)
       }.padding(.horizontal).padding(.bottom, 72)
-    }.pageSurface().navigationTitle("Statistics").sheet(isPresented: $customize) {
+    }.pageSurface().navigationTitle("Statistics").navigationBarTitleDisplayMode(.inline).sheet(
+      isPresented: $customize
+    ) {
       CustomizeProgress()
     }
   }

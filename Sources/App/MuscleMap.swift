@@ -260,6 +260,7 @@ private enum Anatomy {
 
 struct MuscleMap: View {
   let muscles: Set<String>
+  var heat: MuscleHeat? = nil
   var body: some View {
     Canvas { context, size in
       let side = min(size.width, size.height)
@@ -267,13 +268,23 @@ struct MuscleMap: View {
       context.scaleBy(x: side / 1254, y: side / 1254)
       context.clip(to: Anatomy.silhouette)
       context.draw(Image("Anatomy"), in: CGRect(x: 0, y: 0, width: 1254, height: 1254))
-      let all = muscles.contains("Full body")
-      var highlighted = Path()
-      for region in Anatomy.regions where all || !region.muscles.isDisjoint(with: muscles) {
-        highlighted.addPath(region.shape)
-      }
+      let blue = Color(red: 0.13, green: 0.60, blue: 1)
       context.blendMode = .multiply
-      context.fill(highlighted, with: .color(Color(red: 0.13, green: 0.60, blue: 1)))
+      if let heat {
+        let counts = Anatomy.regions.map { heat.sets(for: $0.muscles) }
+        let peak = Double(max(1, counts.max() ?? 0))
+        for (region, count) in zip(Anatomy.regions, counts) where count > 0 {
+          let opacity = 0.35 + 0.65 * Double(count) / peak
+          context.fill(region.shape, with: .color(blue.opacity(opacity)))
+        }
+      } else {
+        let all = muscles.contains("Full body")
+        var highlighted = Path()
+        for region in Anatomy.regions where all || !region.muscles.isDisjoint(with: muscles) {
+          highlighted.addPath(region.shape)
+        }
+        context.fill(highlighted, with: .color(blue))
+      }
     }.accessibilityElement(children: .ignore)
       .accessibilityLabel(
         muscles.isEmpty
@@ -284,12 +295,13 @@ struct MuscleMap: View {
 struct WorkedMuscles: View {
   @Environment(\.palette) private var palette
   let muscles: Set<String>
+  var heat: MuscleHeat? = nil
   @State private var side: AnatomySide?
   var body: some View {
     NavigationStack {
       ScrollView {
         VStack(spacing: 20) {
-          MuscleMap(muscles: muscles).aspectRatio(1, contentMode: .fit)
+          MuscleMap(muscles: muscles, heat: heat).aspectRatio(1, contentMode: .fit)
             .overlay {
               HStack(spacing: 0) {
                 ForEach(AnatomySide.allCases) { face in
@@ -315,7 +327,7 @@ struct WorkedMuscles: View {
         .toolbar { ToolbarItem(placement: .confirmationAction) { Close() } }
     }.presentationDetents([.large])
       .fullScreenCover(item: $side) { face in
-        AnatomyDetail(muscles: muscles, face: face)
+        AnatomyDetail(muscles: muscles, heat: heat, face: face)
       }
   }
 }
@@ -332,6 +344,7 @@ private struct AnatomyDetail: View {
   @Environment(\.palette) private var palette
   @Environment(\.dismiss) private var dismiss
   let muscles: Set<String>
+  let heat: MuscleHeat?
   @State var face: AnatomySide
   @State private var scale: CGFloat = 1
   @GestureState private var pinch: CGFloat = 1
@@ -349,7 +362,7 @@ private struct AnatomyDetail: View {
           let height = min(size.width * 2.22, size.height)
           let zoom = min(3, max(1, scale * pinch))
           let shift = bounded(drag, zoom: zoom, in: size, height: height)
-          MuscleMap(muscles: muscles)
+          MuscleMap(muscles: muscles, heat: heat)
             .frame(width: height, height: height)
             .offset(x: (0.5 - face.center / 1254) * height)
             .frame(width: height * 0.45, height: height)
