@@ -6,7 +6,7 @@ An iPhone training journal that works without an account. **Home** starts a quic
 
 ## First run
 
-Choose an optional name and photo, select pounds or kilograms, then pick your colors. Setline’s original sky blue and black are the default. Under **Settings → Appearance**, try any of nine additional themes in light or dark mode. The seven-position size slider starts at Ultra compact. Reset to Standard changes only the size. System accessibility categories pass through unchanged.
+Choose an optional name and photo, select pounds or kilograms, then pick your colors. Setline’s original sky blue and black are the default. Under **Settings → Appearance**, try any of nine additional themes in light or dark mode. The seven-position size slider starts at Ultra compact. Reset to Ultra compact restores the starting size without changing colors. Tap the chart in Appearance to preview all ten themes. System accessibility categories pass through unchanged.
 
 ## Run
 
@@ -21,7 +21,7 @@ The repository includes compiled exercise artwork and the library JSON. The iPho
 - In Statistics, Workout progress groups personal records, most used exercises and the monthly report. Muscle balance groups the weekly body map, sets by muscle and weekly comparison.
 - **Start Quick Workout** opens an empty workout. Complete at least one set to enable Finish. You can leave the title as Quick Workout or rename one saved entry with the pencil. Calendar highlights workout days and lists the names and times below the selected day.
 - Start Upper Day or Full Body A, edit set targets and exercise order, or choose from 37 customizable sample sessions. These are single-session examples with no automatic weekly progression. Save a finished workout as a routine or schedule a routine from Calendar.
-- Browse 507 illustrated movements by name, muscle, equipment, category or alias. Add an exercise or edit its name, illustration, notes and tracking defaults. Search favors exact exercise names, lifts used in more of your saved workouts, then recently used lifts and a curated list of common movements. Try searching for RDL or bench press.
+- Browse 507 illustrated movements by name, muscle, equipment, category or alias. Add an exercise or edit its name, illustration, notes and tracking defaults. Search favors exact exercise names, primary muscle and equipment matches, lifts used in more of your saved workouts, then recently used lifts and a curated list of common movements. Try searching for RDL or bench press.
 - In **Exercises → Filters → With video**, open a movement and tap **Watch form**. The 94 bundled offline videos play at full or half speed. Exercise icons use your chosen photo or the exercise illustration. Only the **Watch form** preview uses a frame from the video. Tap the icon in Exercise Details to enlarge the picture.
 - Select **Add Form Video** or **Use My Video** on any exercise, including custom ones. Setline stores the movie and a frame from it together on the iPhone, separate from journal exports. Removing the personal clip restores the bundled demo if available.
 - Track reps, weight and reps, time, distance and time, weight and distance, or weight and time. Rest starts off. Tap **Rest** on an exercise to choose its duration for warm-ups and working sets across workouts. The toolbar timer lists the exercises in your current workout. Tap a set number to adjust values, mark it as a warm-up or remove it. For timed sets, enter a target or start with a blank field to count up. Check off a completed set and use Finish to save.

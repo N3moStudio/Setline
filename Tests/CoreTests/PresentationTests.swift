@@ -59,6 +59,7 @@ final class PresentationTests: XCTestCase {
 
   func testAllSizePositionsAndAccessibility() {
     XCTAssertEqual(N3moSize.read(500), .ultraCompact)
+    XCTAssertEqual(N3moSize.defaultSize, .ultraCompact)
     XCTAssertEqual(
       N3moSize.allCases.map(\.title),
       ["Ultra compact", "Extra compact", "Compact", "Small", "Standard", "Large", "Largest"])

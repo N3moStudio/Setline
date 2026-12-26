@@ -146,7 +146,10 @@ struct Gym: Identifiable, Codable, Equatable {
 /// Build the searchable text and local usage counts once when the library opens.
 struct ExerciseSearch {
   private struct IndexEntry {
-    let title, nameAndAliases, all, joined: String
+    let title, target, equipment, category: String
+    let primary: [String]
+    let metadata: [String]
+    let compact: [String]
     let sessions: Int
     let last: Date
     let common: Int
@@ -162,9 +165,56 @@ struct ExerciseSearch {
     "standing-dumbbell-biceps-curl", "standing-barbell-biceps-curl",
     "standing-dumbbell-lateral-raise",
     "rope-cable-triceps-pushdown", "dumbbell-goblet-squat", "45-sled-leg-press",
-    "machine-belt-squat", "seated-machine-leg-extension", "lying-machine-leg-curl",
+    "bodyweight-air-squat", "low-bar-barbell-back-squat", "barbell-front-squat",
+    "dumbbell-bulgarian-split-squat",
+    "seated-machine-leg-extension", "lying-machine-leg-curl", "seated-machine-leg-curl",
+    "sled-machine-hack-squat",
     "forearm-front-plank", "seated-machine-chest-press", "flat-smith-machine-bench-press",
     "close-grip-barbell-bench-press", "decline-barbell-bench-press", "decline-dumbbell-bench-press",
+    "two-hand-kettlebell-swing", "kettlebell-goblet-squat", "kettlebell-clean-and-press",
+    "single-kettlebell-deadlift", "sumo-barbell-deadlift", "dumbbell-romanian-deadlift",
+    "high-handle-trap-bar-deadlift", "high-plank-hold", "forearm-side-plank",
+    "bodyweight-floor-crunch", "alternating-bicycle-crunch", "bodyweight-floor-sit-up",
+    "kneeling-cable-crunch",
+    "alternating-bodyweight-dead-bug", "hanging-bent-knee-raise", "seated-bodyweight-russian-twist",
+    "underhand-bodyweight-chin-up", "neutral-grip-bodyweight-pull-up",
+    "wide-grip-bodyweight-pull-up",
+    "bodyweight-parallel-bar-dip", "bodyweight-bench-dip", "straight-arm-dead-hang",
+    "kneeling-floor-push-up", "diamond-push-up", "wide-grip-push-up",
+    "bench-supported-barbell-hip-thrust", "bodyweight-floor-glute-bridge",
+    "standing-cable-glute-kickback",
+    "bodyweight-standing-calf-raise", "standing-machine-calf-raise", "seated-machine-calf-raise",
+    "alternating-bodyweight-forward-lunge", "alternating-bodyweight-reverse-lunge",
+    "dumbbell-walking-lunge",
+    "bodyweight-box-step-up", "bodyweight-wall-sit", "45-bench-back-extension",
+    "standing-mid-cable-chest-fly", "flat-dumbbell-chest-fly", "seated-pec-deck-chest-fly",
+    "rope-cable-face-pull", "seated-machine-row", "bench-supported-single-arm-dumbbell-row",
+    "alternating-dumbbell-hammer-curl", "standing-cable-biceps-curl", "ez-bar-preacher-curl",
+    "lying-ez-bar-skull-crusher", "overhead-rope-cable-triceps-extension",
+    "standing-dumbbell-shrug",
+    "standing-barbell-shrug", "standing-cable-hip-abduction", "seated-machine-hip-adduction",
+    "seated-machine-hip-abduction", "resistance-band-pull-apart", "standing-resistance-band-row",
+    "resistance-band-face-pull", "standing-resistance-band-chest-press",
+    "resistance-band-lateral-raise",
+    "two-dumbbell-farmers-walk", "barbell-power-clean-from-floor", "barbell-clean-and-jerk",
+    "outdoor-easy-run", "outdoor-distance-run", "treadmill-distance-run", "outdoor-walking-session",
+    "flat-treadmill-walk", "steady-stationary-bike-ride", "outdoor-road-cycling", "air-bike-ride",
+    "steady-rowing-machine-session", "stair-climber-machine-session", "freestyle-lap-swim",
+    "bodyweight-jumping-jacks", "bodyweight-burpee-intervals", "alternating-mountain-climber",
+    "alternating-foot-jump-rope", "alternating-battle-rope-waves", "weighted-sled-push",
+  ]
+  private static let order = Dictionary(uniqueKeysWithValues: basics.enumerated().map { ($1, $0) })
+  private static let equivalents = [
+    "bb": "barbell", "db": "dumbbell", "kb": "kettlebell", "bw": "bodyweight",
+    "cardio": "conditioning",
+    "dumbbells": "dumbbell", "barbells": "barbell", "kettlebells": "kettlebell", "cables": "cable",
+    "machines": "machine", "bands": "band", "presses": "press", "flyes": "fly", "flies": "fly",
+    "pushups": "pushup", "pullups": "pullup", "chinups": "chinup", "situps": "situp",
+    "squats": "squat", "rows": "row", "curls": "curl", "lunges": "lunge", "deadlifts": "deadlift",
+    "swings": "swing", "ups": "up",
+    "raises": "raise", "extensions": "extension", "dips": "dip", "crunches": "crunch",
+    "planks": "plank",
+    "running": "run", "swimming": "swim", "walking": "walk", "biking": "bike",
   ]
   let items: [Exercise]
   private let entries: [IndexEntry]
@@ -181,28 +231,56 @@ struct ExerciseSearch {
     }
     self.items = items
     entries = items.map { item in
-      let all = item.search
+      let names = ([item.name] + item.aliases).map(Exercise.tokens)
+      let tags = [item.target, item.equipment, item.category] + (item.secondary ?? [])
+      // Only join from word boundaries within one name. "Pushup" matches "Push-Up",
+      // while "RDL" can't be formed from the middle of "Forward Lunge".
+      let compact = names.flatMap { words in words.indices.map { words[$0...].joined() } }
       return IndexEntry(
-        title: item.name.matchKey,
-        nameAndAliases: ([item.name] + item.aliases).joined(separator: " ").matchKey,
-        all: all, joined: all.replacingOccurrences(of: " ", with: ""), sessions: uses[item.id] ?? 0,
+        title: item.name.matchKey, target: item.target.matchKey,
+        equipment: Self.equivalents[item.equipment.matchKey] ?? item.equipment.matchKey,
+        category: item.category.matchKey,
+        primary: names.flatMap { $0 }, metadata: tags.flatMap(Exercise.tokens), compact: compact,
+        sessions: uses[item.id] ?? 0,
         last: latest[item.id] ?? .distantPast,
-        common: Self.basics.firstIndex(of: item.id) ?? Int.max)
+        common: Self.order[item.id] ?? Int.max)
     }
   }
 
   func results(for query: String) -> [Exercise] {
-    let words = Exercise.tokens(query)
-    guard !words.isEmpty else { return items }
+    let raw = Exercise.tokens(query)
+    guard !raw.isEmpty else { return items }
+    let words = raw.map { Self.equivalents[$0] ?? $0 }
     let phrase = words.joined(separator: " ")
+    let title = raw.joined(separator: " ")
     var matches: [(index: Int, quality: Int)] = []
     for (index, entry) in entries.enumerated() {
-      guard words.allSatisfy({ entry.all.contains($0) || entry.joined.contains($0) }) else {
+      if entry.title == title {
+        matches.append((index, 0))
         continue
       }
-      let direct = words.allSatisfy { entry.nameAndAliases.contains($0) }
-      let quality = entry.title == phrase ? 0 : (direct ? 1 : 2)
-      matches.append((index, quality))
+      if entry.target == phrase || entry.equipment == phrase || entry.category == phrase {
+        matches.append((index, 1))
+        continue
+      }
+      var quality = 2
+      for (n, word) in words.enumerated() {
+        let literal = raw[n]
+        if entry.primary.contains(where: { $0.hasPrefix(word) || $0.hasPrefix(literal) })
+          || (word.count > 2 && entry.compact.contains(where: { $0.hasPrefix(word) }))
+        {
+          continue
+        }
+        if entry.metadata.contains(where: { $0.hasPrefix(word) || $0.hasPrefix(literal) }) {
+          quality = max(quality, 3)
+        } else if word.count > 2 && entry.primary.contains(where: { $0.contains(word) }) {
+          quality = 4
+        } else {
+          quality = 5
+          break
+        }
+      }
+      if quality < 5 { matches.append((index, quality)) }
     }
     matches.sort { a, b in
       let x = entries[a.index]

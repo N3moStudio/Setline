@@ -412,14 +412,57 @@ final class NavigationTests: XCTestCase {
     let reset = app.buttons["appearance.resetScale"].firstMatch
     XCTAssertTrue(reset.waitForExistence(timeout: 10))
     reset.tap()
-    XCTAssertTrue(app.staticTexts["Standard"].firstMatch.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["Ultra compact"].firstMatch.waitForExistence(timeout: 10))
+    XCTAssertFalse(reset.exists)
     app.terminate()
     app.launch()
     XCTAssertTrue(settings.waitForExistence(timeout: 25))
     settings.tap()
     XCTAssertTrue(appearance.waitForExistence(timeout: 10))
     appearance.tap()
-    XCTAssertTrue(app.staticTexts["Standard"].firstMatch.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["Ultra compact"].firstMatch.waitForExistence(timeout: 10))
+    let themes = app.buttons["appearance.themes"].firstMatch
+    XCTAssertTrue(themes.waitForExistence(timeout: 8))
+    themes.tap()
+    let original = app.buttons["appearance.theme.setline"].firstMatch
+    XCTAssertTrue(original.waitForExistence(timeout: 10))
+    original.tap()
+    XCTAssertTrue(original.isSelected)
+    snapshot("58-ThemeCards")
+  }
+  @MainActor
+  func testSystemToLightWithSettingsOpen() {
+    let app = launch()
+    let settings = app.buttons["open-settings"].firstMatch
+    XCTAssertTrue(settings.waitForExistence(timeout: 25))
+    settings.tap()
+    let appearance = app.descendants(matching: .any).matching(identifier: "appearance").firstMatch
+    XCTAssertTrue(appearance.waitForExistence(timeout: 10))
+    appearance.tap()
+    let display = app.descendants(matching: .any).matching(identifier: "display-mode").firstMatch
+    XCTAssertTrue(display.waitForExistence(timeout: 10))
+    snapshot("59-AppearanceDark")
+    for mode in ["System", "Light"] {
+      display.tap()
+      let choice = app.buttons[mode].firstMatch
+      XCTAssertTrue(choice.waitForExistence(timeout: 8))
+      choice.tap()
+      XCTAssertTrue(display.waitForExistence(timeout: 8))
+    }
+    snapshot("60-AppearanceLight")
+    app.navigationBars["Appearance"].buttons.element(boundBy: 0).tap()
+    XCTAssertTrue(appearance.waitForExistence(timeout: 8))
+    snapshot("61-SettingsLight")
+    app.buttons["Close"].firstMatch.tap()
+    XCTAssertTrue(settings.waitForExistence(timeout: 8))
+    snapshot("62-HomeLight")
+    app.tabBars.buttons["Profile"].tap()
+    XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 8))
+    snapshot("63-ProfileLight")
+    app.terminate()
+    app.launch()
+    XCTAssertTrue(settings.waitForExistence(timeout: 25))
+    snapshot("64-RelaunchLight")
   }
   @MainActor
   func testAdjustProfilePhoto() {

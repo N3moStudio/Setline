@@ -147,6 +147,32 @@ final class WorkflowTests: XCTestCase {
     XCTAssertEqual(index.results(for: "bench press").first?.id, first.id)
     XCTAssertEqual(index.results(for: other.name).first?.id, other.id)
   }
+  func testSearchAcrossTheCatalogAndCustomMovements() throws {
+    let items = try catalog
+    let custom = Exercise(
+      id: "my-rows", name: "Seated Training Band Rows", category: "Pull",
+      equipment: "Resistance band", target: "Back", metric: .reps, aliases: ["Home rowing drill"])
+    let search = ExerciseSearch(items: items + [custom])
+    for item in items + [custom] {
+      XCTAssertEqual(search.results(for: item.name).first?.id, item.id, item.name)
+    }
+    let examples = [
+      "chest": "flat-barbell-bench-press", "RDL": "barbell-romanian-deadlift",
+      "KB swings": "two-hand-kettlebell-swing", "pushups": "standard-floor-push-up",
+      "pull ups": "overhand-bodyweight-pull-up", "planks": "forearm-front-plank",
+      "running": "outdoor-easy-run", "DB curls": "standing-dumbbell-biceps-curl",
+      "lat pulldown": "wide-grip-cable-lat-pulldown", "squats": "high-bar-barbell-back-squat",
+      "leg press": "45-sled-leg-press", "hip thrust": "bench-supported-barbell-hip-thrust",
+      "benchpress": "flat-barbell-bench-press", "home rowing drill": custom.id,
+      "cable row": "close-grip-seated-cable-row", "swimming": "freestyle-lap-swim",
+      "resistance bands": "resistance-band-pull-apart",
+    ]
+    for (query, id) in examples {
+      XCTAssertEqual(search.results(for: query).first?.id, id, query)
+    }
+    XCTAssertTrue(search.results(for: "RDL").allSatisfy { $0.name.contains("Deadlift") })
+    XCTAssertTrue(search.results(for: "cardio").first?.category == "Conditioning")
+  }
   func testExploreSessionsResolveTheWholeSelector() throws {
     let items = DiscoverRoutine.library(try catalog)
     XCTAssertEqual(items.count, 37)

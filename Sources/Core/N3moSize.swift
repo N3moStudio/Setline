@@ -6,7 +6,8 @@ enum N3moSize: Int, CaseIterable, Sendable {
   case extraCompact = -1
   case compact = 0
   case small, standard, large, largest
-  static func read(_ raw: Int) -> Self { Self(rawValue: raw) ?? .ultraCompact }
+  static let defaultSize = Self.ultraCompact
+  static func read(_ raw: Int) -> Self { Self(rawValue: raw) ?? defaultSize }
 
   var title: String {
     switch self {
@@ -56,7 +57,7 @@ enum N3moSize: Int, CaseIterable, Sendable {
     }
   }
 
-  private struct N3moScaleKey: EnvironmentKey { static let defaultValue = N3moSize.ultraCompact }
+  private struct N3moScaleKey: EnvironmentKey { static let defaultValue = N3moSize.defaultSize }
   private struct N3moOriginalKey: EnvironmentKey { static let defaultValue: DynamicTypeSize? = nil }
 
   extension EnvironmentValues {
@@ -129,14 +130,14 @@ enum N3moSize: Int, CaseIterable, Sendable {
             change(1, icon: "textformat.size.larger", title: "Increase interface size")
           }
         }.padding(.vertical, 4)
-        if scale != .standard {
+        if scale != .defaultSize {
           Button {
-            scale = .standard
+            scale = .defaultSize
           } label: {
             HStack(spacing: 14) {
               Image(systemName: "arrow.counterclockwise").foregroundStyle(symbolColor)
                 .accessibilityHidden(true)
-              Text("Reset to Standard").multilineTextAlignment(.leading)
+              Text("Reset to Ultra compact").multilineTextAlignment(.leading)
             }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(
               Rectangle())
           }
