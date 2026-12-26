@@ -1,8 +1,10 @@
+import Charts
 import SwiftUI
 
 struct RoutineHome: View {
   @Environment(\.palette) private var palette
   @Environment(Store.self) var store
+  @State private var selectedID: UUID?
   @State private var editor: Routine?
   @State private var removing: Routine?
   @State private var workout = false
@@ -51,14 +53,14 @@ struct RoutineHome: View {
         ForEach(store.log.routines) { r in
           VStack(alignment: .leading, spacing: 12) {
             Button {
-              editor = r
+              selectedID = r.id
             } label: {
               SectionLink(label: r.name)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .multilineTextAlignment(.leading).contentShape(Rectangle())
             }.buttonStyle(.plain)
               .accessibilityIdentifier("edit-routine-" + r.name)
-              .accessibilityHint("Tap to edit. Touch and hold for more actions.")
+              .accessibilityHint("Opens routine details. Touch and hold for more actions.")
               .accessibilityActions { routineActions(r) }
             RoutineSummary(routine: r)
             ViewThatFits(in: .horizontal) {
@@ -79,6 +81,7 @@ struct RoutineHome: View {
         }
       }.padding().padding(.bottom, 68)
     }.pageSurface().navigationTitle("Routines")
+      .navigationDestination(item: $selectedID) { RoutineDetail(id: $0) }
       .sheet(isPresented: $workout) { WorkoutSheet() }
       .sheet(item: $editor) { RoutineEditor(draft: $0) }
       .sheet(item: $sharing) { r in
@@ -139,6 +142,224 @@ struct RoutineHome: View {
       Image(systemName: symbol).font(.title2).foregroundStyle(palette.accent)
       Text(title).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7)
     }.frame(maxWidth: .infinity, minHeight: 70).card(padding: 12)
+  }
+}
+
+private struct RoutineDetail: View {
+  @Environment(Store.self) private var store
+  @Environment(\.palette) private var palette
+  @Environment(\.dynamicTypeSize) private var type
+  let id: UUID
+  @State private var editing = false
+  @State private var workout = false
+
+  var body: some View {
+    if let routine = store.log.routines.first(where: { $0.id == id }) {
+      ScrollView {
+        LazyVStack(alignment: .leading, spacing: 18) {
+          VStack(alignment: .leading, spacing: 6) {
+            Text(routine.name).font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true)
+              .accessibilityAddTraits(.isHeader)
+            if let name = store.log.profileName?.nonBlank {
+              Text("Saved by \(name)").font(.subheadline).foregroundStyle(palette.muted)
+            }
+            if let instructions = routine.instructions?.nonBlank {
+              Text(instructions).font(.subheadline).padding(.top, 6)
+            }
+          }
+          let underway = store.log.current?.routineID == id
+          Button {
+            if underway || store.log.start(routine) { workout = true }
+          } label: {
+            Text(underway ? "Resume Workout" : "Start Routine").frame(maxWidth: .infinity)
+              .blueButton()
+          }.disabled(!underway && store.log.current != nil)
+            .accessibilityIdentifier("detail-start")
+          RoutineChart(
+            sessions: store.log.history.filter { $0.routineID == id }
+              .sorted { $0.start < $1.start }, unit: store.unit)
+          let header =
+            type.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
+          header {
+            Text("Exercises").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            if !type.isAccessibilitySize { Spacer() }
+            Button("Edit Routine") { editing = true }
+              .font(.body.weight(.medium)).foregroundStyle(palette.accent).frame(minHeight: 44)
+              .accessibilityIdentifier("detail-edit")
+          }
+          ForEach(routine.blocks) { block in
+            RoutineTargets(block: block)
+          }
+        }.padding().padding(.bottom, 68)
+      }.pageSurface().navigationTitle("Routine").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+          ToolbarItem(placement: .primaryAction) {
+            NavigationLink {
+              TransferView(singleRoutine: routine)
+            } label: {
+              Label("Export Routine", systemImage: "square.and.arrow.up")
+            }.accessibilityIdentifier("detail-export")
+          }
+        }
+        .sheet(isPresented: $editing) { RoutineEditor(draft: routine) }
+        .sheet(isPresented: $workout) { WorkoutSheet() }
+    } else {
+      ContentUnavailableView("Routine unavailable", systemImage: "list.clipboard")
+    }
+  }
+}
+
+private struct RoutineChart: View {
+  @Environment(\.palette) private var palette
+  @Environment(\.dynamicTypeSize) private var type
+  let sessions: [Session]
+  let unit: Unit
+  @State private var metric = GraphValue.load
+  @State private var focus: Date?
+
+  private var selected: Session? {
+    guard let focus else { return sessions.last }
+    return sessions.min {
+      abs($0.start.timeIntervalSince(focus)) < abs($1.start.timeIntervalSince(focus))
+    }
+  }
+  private func value(_ session: Session) -> Double {
+    metric == .duration ? session.duration / 60 : metric.value(session, unit)
+  }
+  private func caption(_ session: Session) -> String {
+    if metric == .duration { return clock(Int(session.duration)) + " min" }
+    return display(value(session)) + (metric == .load ? " " + unit.rawValue : " reps")
+  }
+  var body: some View {
+    VStack(spacing: 12) {
+      if let selected {
+        VStack(alignment: .leading, spacing: 6) {
+          Text(caption(selected)).font(.title3.bold()).monospacedDigit()
+          Text(selected.start.formatted(date: .abbreviated, time: .shortened))
+            .font(.caption).foregroundStyle(palette.muted)
+          Chart(sessions) { session in
+            LineMark(x: .value("Date", session.start), y: .value(metric.rawValue, value(session)))
+              .foregroundStyle(palette.accent)
+            PointMark(x: .value("Date", session.start), y: .value(metric.rawValue, value(session)))
+              .foregroundStyle(palette.accent)
+              .symbolSize(session.id == selected.id ? 50 : 12)
+              .accessibilityLabel(
+                Text(session.start.formatted(date: .abbreviated, time: .shortened))
+              )
+              .accessibilityValue(Text(caption(session)))
+          }.chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) }
+            .chartXAxis { AxisMarks(values: .automatic(desiredCount: 3)) }
+            .chartYScale(domain: 0...max(1, (sessions.map(value).max() ?? 0) * 1.1))
+            .chartXSelection(value: $focus).frame(height: 120)
+        }.card()
+      } else {
+        VStack(spacing: 9) {
+          Image(systemName: "chart.xyaxis.line").font(.title).accessibilityHidden(true)
+          Text("No data yet").font(.subheadline)
+        }.foregroundStyle(palette.muted).frame(maxWidth: .infinity, minHeight: 110).card()
+      }
+      let layout =
+        type.isAccessibilitySize
+        ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+      layout {
+        ForEach([GraphValue.load, .reps, .duration], id: \.self) { item in
+          Button {
+            metric = item
+          } label: {
+            Text(item.rawValue).font(.subheadline.weight(.medium))
+              .foregroundStyle(item == metric ? selectedInk : palette.text)
+              .frame(maxWidth: .infinity, minHeight: 38)
+              .background(item == metric ? palette.accent : palette.surface, in: Capsule())
+              .frame(minHeight: 44).contentShape(Rectangle())
+          }.buttonStyle(.plain).accessibilityAddTraits(item == metric ? .isSelected : [])
+            .accessibilityIdentifier("detail-metric-" + item.rawValue)
+        }
+      }
+    }
+  }
+  private var selectedInk: Color {
+    palette.style == nil && palette.scheme == .dark ? .black : palette.onAccent
+  }
+}
+
+private struct RoutineTargets: View {
+  @Environment(Store.self) private var store
+  @Environment(\.palette) private var palette
+  @Environment(\.dynamicTypeSize) private var type
+  let block: Block
+  @State private var details = false
+  @State private var rest = false
+
+  var body: some View {
+    let exercise = store.exercise(block.exercise)
+    let seconds = store.log.rest(for: exercise)
+    VStack(alignment: .leading, spacing: 6) {
+      Button {
+        details = true
+      } label: {
+        HStack(spacing: 12) {
+          Art(exercise: exercise, size: 40)
+          Text(exercise.name).font(.headline).foregroundStyle(palette.accent)
+            .multilineTextAlignment(.leading)
+        }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+      }.buttonStyle(.plain).accessibilityHint("Opens exercise details.")
+      Button {
+        rest = true
+      } label: {
+        Label("Rest Timer · " + (seconds > 0 ? clock(seconds) : "Off"), systemImage: "timer")
+          .font(.subheadline).foregroundStyle(palette.muted).frame(minHeight: 44)
+          .contentShape(Rectangle())
+      }.buttonStyle(.plain)
+      if !type.isAccessibilitySize {
+        row(nil, label: "SET").font(.caption.weight(.medium)).foregroundStyle(palette.muted)
+        Divider()
+      }
+      ForEach(Array(block.sets.enumerated()), id: \.element.id) { index, set in
+        // A metric change also clears incompatible targets when the routine starts.
+        let target = exercise.metric == block.exercise.metric ? set : Entry(warmup: set.warmup)
+        let title = "Set \(index + 1)"
+        let summary = target.summary(store.unit).nonBlank ?? "No target"
+        if type.isAccessibilitySize {
+          VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.headline)
+            Text(summary).monospacedDigit()
+          }.padding(.vertical, 6)
+        } else {
+          row(target, label: target.type == .normal ? "\(index + 1)" : target.type.title)
+            .font(.body.monospacedDigit()).frame(minHeight: 30)
+            .accessibilityElement(children: .ignore).accessibilityLabel(title + ", " + summary)
+        }
+      }
+      Divider().padding(.top, 10)
+    }.sheet(isPresented: $details) { ExerciseDetails(item: exercise) }
+      .sheet(isPresented: $rest) { ExerciseRest(exercise: exercise) }
+  }
+
+  private func row(_ set: Entry?, label: String) -> some View {
+    let metric = store.exercise(block.exercise).metric
+    let unit = store.unit
+    return HStack(spacing: 8) {
+      Text(label).frame(maxWidth: .infinity, alignment: .leading)
+      if metric.weight {
+        cell(
+          set.map { $0.kg > 0 || $0.zeroLoad == true ? display(unit.display($0.kg)) : "—" }
+            ?? (unit == .lb ? "LBS" : "KG"))
+      }
+      if metric.distance { cell(set.map { $0.meters > 0 ? display($0.meters) : "—" } ?? "METERS") }
+      if metric.repsRequired { cell(set.map { $0.reps > 0 ? String($0.reps) : "—" } ?? "REPS") }
+      if metric.timeRequired {
+        cell(set.map { $0.seconds > 0 ? clock($0.seconds) : "—" } ?? "TIME")
+      }
+      if block.sets.contains(where: { $0.rpe != nil }) {
+        cell(set.map { $0.rpe.map(display) ?? "—" } ?? "RPE")
+      }
+    }
+  }
+
+  private func cell(_ label: String) -> some View {
+    Text(label).lineLimit(1).minimumScaleFactor(0.7)
+      .frame(maxWidth: .infinity, alignment: .trailing)
   }
 }
 

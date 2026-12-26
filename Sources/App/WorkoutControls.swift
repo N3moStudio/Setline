@@ -2,57 +2,112 @@ import SwiftUI
 
 struct ExerciseRest: View {
   @Environment(\.palette) private var palette
-  @Environment(Store.self) var store
-  @Environment(\.dismiss) var dismiss
+  @Environment(Store.self) private var store
+  @Environment(\.dismiss) private var dismiss
+  @Environment(\.dynamicTypeSize) private var type
   let exercise: Exercise
-  @State private var seconds = 0
+  @State private var draft: Int?
+  @State private var preciseTime: Int?
+  @State private var showOptions = false
+
+  private var saved: Int { store.log.rest(for: exercise) }
+  private var seconds: Int { draft ?? saved }
+
   var body: some View {
-    NavigationStack {
-      ScrollView {
-        VStack(spacing: 12) {
-          Text(exercise.name).font(.headline).multilineTextAlignment(.center)
-          Text("Applies to this exercise in every workout.").font(.subheadline).foregroundStyle(
-            palette.muted
-          )
-          .multilineTextAlignment(.center)
-          Picker("Rest time", selection: $seconds) {
-            Text("Off").tag(0)
-            ForEach(values, id: \.self) { time in Text(clock(time)).monospacedDigit().tag(time) }
-          }.pickerStyle(.wheel).frame(height: 150).clipped()
-          HStack(spacing: 8) {
-            ForEach([0, 60, 120, 180], id: \.self) { value in
-              Button {
-                seconds = value
-              } label: {
-                Text(value == 0 ? "Off" : clock(value)).monospacedDigit()
-                  .frame(maxWidth: .infinity, minHeight: 44)
-              }.buttonStyle(.plain).foregroundStyle(
-                seconds == value ? palette.accent : palette.text
-              )
-              .background(palette.raised, in: RoundedRectangle(cornerRadius: 10))
-              .accessibilityIdentifier("rest-choice-" + String(value))
-              .accessibilityAddTraits(seconds == value ? .isSelected : [])
-            }
-          }
-        }.padding()
-      }.navigationTitle("Rest Timer").navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-          ToolbarItem(placement: .cancellationAction) { Close() }
-          ToolbarItem(placement: .confirmationAction) {
-            Button("Done") {
-              store.log.setRest(seconds, for: exercise)
-              dismiss()
-            }.accessibilityIdentifier("save-exercise-rest")
-          }
+    VStack(spacing: 0) {
+      VStack(spacing: 4) {
+        Text("Rest Timer").font(.headline).accessibilityAddTraits(.isHeader)
+        Text(exercise.name).font(.subheadline).foregroundStyle(palette.muted)
+          .multilineTextAlignment(.center).lineLimit(type.isAccessibilitySize ? 4 : 2)
+      }.padding(.horizontal, 48).frame(maxWidth: .infinity, minHeight: 46)
+        .overlay(alignment: .topTrailing) {
+          Button {
+            showOptions = true
+          } label: {
+            Image(systemName: "slider.horizontal.3").font(.title3)
+              .frame(width: 40, height: 40).background(palette.raised, in: Circle())
+              .frame(width: 46, height: 46).contentShape(Rectangle())
+          }.buttonStyle(.plain).accessibilityLabel("Timer settings")
+            .accessibilityIdentifier("rest-picker-options")
         }
-        .onAppear { seconds = store.log.rest(for: exercise) }
-    }.presentationDetents([.medium, .large])
+      Spacer(minLength: 0)
+      Picker("Rest time", selection: Binding(get: { seconds }, set: { draft = $0 })) {
+        ForEach(values, id: \.self) { value in
+          Text(label(value)).font(.title3.monospacedDigit()).tag(value)
+        }
+      }.pickerStyle(.wheel).labelsHidden().frame(height: type.isAccessibilitySize ? 216 : 178)
+        .clipped().accessibilityIdentifier("rest-duration")
+      Spacer(minLength: 0)
+      Button {
+        if seconds != saved { store.log.setRest(seconds, for: exercise) }
+        dismiss()
+      } label: {
+        Text("Done").font(.headline).foregroundStyle(palette.onAccent)
+          .frame(maxWidth: .infinity, minHeight: 46)
+          .background(palette.accent, in: RoundedRectangle(cornerRadius: 10))
+      }.buttonStyle(.plain).accessibilityIdentifier("save-exercise-rest")
+    }.padding(.horizontal, 16).padding(.top, 23).padding(.bottom, 10)
+      .foregroundStyle(palette.text)
+      .presentationDetents(type.isAccessibilitySize ? [.large] : [.height(328)])
+      .presentationBackground(palette.surface).presentationDragIndicator(.visible)
+      .sheet(isPresented: $showOptions) {
+        NavigationStack {
+          TimerPreferences()
+            .safeAreaInset(edge: .top, spacing: 0) { shortcuts }
+            .toolbar {
+              ToolbarItem(placement: .cancellationAction) {
+                Button("Close", systemImage: "xmark") { showOptions = false }
+                  .labelStyle(.iconOnly).accessibilityIdentifier("rest-options-close")
+              }
+            }
+        }
+      }
   }
+
+  private var shortcuts: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      Text(exercise.name).font(.headline).lineLimit(2)
+      Stepper(
+        label(seconds),
+        value: Binding(
+          get: { seconds },
+          set: {
+            draft = $0
+            preciseTime = $0
+          }),
+        in: 0...3600, step: 5
+      ).monospacedDigit().accessibilityLabel("Adjust rest by five seconds")
+        .accessibilityValue(label(seconds))
+      HStack(spacing: 8) {
+        ForEach([0, 60, 120, 180], id: \.self) { value in
+          Button {
+            draft = value
+          } label: {
+            Text(value == 0 ? "Off" : clock(value)).monospacedDigit()
+              .lineLimit(1).minimumScaleFactor(0.65)
+              .frame(maxWidth: .infinity, minHeight: 44)
+              .background(palette.raised, in: RoundedRectangle(cornerRadius: 10))
+          }.buttonStyle(.plain).foregroundStyle(seconds == value ? palette.accent : palette.text)
+            .accessibilityIdentifier("rest-choice-" + String(value))
+            .accessibilityAddTraits(seconds == value ? .isSelected : [])
+        }
+      }
+    }.padding(.horizontal, 20).padding(.vertical, 10).background(palette.canvas)
+  }
+
+  private func label(_ value: Int) -> String {
+    if value == 0 { return "Off" }
+    if value < 60 { return "\(value)s" }
+    return "\(value / 60)min \(value % 60)s"
+  }
+
   private var values: [Int] {
-    var times = Set(stride(from: 5, through: 300, by: 5))
-    times.formUnion(stride(from: 315, through: 900, by: 15))
+    var times = Set(stride(from: 0, through: 120, by: 5))
+    times.formUnion(stride(from: 135, through: 900, by: 15))
     times.formUnion(stride(from: 960, through: 3600, by: 60))
-    if seconds > 0 { times.insert(seconds) }
+    // Keep the wheel stable while scrolling past an imported or fine-tuned time.
+    times.insert(saved)
+    if let preciseTime { times.insert(preciseTime) }
     return times.sorted()
   }
 }

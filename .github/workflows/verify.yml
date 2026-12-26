@@ -1,4 +1,4 @@
-name: Check rest alerts on a fresh simulator
+name: Check interactive workout on a fresh simulator
 on:
   push:
   pull_request:

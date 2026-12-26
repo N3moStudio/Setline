@@ -186,10 +186,18 @@ final class NavigationTests: XCTestCase {
     let rest = app.buttons["exercise-rest"].firstMatch
     XCTAssertTrue(rest.label.contains("Off"))
     rest.tap()
+    let options = app.buttons["rest-picker-options"].firstMatch
+    XCTAssertTrue(options.waitForExistence(timeout: 12))
+    XCTAssertTrue(app.pickerWheels.firstMatch.waitForExistence(timeout: 8))
+    snapshot("90-RestWheel")
+    options.tap()
     let twoMinutes = app.buttons["rest-choice-120"].firstMatch
     XCTAssertTrue(twoMinutes.waitForExistence(timeout: 10))
     twoMinutes.tap()
     XCTAssertTrue(twoMinutes.isSelected)
+    snapshot("91-RestOptions")
+    app.buttons["rest-options-close"].firstMatch.tap()
+    XCTAssertTrue(app.buttons["save-exercise-rest"].firstMatch.waitForExistence(timeout: 10))
     snapshot("50-ExerciseRest")
     app.buttons["save-exercise-rest"].firstMatch.tap()
     XCTAssertTrue(rest.waitForExistence(timeout: 10))
@@ -416,6 +424,48 @@ final class NavigationTests: XCTestCase {
     XCTAssertTrue(live.waitForExistence(timeout: 8))
     XCTAssertEqual(live.value as? String, "0")
   }
+  @MainActor
+  func testRoutineDetailsAndChart() {
+    let app = launch(
+      importing: """
+        Date,Workout,Exercise,Weight,Unit,Reps
+        2025-02-04,Other day,Bench Press,115,lb,6
+        """)
+    XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 25))
+    app.tabBars.buttons["Routines"].tap()
+    let title = app.buttons["edit-routine-Upper Day"].firstMatch
+    XCTAssertTrue(title.waitForExistence(timeout: 10))
+    title.tap()
+    XCTAssertTrue(app.navigationBars["Routine"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["No data yet"].firstMatch.waitForExistence(timeout: 8))
+    XCTAssertTrue(app.buttons["detail-edit"].exists)
+    snapshot("92-Routine")
+    for name in ["Reps", "Duration", "Volume"] {
+      let metric = app.buttons["detail-metric-" + name].firstMatch
+      XCTAssertTrue(metric.waitForExistence(timeout: 8))
+      metric.tap()
+      XCTAssertTrue(metric.isSelected)
+    }
+    let start = app.buttons["detail-start"].firstMatch
+    start.tap()
+    let check = app.buttons["Complete set"].firstMatch
+    XCTAssertTrue(check.waitForExistence(timeout: 12))
+    XCTAssertTrue(check.isEnabled)
+    check.tap()
+    XCTAssertTrue(app.buttons["Undo set"].firstMatch.waitForExistence(timeout: 10))
+    app.buttons["finish-workout"].firstMatch.tap()
+    let save = app.alerts.buttons["Save Workout"].firstMatch
+    XCTAssertTrue(save.waitForExistence(timeout: 10))
+    save.tap()
+    XCTAssertTrue(start.waitForExistence(timeout: 12))
+    XCTAssertTrue(app.staticTexts["690 lb"].firstMatch.waitForExistence(timeout: 10))
+    XCTAssertFalse(app.staticTexts["No data yet"].exists)
+    let reps = app.buttons["detail-metric-Reps"].firstMatch
+    reps.tap()
+    XCTAssertTrue(app.staticTexts["6 reps"].firstMatch.waitForExistence(timeout: 10))
+    snapshot("93-RoutineProgress")
+  }
+
   @MainActor
   func testRoutineTransfers() {
     let app = launch()
@@ -925,9 +975,13 @@ extension NavigationTests {
     XCTAssertTrue(rest.waitForExistence(timeout: 12))
     XCTAssertTrue(rest.label.contains("Off"))
     rest.tap()
+    let sliders = app.buttons["rest-picker-options"].firstMatch
+    XCTAssertTrue(sliders.waitForExistence(timeout: 12))
+    sliders.tap()
     let minute = app.buttons["rest-choice-60"].firstMatch
     XCTAssertTrue(minute.waitForExistence(timeout: 12))
     minute.tap()
+    app.buttons["rest-options-close"].firstMatch.tap()
     app.buttons["save-exercise-rest"].firstMatch.tap()
     let reps = app.textFields["set-input-reps"].firstMatch
     XCTAssertTrue(reps.waitForExistence(timeout: 12))
@@ -935,21 +989,53 @@ extension NavigationTests {
     reps.typeText("12")
     let done = app.toolbars.buttons["Done"].firstMatch
     if done.exists && done.isHittable { done.tap() }
-    app.buttons["Complete set"].firstMatch.tap()
-    XCTAssertTrue(app.buttons["Skip"].firstMatch.waitForExistence(timeout: 10))
-    let minus = app.buttons["−15s"].firstMatch
-    if minus.exists { minus.tap(); minus.tap() }
-    snapshot("86-WorkoutRest")
+    XCTAssertTrue(app.buttons["Complete set"].firstMatch.isEnabled)
     XCUIDevice.shared.press(.home)
-    sleep(7)
-    snapshot("87-Activity")
-    let restComplete = system.staticTexts["Rest complete"].firstMatch
-    let visible = restComplete.waitForExistence(timeout: 65)
-    if visible { usleep(400000) }
-    snapshot("88-Notification")
-    if visible { restComplete.tap() } else { app.activate() }
-    XCTAssertTrue(app.buttons["Undo set"].firstMatch.waitForExistence(timeout: 12))
+    sleep(6)
+    snapshot("98-Compact")
+    let island = system.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.035))
+    island.press(forDuration: 1.2)
+    usleep(250000)
+    snapshot("94-ExpandedSet")
+    func labeled(_ label: String) -> XCUIElement {
+      system.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+    }
+    let check = labeled("Complete set")
+    if check.waitForExistence(timeout: 1.5) {
+      check.tap()
+    } else {
+      system.coordinate(withNormalizedOffset: CGVector(dx: 0.875, dy: 0.148)).tap()
+    }
+    sleep(1)
+    snapshot("95-ExpandedRest")
+    let skip = labeled("Skip rest")
+    if !skip.exists {
+      island.press(forDuration: 1.1)
+      snapshot("97-ExpandedAgain")
+    }
+    if skip.waitForExistence(timeout: 1) {
+      skip.tap()
+    } else {
+      system.coordinate(withNormalizedOffset: CGVector(dx: 0.83, dy: 0.148)).tap()
+    }
+    sleep(1)
+    snapshot("99-AfterSkip")
+    let more = labeled("Add an exercise")
+    if more.waitForExistence(timeout: 1) {
+      more.tap()
+    } else {
+      system.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.082)).tap()
+    }
+    let search = app.searchFields.firstMatch
+    let picker = search.waitForExistence(timeout: 12)
+    snapshot("96-ActivityPicker")
+    if picker {
+      if app.buttons["Cancel"].firstMatch.exists { app.buttons["Cancel"].firstMatch.tap() }
+      if app.buttons["Close"].firstMatch.exists { app.buttons["Close"].firstMatch.tap() }
+    } else { app.activate() }
     snapshot("89-Resumed")
-    XCTAssertTrue(visible, "Expected a rest completion banner on the simulator")
+    XCTAssertTrue(app.buttons["Undo set"].firstMatch.waitForExistence(timeout: 8))
+    XCTAssertFalse(app.buttons["Skip"].firstMatch.exists)
+    XCTAssertTrue(picker)
   }
 }

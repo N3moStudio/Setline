@@ -28,12 +28,14 @@ final class Alerts: NSObject, UIApplicationDelegate, ObservableObject,
 {
   @Published var requestedWorkout: UUID?
   private var pendingUpdate: Task<Void, Never>?
+  private var generation = 0
 
   func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
   ) -> Bool {
     UNUserNotificationCenter.current().delegate = self
+    WorkoutActivityActions.alerts = self
     return true
   }
 
@@ -84,12 +86,22 @@ final class Alerts: NSObject, UIApplicationDelegate, ObservableObject,
         return
       }
     #endif
+    generation &+= 1
     let previous = pendingUpdate
     previous?.cancel()
     pendingUpdate = Task {
       await previous?.value
       guard !Task.isCancelled else { return }
       await Self.update(reminders)
+    }
+  }
+
+  // SwiftUI may submit a newer refresh while an intent waits in the background.
+  func flush() async {
+    while let task = pendingUpdate {
+      let submitted = generation
+      await task.value
+      if submitted == generation { break }
     }
   }
 
@@ -185,9 +197,12 @@ struct Root: View {
       openWorkout(id)
     }
     .onOpenURL { url in
+      let path = Array(url.pathComponents.dropFirst())
       guard url.scheme == "setline", url.host == "workout",
-        let id = UUID(uuidString: url.lastPathComponent)
+        path.count == 1 || (path.count == 2 && path.last == "add"),
+        let id = UUID(uuidString: path[0]), store.log.current?.id == id
       else { return }
+      if path.count == 2 { store.addFromActivity = id }
       openWorkout(id)
     }
     .alert(
@@ -252,6 +267,7 @@ struct Root: View {
 
 @MainActor @Observable
 final class Store {
+  var addFromActivity: UUID?
   var message: String?
   var avatar: AvatarPhoto?
   private(set) var base = [Exercise]()
@@ -342,6 +358,7 @@ final class Store {
         "Could not open your library. Saving has been disabled to protect existing data. "
         + error.localizedDescription
     }
+    if !preview && canSave { WorkoutActivityActions.register(store: self) }
   }
   private let thumbnails = NSCache<NSUUID, UIImage>()
   private func photoFile(_ id: UUID) -> URL { file("exercise-" + id.uuidString + ".jpg") }

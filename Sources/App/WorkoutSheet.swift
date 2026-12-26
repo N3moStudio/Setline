@@ -22,6 +22,7 @@ struct WorkoutSheet: View {
   @Environment(\.dismiss) var dismiss
   @Environment(\.dynamicTypeSize) private var type
   @State private var route: EditorRoute?
+  @State private var focusSearchOnOpen = false
   @State private var end = false
   @State private var updateName: String?
   @State private var removing: Block?
@@ -71,6 +72,7 @@ struct WorkoutSheet: View {
             }
             Button {
               editing = false
+              focusSearchOnOpen = false
               route = .library
             } label: {
               Label("Add Exercise", systemImage: "plus").font(.body.weight(.semibold))
@@ -152,10 +154,20 @@ struct WorkoutSheet: View {
           }
       }
     }
+    .onChange(of: store.addFromActivity, initial: true) { _, requested in
+      guard let requested else { return }
+      store.addFromActivity = nil
+      if requested == store.log.current?.id, route == nil {
+        editing = false
+        noteFocus = nil
+        focusSearchOnOpen = true
+        route = .library
+      }
+    }
     .sheet(item: $route) { r in
       switch r {
       case .library:
-        Library { selected in
+        Library(focusSearchOnOpen: focusSearchOnOpen) { selected in
           let blocks = selected.map { store.log.newBlock($0) }
           store.log.current?.blocks.append(contentsOf: blocks)
         }
@@ -366,7 +378,7 @@ private struct DiscardWorkoutAlert: ViewModifier {
       Button("Discard Workout", role: .destructive) {
         var journal = store.log
         journal.current = nil
-        journal.restUntil = nil
+        journal.skipRest()
         store.log = journal
         onDiscard()
       }
@@ -390,24 +402,35 @@ private struct RestBanner: View {
           ).monospacedDigit()
           HStack {
             Button {
-              store.log.restUntil = diff > 15 ? target.addingTimeInterval(-15) : nil
+              store.log.adjustRest(by: -15)
             } label: {
               Text("−15s").frame(maxWidth: .infinity)
             }.disabled(diff <= 0)
             Button {
-              store.log.restUntil = max(.now, target).addingTimeInterval(15)
+              store.log.adjustRest(by: 15)
             } label: {
               Text("+15s").frame(maxWidth: .infinity)
             }
             Button {
-              store.log.restUntil = nil
+              store.log.skipRest()
             } label: {
               Text("Skip").frame(maxWidth: .infinity)
             }.foregroundStyle(palette.accent)
           }.buttonStyle(LogButtonStyle())
         }.padding(.horizontal).padding(.vertical, 8).background(palette.canvas).overlay(
           alignment: .top
-        ) { palette.accent.frame(height: 2) }
+        ) {
+          GeometryReader { proxy in
+            let start = store.log.restStartedAt ?? target
+            let total = target.timeIntervalSince(start)
+            let remaining = max(0, target.timeIntervalSince(time.date))
+            let fraction = total > 0 ? min(1, remaining / total) : (remaining > 0 ? 1.0 : 0.0)
+            ZStack(alignment: .leading) {
+              Rectangle().fill(palette.surface)
+              Rectangle().fill(palette.accent).frame(width: proxy.size.width * fraction)
+            }
+          }.frame(height: 3).accessibilityHidden(true)
+        }
       }
     }
   }
@@ -646,7 +669,7 @@ private struct TimedSet: View {
     } else {
       Button("Start Timer", systemImage: "play.fill") {
         entry.started = .now
-        store.log.restUntil = nil
+        store.log.skipRest()
       }.font(.subheadline).frame(maxWidth: .infinity)
     }
   }
