@@ -2,7 +2,10 @@ import XCTest
 
 final class NavigationTests: XCTestCase {
   @MainActor
-  private func launch(onboarding: Bool = false, importing: String? = nil, photo: Bool = false)
+  private func launch(
+    onboarding: Bool = false, importing: String? = nil, photo: Bool = false,
+    collection: String? = nil
+  )
     -> XCUIApplication
   {
     continueAfterFailure = false
@@ -12,8 +15,37 @@ final class NavigationTests: XCTestCase {
     if photo { app.launchEnvironment["SETLINE_TEST_PHOTO"] = "1" }
     if onboarding { app.launchEnvironment["SETLINE_ONBOARD"] = "1" }
     if let importing { app.launchEnvironment["SETLINE_TEST_IMPORT"] = importing }
+    if let collection { app.launchEnvironment["SETLINE_TEST_COLLECTION"] = collection }
     app.launch()
     return app
+  }
+  @MainActor
+  func testLocalCollectionOrderAndGuide() {
+    let app = launch(
+      collection: """
+        {"version":1,"exercises":[
+          {"id":"local-5C76DAA8-14E0-4B57-939C-EE799A62275F","name":"Training Drill","target":"Full body","equipment":"Bodyweight","category":"Conditioning","metric":"time",
+           "steps":["Start in a clear space."],"picture":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="},
+          {"id":"flat-barbell-bench-press","name":"Bench Press","target":"Chest","equipment":"Barbell","category":"Push","metric":"weightReps"}
+        ]}
+        """)
+    XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 25))
+    app.buttons["exercises"].firstMatch.tap()
+    let first = app.buttons["pick-local-5C76DAA8-14E0-4B57-939C-EE799A62275F"].firstMatch
+    XCTAssertTrue(first.waitForExistence(timeout: 10))
+    let second = app.buttons["pick-flat-barbell-bench-press"].firstMatch
+    XCTAssertTrue(second.waitForExistence(timeout: 10))
+    XCTAssertLessThan(first.frame.midY, second.frame.midY)
+    XCTAssertFalse(app.buttons["pick-45-bench-back-extension"].exists)
+    first.tap()
+    let guide = app.buttons["tab-How To"].firstMatch
+    XCTAssertTrue(guide.waitForExistence(timeout: 10))
+    guide.tap()
+    XCTAssertTrue(app.buttons["guide-picture"].firstMatch.waitForExistence(timeout: 8))
+    XCTAssertTrue(
+      app.descendants(matching: .any).matching(
+        NSPredicate(format: "label CONTAINS %@", "Start in a clear space.")
+      ).firstMatch.waitForExistence(timeout: 8))
   }
   @MainActor
   func testWorkoutAndProgress() throws {
@@ -51,7 +83,7 @@ final class NavigationTests: XCTestCase {
     snapshot("55-BenchSearch")
     bench.tap()
     XCTAssertTrue(app.navigationBars["Exercise Details"].waitForExistence(timeout: 10))
-    let picture = app.buttons["Enlarge exercise picture"].firstMatch
+    let picture = app.buttons["summary-picture"].firstMatch
     XCTAssertTrue(picture.waitForExistence(timeout: 8))
     snapshot("04-Details")
     picture.tap()
@@ -159,7 +191,15 @@ final class NavigationTests: XCTestCase {
     tap("tab-How To")
     XCTAssertTrue(app.buttons["tab-How To"].firstMatch.isSelected)
     RunLoop.current.run(until: Date().addingTimeInterval(0.55))
+    let picture = app.buttons["guide-picture"].firstMatch
+    XCTAssertTrue(picture.waitForExistence(timeout: 8))
     snapshot("73-ExerciseGuide")
+    picture.tap()
+    let preview = app.navigationBars["Wide-Grip Cable Lat Pulldown"].firstMatch
+    XCTAssertTrue(preview.waitForExistence(timeout: 8))
+    preview.buttons["Close"].firstMatch.tap()
+    XCTAssertTrue(picture.waitForExistence(timeout: 8))
+    XCTAssertTrue(app.buttons["tab-How To"].firstMatch.isSelected)
     tap("add-from-details")
     XCTAssertTrue(app.buttons["exercise-rest"].firstMatch.waitForExistence(timeout: 15))
     XCTAssertTrue(app.buttons["Complete set"].firstMatch.exists)
@@ -792,6 +832,16 @@ final class NavigationTests: XCTestCase {
         """)
     XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 25))
     app.tabBars.buttons["Profile"].tap()
+    let exercises = app.buttons["Exercises"].firstMatch
+    XCTAssertTrue(exercises.waitForExistence(timeout: 10))
+    exercises.tap()
+    let recent = app.buttons["recent-pick-flat-barbell-bench-press"].firstMatch
+    let catalog = app.buttons["pick-45-bench-back-extension"].firstMatch
+    XCTAssertTrue(recent.waitForExistence(timeout: 10))
+    XCTAssertTrue(catalog.waitForExistence(timeout: 10))
+    XCTAssertLessThan(recent.frame.midY, catalog.frame.midY)
+    snapshot("94-ProfileExercises")
+    app.navigationBars["Exercises"].buttons["Close"].firstMatch.tap()
     let saved = app.descendants(matching: .any).matching(identifier: "session-Upper Day").firstMatch
     XCTAssertTrue(saved.waitForExistence(timeout: 10))
     saved.tap()

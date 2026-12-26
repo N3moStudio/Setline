@@ -12,13 +12,21 @@ struct ExerciseFilters: Equatable {
         || !muscles.isDisjoint(with: exercise.secondary ?? []))
   }
 
-  static func sections(_ matches: [Exercise], recentIDs: [String], limit: Int = 8)
-    -> (recent: [Exercise], others: [Exercise])
-  {
+  /// Recent exercises are shortcuts into the full catalog. When selecting exercises,
+  /// show just one selectable row per ID across both sections.
+  static func sections(
+    _ matches: [Exercise], recentIDs: [String], limit: Int = 15, forPicker: Bool = false
+  ) -> (recent: [Exercise], results: [Exercise]) {
     guard !recentIDs.isEmpty, limit > 0 else { return ([], matches) }
     let byID = Dictionary(matches.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-    let recent = Array(recentIDs.lazy.compactMap { byID[$0] }.prefix(limit))
-    let ids = Set(recent.map(\.id))
+    var recent = [Exercise]()
+    var ids = Set<String>()
+    for id in recentIDs {
+      guard let item = byID[id], ids.insert(id).inserted else { continue }
+      recent.append(item)
+      if recent.count == limit { break }
+    }
+    guard forPicker else { return (recent, matches) }
     return (recent, matches.filter { !ids.contains($0.id) })
   }
 }

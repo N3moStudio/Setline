@@ -271,6 +271,8 @@ final class Store {
   var message: String?
   var avatar: AvatarPhoto?
   private(set) var base = [Exercise]()
+  private(set) var collection: ExerciseCollection?
+  var catalog: [Exercise] { base + (collection?.additions ?? []) }
   let directory: URL
   let forms: FormLibrary
   private var canSave: Bool
@@ -328,6 +330,16 @@ final class Store {
       if FileManager.default.fileExists(atPath: file.path) {
         log = try JSONDecoder().decode(Journal.self, from: Data(contentsOf: file))
       }
+      let collectionURL = directory.appendingPathComponent("collection.json")
+      if FileManager.default.fileExists(atPath: collectionURL.path) {
+        do {
+          collection = try ExerciseCollection(
+            data: Data(contentsOf: collectionURL), base: base, local: log.overrides)
+        } catch {
+          message =
+            "Your exercise collection could not be opened. Import the file again in Exercises."
+        }
+      }
       log.installExamplesIfNeeded(base)
       avatar = AvatarPhoto.read(in: directory, id: log.profilePhotoID)
       #if DEBUG
@@ -335,6 +347,13 @@ final class Store {
           ProcessInfo.processInfo.environment["SETLINE_ONBOARD"] == nil
         {
           log.profileName = "Alex"
+          if let sample = ProcessInfo.processInfo.environment["SETLINE_TEST_COLLECTION"] {
+            let fixture = directory.appendingPathComponent("example.json")
+            try Data(sample.utf8).write(to: fixture)
+            let (data, parsed) = try ExerciseCollection.load(
+              fixture, base: base, local: log.overrides)
+            try installCollection(parsed, data: data)
+          }
           if ProcessInfo.processInfo.environment["SETLINE_TEST_PHOTO"] == "1",
             log.profilePhotoID == nil, avatar == nil,
             let sample = Bundle.main.url(
@@ -361,6 +380,31 @@ final class Store {
     if !preview && canSave { WorkoutActivityActions.register(store: self) }
   }
   private let thumbnails = NSCache<NSUUID, UIImage>()
+  private let collectionPictures = NSCache<NSString, UIImage>()
+  func installCollection(_ parsed: ExerciseCollection, data: Data) throws {
+    guard canSave else { throw CocoaError(.fileWriteNoPermission) }
+    try data.write(to: file("collection.json"), options: [.atomic, .completeFileProtection])
+    collectionPictures.removeAllObjects()
+    collection = parsed
+  }
+  func removeCollection() throws {
+    guard canSave else { throw CocoaError(.fileWriteNoPermission) }
+    try FileManager.default.removeItem(at: file("collection.json"))
+    collectionPictures.removeAllObjects()
+    collection = nil
+  }
+  func displayPhoto(_ exercise: Exercise) -> UIImage? {
+    if let photo = exercisePhoto(exercise) { return photo }
+    guard exercise.artwork == nil, let data = collection?.byID[exercise.id]?.picture else {
+      return nil
+    }
+    let key = exercise.id as NSString
+    if let image = collectionPictures.object(forKey: key) { return image }
+    guard let photo = UIImage(data: data) else { return nil }
+    collectionPictures.countLimit = 40
+    collectionPictures.setObject(photo, forKey: key)
+    return photo
+  }
   private func photoFile(_ id: UUID) -> URL { file("exercise-" + id.uuidString + ".jpg") }
 
   func exercisePhoto(_ exercise: Exercise) -> UIImage? {
@@ -396,7 +440,7 @@ final class Store {
       thumbnails.removeObject(forKey: old as NSUUID)
     }
   }
-  var library: [Exercise] { log.library(base) }
+  var library: [Exercise] { log.library(catalog) }
   var unit: Unit { log.settings.unit }
   var calendar: Calendar {
     var cal = Calendar.current

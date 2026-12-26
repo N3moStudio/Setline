@@ -10,7 +10,7 @@ struct Art: View {
   var body: some View {
     let path = "Art/" + (exercise.artwork ?? exercise.id) + ".png"
     Group {
-      if !original, let photo = store.exercisePhoto(exercise) {
+      if !original, let photo = store.displayPhoto(exercise) {
         Image(uiImage: photo).resizable().scaledToFill()
       } else if let file = Bundle.main.resourceURL?.appendingPathComponent(path),
         let image = UIImage(contentsOfFile: file.path)
@@ -28,19 +28,30 @@ struct MovementLabel: View {
   @Environment(\.palette) private var palette
   @Environment(\.n3moSize) var spacing
   let exercise: Exercise
+  var showMuscle = false
+  var displayName: String?
   var body: some View {
     HStack(spacing: 12) {
       Art(exercise: exercise)
       VStack(alignment: .leading, spacing: 2 + spacing.extraTextSpacing) {
-        Text(exercise.name).font(.body.weight(.medium)).foregroundStyle(palette.text)
-        Text(exercise.category + " · " + exercise.equipment).font(.footnote).foregroundStyle(
-          palette.muted)
+        Text(displayName ?? exercise.name).font(.body.weight(.medium)).foregroundStyle(palette.text)
+        Text(showMuscle ? exercise.target : exercise.category + " · " + exercise.equipment)
+          .font(.footnote).foregroundStyle(
+            palette.muted)
       }.multilineTextAlignment(.leading)
     }
   }
 }
+
+// An exercise can appear twice in one list. Keep both rows independently addressable.
+extension Exercise {
+  fileprivate var recentRowID: String { "recent-pick-" + id }
+  fileprivate var catalogRowID: String { "pick-" + id }
+}
+
 struct Library: View {
   @Environment(\.palette) private var palette
+  @Environment(\.dynamicTypeSize) private var typeSize
   @Environment(Store.self) var store
   @Environment(\.dismiss) var dismiss
   var replacing: Block? = nil
@@ -58,6 +69,12 @@ struct Library: View {
   @State private var selected = [Exercise]()
   @State private var sheet: Destination?
   @State private var search = ExerciseSearch()
+  @State private var choosingCollection = false
+  @State private var removingCollection = false
+  @AppStorage("showExerciseCollection") private var showCollection = true
+  private var collectionOnly: Bool {
+    onAdd == nil && showCollection && store.collection != nil
+  }
   private var items: [Exercise] { search.items }
   private var title: String {
     if replacing != nil { return "Replace Exercise" }
@@ -65,7 +82,9 @@ struct Library: View {
     return focusSearchOnOpen ? "Add Exercise" : "Pick Exercise"
   }
   private func refresh() {
-    search = ExerciseSearch(items: store.library, history: store.log.history)
+    let full = store.library
+    let visible = store.collection?.filterLibrary(full, onlyCollection: collectionOnly) ?? full
+    search = ExerciseSearch(items: visible, history: store.log.history)
   }
   enum Destination: Identifiable {
     case detail(Exercise)
@@ -119,8 +138,22 @@ struct Library: View {
     filters = ExerciseFilters()
     withVideo = false
   }
-  private func rows(_ list: [Exercise]) -> some View {
-    ForEach(list) { item in
+  private func filterBar(count: Int) -> some View {
+    VStack(spacing: 6) {
+      HStack(spacing: 10) {
+        filterButton(.equipment)
+        filterButton(.muscles)
+      }
+      if withVideo || group != "All" {
+        Button("Clear filters · \(count) results", action: clearAll)
+          .font(.subheadline).frame(minHeight: 44).buttonStyle(.borderless)
+      }
+    }
+  }
+  private func rows(_ list: [Exercise], recent: Bool = false) -> some View {
+    let key: KeyPath<Exercise, String> =
+      recent && onAdd == nil ? \.recentRowID : \.catalogRowID
+    return ForEach(list, id: key) { item in
       HStack {
         Button {
           if onAdd == nil {
@@ -134,7 +167,9 @@ struct Library: View {
           }
         } label: {
           HStack {
-            MovementLabel(exercise: item)
+            MovementLabel(
+              exercise: item, showMuscle: onAdd == nil,
+              displayName: collectionOnly ? store.collection?.byID[item.id]?.name : nil)
             Spacer()
             if onAdd != nil {
               Image(
@@ -147,7 +182,7 @@ struct Library: View {
               Image(systemName: "chevron.right").font(.caption).foregroundStyle(palette.muted)
             }
           }.contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityIdentifier("pick-" + item.id)
+        }.buttonStyle(.plain).accessibilityIdentifier(item[keyPath: key])
         if onAdd != nil {
           Button("Details", systemImage: "info.circle") { sheet = .detail(item) }.labelStyle(
             .iconOnly
@@ -161,24 +196,23 @@ struct Library: View {
   var body: some View {
     NavigationStack {
       let found = candidates.filter(filters.matches)
-      let lists = ExerciseFilters.sections(
-        found, recentIDs: Exercise.tokens(filter).isEmpty ? search.recentIDs : [])
+      let browsing = Exercise.tokens(filter).isEmpty
+      let recentIDs = browsing ? search.recentIDs : []
+      let lists =
+        onAdd == nil
+        ? ExerciseFilters.sections(found, recentIDs: recentIDs)
+        : ExerciseFilters.sections(found, recentIDs: recentIDs, limit: 8, forPicker: true)
+      let pinFilters = onAdd == nil && !typeSize.isAccessibilitySize
       List {
-        Section {
-          VStack(spacing: 6) {
-            HStack(spacing: 10) {
-              filterButton(.equipment)
-              filterButton(.muscles)
-            }
-            if withVideo || group != "All" {
-              Button("Clear filters · \(found.count) results", action: clearAll)
-                .font(.subheadline).frame(minHeight: 44).buttonStyle(.borderless)
-            }
-          }.listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.clear)
+        if !pinFilters {
+          Section {
+            filterBar(count: found.count)
+              .listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.clear)
+          }
         }
         if !lists.recent.isEmpty {
           Section {
-            rows(lists.recent)
+            rows(lists.recent, recent: true)
           } header: {
             sectionTitle("Recent Exercises")
           }
@@ -193,12 +227,21 @@ struct Library: View {
               if filtered { Button("Clear Filters", action: clearAll) }
             }.listRowBackground(Color.clear)
           }
-          rows(lists.others)
+          rows(lists.results)
         } header: {
-          if !lists.recent.isEmpty && !lists.others.isEmpty { sectionTitle("All Exercises") }
+          if browsing && !lists.results.isEmpty && (onAdd == nil || !lists.recent.isEmpty) {
+            sectionTitle("All Exercises")
+          }
         }
       }.listStyle(.insetGrouped).listSectionSpacing(14)
         .pageSurface().contentMargins(.top, 12, for: .scrollContent)
+        .safeAreaInset(edge: .top, spacing: 0) {
+          if pinFilters {
+            filterBar(count: found.count)
+              .padding(.horizontal, 20).padding(.vertical, 8)
+              .background(palette.canvas)
+          }
+        }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .searchable(
@@ -228,6 +271,20 @@ struct Library: View {
               Button("Equipment…") { filterSheet = .equipment }
               Button("Muscles…") { filterSheet = .muscles }
               if filtered { Button("Clear Filters", action: clearAll) }
+              if onAdd == nil {
+                Divider()
+                if store.collection != nil {
+                  Toggle("Collection only", systemImage: "books.vertical", isOn: $showCollection)
+                }
+                Button("Import Collection", systemImage: "square.and.arrow.down") {
+                  choosingCollection = true
+                }
+                if store.collection != nil {
+                  Button("Remove Collection", systemImage: "trash", role: .destructive) {
+                    removingCollection = true
+                  }
+                }
+              }
             }
             Button("Create") { sheet = .add }
           }
@@ -285,17 +342,32 @@ struct Library: View {
                 id: UUID().uuidString, name: "", category: "Push", equipment: "Bodyweight",
                 target: "Chest", metric: .reps, aliases: [])
             ) { item in
+              if collectionOnly { showCollection = false }
               filter = item.name
               clearAll()
             }
           }
         }
+        .modifier(
+          CollectionImport(
+            choosing: $choosingCollection, removing: $removingCollection,
+            showCollection: $showCollection, refresh: refresh)
+        )
+        .onChange(of: showCollection) { _, _ in
+          clearAll()
+          refresh()
+        }
+        .onChange(of: store.collection?.orderedIDs) { _, _ in
+          clearAll()
+          refresh()
+        }
         .onAppear(perform: refresh)
     }
   }
   private func sectionTitle(_ text: String) -> some View {
-    Text(text).font(.headline).textCase(nil).foregroundStyle(palette.text).listRowInsets(
-      EdgeInsets())
+    Text(text).font(.headline).textCase(nil).foregroundStyle(palette.text)
+      .accessibilityAddTraits(.isHeader).listRowInsets(
+        EdgeInsets())
   }
   private func finishSelection() {
     if let replacing, replacing.hasLoggedData { confirmReplace = true } else { acceptSelection() }

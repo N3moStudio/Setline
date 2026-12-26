@@ -38,13 +38,65 @@ final class ExerciseProgressTests: XCTestCase {
     XCTAssertEqual(search.recentIDs, [bench.id, row.id])
     let list = ExerciseFilters.sections([row, bench], recentIDs: search.recentIDs, limit: 1)
     XCTAssertEqual(list.recent, [bench])
-    XCTAssertEqual(list.others, [row])
+    XCTAssertEqual(list.results, [row, bench])
     let filtered = ExerciseFilters.sections([row], recentIDs: search.recentIDs, limit: 1)
     XCTAssertEqual(filtered.recent, [row])
-    XCTAssertTrue(filtered.others.isEmpty)
+    XCTAssertEqual(filtered.results, [row])
     XCTAssertTrue(
       ExerciseSearch(items: [bench], history: [Session(blocks: [Block(exercise: bench)])]).recentIDs
         .isEmpty)
+  }
+
+  func testLibraryShowsFifteenRecentExercisesAboveTheFullNaturalOrder() {
+    let rows = (1...16).map { number in
+      var item = row
+      item.id = "row-\(number)"
+      item.name = "Cable Row \(number)"
+      return item
+    }
+    let early = Session(start: a, blocks: rows.reversed().map { Block(exercise: $0, sets: [set1]) })
+    let late = Session(start: b, blocks: [Block(exercise: bench, sets: [set2])])
+    let journal = Journal(history: [early, late])
+    let library = journal.library([bench] + rows.reversed())
+    let search = ExerciseSearch(items: library, history: journal.history)
+    let list = ExerciseFilters.sections(search.results(for: ""), recentIDs: search.recentIDs)
+    XCTAssertEqual(list.recent, [bench] + rows.reversed().prefix(14))
+    XCTAssertEqual(list.results, rows + [bench])
+
+    let filters = ExerciseFilters(equipment: ["Cable"], muscles: ["Biceps"])
+    let filtered = ExerciseFilters.sections(
+      library.filter(filters.matches), recentIDs: search.recentIDs)
+    XCTAssertEqual(filtered.recent, Array(rows.reversed().prefix(15)))
+    XCTAssertEqual(filtered.results, rows)
+  }
+
+  func testLibraryWithoutHistoryUsesStableOrderForMatchingNames() {
+    var duplicate = row
+    duplicate.id = "custom-row"
+    let library = Journal().library([bench, row, duplicate])
+    let list = ExerciseFilters.sections(library, recentIDs: [])
+    XCTAssertTrue(list.recent.isEmpty)
+    XCTAssertEqual(list.results, [duplicate, row, bench])
+  }
+
+  func testRecentAndAllUseCurrentNameAndArtworkFromSavedExercise() {
+    let logged = Session(start: a, blocks: [Block(exercise: row, sets: [set1])])
+    var journal = Journal(history: [logged])
+    var edited = row
+    edited.name = "Seated Cable Row"
+    edited.artwork = "seated-cable-row"
+    journal.saveExercise(edited)
+    let search = ExerciseSearch(items: journal.library([row, bench]), history: journal.history)
+    let list = ExerciseFilters.sections(search.items, recentIDs: search.recentIDs)
+    XCTAssertEqual(list.recent, [edited])
+    XCTAssertEqual(list.results, [bench, edited])
+  }
+
+  func testPickerListsEachExerciseOnceAcrossSections() {
+    let list = ExerciseFilters.sections(
+      [row, bench], recentIDs: [bench.id, bench.id, "missing"], forPicker: true)
+    XCTAssertEqual(list.recent, [bench])
+    XCTAssertEqual(list.results, [row])
   }
 
   func testBySessionAndYearExcludesOtherExercisesIncompleteSetsAndWarmups() throws {

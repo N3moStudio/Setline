@@ -270,7 +270,7 @@ struct WorkoutSheet: View {
           route = .details(block.exercise)
         } label: {
           HStack(spacing: 10) {
-            Art(exercise: block.exercise, size: 40, neutral: true)
+            Art(exercise: store.exercise(block.exercise), size: 40)
             Text(store.exercise(block.exercise).name).font(.headline).foregroundStyle(
               palette.accent
             )

@@ -58,19 +58,21 @@ struct ExerciseDetails: View {
             .tag(DetailTab.history)
           ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-              FormVideo(exercise: ex, active: tab == .guide)
-              Text(ex.name).font(.title3.bold())
-              if let original = store.base.first(where: { $0.id == ex.id }),
-                original.name == ex.name, original.equipment == ex.equipment,
-                original.metric == ex.metric, original.target == ex.target
-              {
-                let steps = FormGuide.steps(for: ex)
+              identity(ex, guide: true)
+              if store.forms.clip(for: ex) != nil {
+                FormVideo(exercise: ex, active: tab == .guide)
+              }
+              let steps = instructions(for: ex)
+              if !steps.isEmpty {
                 ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                   HStack(alignment: .firstTextBaseline, spacing: 14) {
                     Text("\(index + 1).").fontWeight(.semibold).monospacedDigit()
                     Text(step).fixedSize(horizontal: false, vertical: true)
                   }.accessibilityElement(children: .combine)
                 }
+              }
+              if store.forms.clip(for: ex) == nil {
+                FormVideo(exercise: ex, active: tab == .guide)
               }
               Divider()
               Text("Pinned Exercise Notes").font(.headline)
@@ -107,7 +109,7 @@ struct ExerciseDetails: View {
         .sheet(isPresented: $largeImage) {
           NavigationStack {
             Group {
-              if let photo = store.exercisePhoto(ex) {
+              if let photo = store.displayPhoto(ex) {
                 Image(uiImage: photo).resizable().scaledToFit()
               } else {
                 Art(exercise: ex, size: 280)
@@ -119,13 +121,28 @@ struct ExerciseDetails: View {
     }
   }
 
-  private func identity(_ ex: Exercise) -> some View {
+  private func instructions(for ex: Exercise) -> [String] {
+    if let original = store.base.first(where: { $0.id == ex.id }),
+      original.name == ex.name, original.equipment == ex.equipment,
+      original.metric == ex.metric, original.target == ex.target
+    {
+      return FormGuide.steps(for: ex)
+    }
+    guard let row = store.collection?.byID[ex.id],
+      row.name == ex.name || ex.aliases.contains(row.name),
+      row.equipment == ex.equipment, row.metric == ex.metric, row.target == ex.target
+    else { return [] }
+    return row.steps ?? []
+  }
+
+  private func identity(_ ex: Exercise, guide: Bool = false) -> some View {
     HStack(spacing: 14) {
       Button {
         largeImage = true
       } label: {
-        Art(exercise: ex, size: 60)
+        Art(exercise: ex, size: guide ? 84 : 60)
       }.buttonStyle(.plain).accessibilityLabel("Enlarge exercise picture")
+        .accessibilityIdentifier(guide ? "guide-picture" : "summary-picture")
       VStack(alignment: .leading, spacing: 4) {
         Text(ex.name).font(.title3.bold())
         Text("Primary · " + ex.target).foregroundStyle(palette.muted).font(.subheadline)

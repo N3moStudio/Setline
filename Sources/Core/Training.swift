@@ -195,7 +195,8 @@ struct Journal: Codable, Equatable {
   func library(_ bundled: [Exercise]) -> [Exercise] {
     let base = bundled.filter { overrides[$0.id] == nil }
     return (base + Array(overrides.values)).sorted {
-      $0.name.localizedStandardCompare($1.name) == .orderedAscending
+      let order = $0.name.localizedStandardCompare($1.name)
+      return order == .orderedSame ? $0.id < $1.id : order == .orderedAscending
     }
   }
   mutating func saveExercise(_ exercise: Exercise) {

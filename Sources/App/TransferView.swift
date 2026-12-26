@@ -293,7 +293,7 @@ struct TransferView: View {
       && (update
         || subset.exercises.contains { item in
           let existing =
-            store.log.overrides[item.id] ?? store.base.first(where: { $0.id == item.id })
+            store.log.overrides[item.id] ?? store.catalog.first(where: { $0.id == item.id })
           return existing != nil && existing != item
         })
     {
@@ -361,7 +361,7 @@ struct TransferView: View {
       routinesOnly ? pack.routineSubset(into: store.log, excluding: excludedRoutines) : pack
     guard !routinesOnly || !subset.routines.isEmpty else { return nil }
     return try ImportPlan(
-      subset, into: store.log, catalog: store.base, updateMatches: update, selection: selection)
+      subset, into: store.log, catalog: store.catalog, updateMatches: update, selection: selection)
   }
   private func plan(_ pack: SetlinePack) {
     do {

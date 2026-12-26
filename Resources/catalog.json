@@ -269,7 +269,8 @@
     "target": "Back",
     "metric": "weightReps",
     "aliases": [
-      "Chest-Supported Row"
+      "Chest-Supported Row",
+      "Chest Supported Incline Row (Dumbbell)"
     ],
     "secondary": [
       "Biceps",
@@ -659,7 +660,8 @@
     "target": "Biceps",
     "metric": "weightReps",
     "aliases": [
-      "Incline Dumbbell Curl"
+      "Incline Dumbbell Curl",
+      "Seated Incline Curl (Dumbbell)"
     ]
   },
   {
@@ -724,7 +726,8 @@
     "target": "Shoulders",
     "metric": "weightReps",
     "aliases": [
-      "Landmine Press"
+      "Landmine Press",
+      "Single Arm Landmine Press (Barbell)"
     ],
     "secondary": [
       "Triceps"
@@ -1049,7 +1052,8 @@
     "target": "Shoulders",
     "metric": "weightReps",
     "aliases": [
-      "Rear Delt Fly"
+      "Rear Delt Fly",
+      "Rear Delt Reverse Fly (Dumbbell)"
     ]
   },
   {
@@ -1136,7 +1140,8 @@
     "target": "Back",
     "metric": "weightReps",
     "aliases": [
-      "Seated Cable Row"
+      "Seated Cable Row",
+      "Seated Cable Row - V Grip (Cable)"
     ],
     "secondary": [
       "Biceps",
@@ -1407,7 +1412,8 @@
     "target": "Triceps",
     "metric": "weightReps",
     "aliases": [
-      "Tricep Extensions"
+      "Tricep Extensions",
+      "Skullcrusher (Dumbbell)"
     ]
   },
   {
@@ -1605,7 +1611,9 @@
     "equipment": "Dumbbells",
     "target": "Chest",
     "metric": "weightReps",
-    "aliases": [],
+    "aliases": [
+      "Hex Press (Dumbbell)"
+    ],
     "secondary": [
       "Shoulders",
       "Triceps"
@@ -1696,7 +1704,9 @@
     "equipment": "Machine",
     "target": "Chest",
     "metric": "weightReps",
-    "aliases": [],
+    "aliases": [
+      "Decline Bench Press (Machine)"
+    ],
     "secondary": [
       "Shoulders",
       "Triceps"
@@ -1814,7 +1824,9 @@
     "equipment": "Cable",
     "target": "Chest",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [
+      "Low Cable Fly Crossovers"
+    ]
   },
   {
     "id": "flat-bench-cable-fly",
@@ -1937,7 +1949,9 @@
     "equipment": "Bodyweight",
     "target": "Chest",
     "metric": "reps",
-    "aliases": [],
+    "aliases": [
+      "One Arm Push Up"
+    ],
     "secondary": [
       "Shoulders",
       "Triceps"
@@ -2067,7 +2081,9 @@
     "equipment": "Dumbbells",
     "target": "Shoulders",
     "metric": "weightReps",
-    "aliases": [],
+    "aliases": [
+      "Overhead Press (Dumbbell)"
+    ],
     "secondary": [
       "Triceps"
     ]
@@ -2127,7 +2143,9 @@
     "equipment": "Barbell",
     "target": "Shoulders",
     "metric": "weightReps",
-    "aliases": [],
+    "aliases": [
+      "Seated Overhead Press (Barbell)"
+    ],
     "secondary": [
       "Triceps"
     ]
@@ -2394,7 +2412,9 @@
     "equipment": "Machine",
     "target": "Shoulders",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [
+      "Rear Delt Reverse Fly (Machine)"
+    ]
   },
   {
     "id": "standing-cable-reverse-fly",
@@ -2403,7 +2423,9 @@
     "equipment": "Cable",
     "target": "Shoulders",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [
+      "Rear Delt Reverse Fly (Cable)"
+    ]
   },
   {
     "id": "resistance-band-pull-apart",
@@ -2412,7 +2434,9 @@
     "equipment": "Resistance band",
     "target": "Shoulders",
     "metric": "reps",
-    "aliases": []
+    "aliases": [
+      "Band Pullaparts"
+    ]
   },
   {
     "id": "resistance-band-face-pull",
@@ -2567,7 +2591,9 @@
     "equipment": "Pull-up bar",
     "target": "Back",
     "metric": "reps",
-    "aliases": [],
+    "aliases": [
+      "Negative Pull Up"
+    ],
     "secondary": [
       "Biceps",
       "Lats"
@@ -2733,7 +2759,9 @@
     "equipment": "Cable",
     "target": "Back",
     "metric": "weightReps",
-    "aliases": [],
+    "aliases": [
+      "Reverse Grip Lat Pulldown (Cable)"
+    ],
     "secondary": [
       "Biceps",
       "Lats"
@@ -2916,7 +2944,9 @@
     "equipment": "Landmine",
     "target": "Back",
     "metric": "weightReps",
-    "aliases": [],
+    "aliases": [
+      "Meadows Rows (Barbell)"
+    ],
     "secondary": [
       "Biceps",
       "Lats"
@@ -2968,7 +2998,9 @@
     "equipment": "Cable",
     "target": "Back",
     "metric": "weightReps",
-    "aliases": [],
+    "aliases": [
+      "Seated Cable Row - Bar Wide Grip"
+    ],
     "secondary": [
       "Biceps",
       "Lats"
@@ -3139,7 +3171,9 @@
     "equipment": "Dumbbells",
     "target": "Biceps",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [
+      "Pinwheel Curl (Dumbbell)"
+    ]
   },
   {
     "id": "standing-dumbbell-zottman-curl",
@@ -3166,7 +3200,9 @@
     "equipment": "Dumbbells",
     "target": "Biceps",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [
+      "Seated Incline Hammer Curl (Dumbbell)"
+    ]
   },
   {
     "id": "single-arm-bayesian-cable-curl",
@@ -3175,7 +3211,9 @@
     "equipment": "Cable",
     "target": "Biceps",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [
+      "Behind the Back Curl (Cable)"
+    ]
   },
   {
     "id": "rope-cable-hammer-curl",
@@ -3193,7 +3231,9 @@
     "equipment": "Cable",
     "target": "Biceps",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [
+      "Overhead Curl (Cable)"
+    ]
   },
   {
     "id": "machine-preacher-curl",
@@ -3364,7 +3404,9 @@
     "equipment": "Barbell",
     "target": "Triceps",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [
+      "Skullcrusher (Barbell)"
+    ]
   },
   {
     "id": "close-grip-smith-machine-bench-press",
@@ -3844,7 +3886,9 @@
     "equipment": "Bodyweight",
     "target": "Quads",
     "metric": "reps",
-    "aliases": [],
+    "aliases": [
+      "Jumping Lunge"
+    ],
     "secondary": [
       "Glutes"
     ]
@@ -4294,7 +4338,9 @@
     "equipment": "Bodyweight",
     "target": "Glutes",
     "metric": "reps",
-    "aliases": []
+    "aliases": [
+      "Glute Kickback on Floor"
+    ]
   },
   {
     "id": "quadruped-fire-hydrant",
@@ -4303,7 +4349,9 @@
     "equipment": "Bodyweight",
     "target": "Glutes",
     "metric": "reps",
-    "aliases": []
+    "aliases": [
+      "Fire Hydrants"
+    ]
   },
   {
     "id": "standing-cable-glute-kickback",
@@ -4312,7 +4360,9 @@
     "equipment": "Cable",
     "target": "Glutes",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [
+      "Standing Cable Glute Kickbacks"
+    ]
   },
   {
     "id": "machine-glute-kickback",
@@ -4357,7 +4407,9 @@
     "equipment": "Resistance band",
     "target": "Glutes",
     "metric": "reps",
-    "aliases": []
+    "aliases": [
+      "Lateral Band Walks"
+    ]
   },
   {
     "id": "forward-monster-walk",
@@ -4474,7 +4526,9 @@
     "equipment": "Bench / box",
     "target": "Back",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [
+      "Back Extension (Weighted Hyperextension)"
+    ]
   },
   {
     "id": "reverse-hyperextension-machine",
@@ -4492,7 +4546,9 @@
     "equipment": "Bodyweight",
     "target": "Calves",
     "metric": "reps",
-    "aliases": []
+    "aliases": [
+      "Single Leg Standing Calf Raise"
+    ]
   },
   {
     "id": "standing-dumbbell-calf-raise",
@@ -4836,7 +4892,9 @@
     "equipment": "Bodyweight",
     "target": "Abs",
     "metric": "reps",
-    "aliases": []
+    "aliases": [
+      "Flutter Kicks"
+    ]
   },
   {
     "id": "alternating-heel-tap",
@@ -4845,7 +4903,9 @@
     "equipment": "Bodyweight",
     "target": "Abs",
     "metric": "reps",
-    "aliases": []
+    "aliases": [
+      "Heel Taps"
+    ]
   },
   {
     "id": "hollow-body-hold",
@@ -4899,7 +4959,9 @@
     "equipment": "Bodyweight",
     "target": "Abs",
     "metric": "reps",
-    "aliases": []
+    "aliases": [
+      "Shoulder Taps"
+    ]
   },
   {
     "id": "plank-up-down",
@@ -4908,7 +4970,9 @@
     "equipment": "Bodyweight",
     "target": "Abs",
     "metric": "reps",
-    "aliases": []
+    "aliases": [
+      "Plank Pushup"
+    ]
   },
   {
     "id": "weighted-forearm-plank",
@@ -5034,7 +5098,9 @@
     "equipment": "Cable",
     "target": "Obliques",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [
+      "Cable Twist (Up to down)"
+    ]
   },
   {
     "id": "low-to-high-cable-wood-chop",
@@ -5043,7 +5109,9 @@
     "equipment": "Cable",
     "target": "Obliques",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [
+      "Cable Twist (Down to up)"
+    ]
   },
   {
     "id": "standing-landmine-rotation",
@@ -5052,7 +5120,9 @@
     "equipment": "Landmine",
     "target": "Obliques",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [
+      "Landmine 180"
+    ]
   },
   {
     "id": "standing-dumbbell-side-bend",
@@ -5486,7 +5556,9 @@
     "equipment": "Ball",
     "target": "Full body",
     "metric": "weightReps",
-    "aliases": []
+    "aliases": [
+      "Ball Slams"
+    ]
   },
   {
     "id": "medicine-ball-wall-throw",

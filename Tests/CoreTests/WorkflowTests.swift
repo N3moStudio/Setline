@@ -174,6 +174,13 @@ final class WorkflowTests: XCTestCase {
     XCTAssertEqual(
       index.results(for: "kettlebell bench press").first?.id, "double-kettlebell-bench-press")
     XCTAssertEqual(index.results(for: "RDL").first?.id, "barbell-romanian-deadlift")
+    XCTAssertEqual(
+      index.results(for: "Cable Twist (Down to up)").first?.id, "low-to-high-cable-wood-chop")
+    XCTAssertEqual(
+      index.results(for: "Cable Twist (Up to down)").first?.id, "high-to-low-cable-wood-chop")
+    XCTAssertEqual(
+      index.results(for: "Seated Cable Row - V Grip (Cable)").first?.id,
+      "close-grip-seated-cable-row")
     XCTAssertEqual(index.results(for: "squat").first?.id, "high-bar-barbell-back-squat")
     XCTAssertEqual(Set(bench.map(\.id)), Set(items.filter { $0.matches("bench press") }.map(\.id)))
   }
