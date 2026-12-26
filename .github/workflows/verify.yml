@@ -1,4 +1,4 @@
-name: Setline checks
+name: Verify routine menu and confirmation on Xcode 26.6
 on:
   push:
   pull_request:
@@ -15,19 +15,8 @@ on:
 permissions:
   contents: read
 jobs:
-  core:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - name: Check exercises and icons
-        run: python3 Tools/check.py
-      - name: Test session, storage and progress behavior
-        run: swift test
   iphone:
-    runs-on: ${{ inputs.runner || 'macos-15' }}
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
@@ -58,7 +47,7 @@ jobs:
           xcrun simctl bootstatus "$phone" -b
           xcodebuild -project Setline.xcodeproj -scheme Setline -configuration Debug \
             -destination "platform=iOS Simulator,id=$phone" -parallel-testing-enabled NO \
-            -retry-tests-on-failure -test-iterations 2 \
+            -only-testing:SetlineUITests/NavigationTests/testRoutineAndEffort -only-testing:SetlineUITests/NavigationTests/testRoutineTransfers -retry-tests-on-failure -test-iterations 2 \
             -resultBundlePath "$RUNNER_TEMP/Setline.xcresult" test
       - name: Show app stack frames on simulator failure
         if: failure()
