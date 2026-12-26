@@ -44,7 +44,10 @@ struct Library: View {
   @Environment(Store.self) var store
   @Environment(\.dismiss) var dismiss
   var replacing: Block? = nil
+  var focusSearchOnOpen = false
   var onAdd: (([Exercise]) -> Void)? = nil
+  @State private var searching = false
+  @State private var didFocusSearch = false
   @State private var confirmReplace = false
   @State private var filter = ""
   @State private var group = "All"
@@ -56,6 +59,11 @@ struct Library: View {
   @State private var sheet: Destination?
   @State private var search = ExerciseSearch()
   private var items: [Exercise] { search.items }
+  private var title: String {
+    if replacing != nil { return "Replace Exercise" }
+    if onAdd == nil { return "Exercises" }
+    return focusSearchOnOpen ? "Add Exercise" : "Pick Exercise"
+  }
   private func refresh() {
     search = ExerciseSearch(items: store.library, history: store.log.history)
   }
@@ -191,14 +199,20 @@ struct Library: View {
         }
       }.listStyle(.insetGrouped).listSectionSpacing(14)
         .pageSurface().contentMargins(.top, 12, for: .scrollContent)
-        .navigationTitle(
-          replacing != nil ? "Replace Exercise" : (onAdd == nil ? "Exercises" : "Pick Exercise")
-        )
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .searchable(
-          text: $filter, placement: .navigationBarDrawer(displayMode: .always),
+          text: $filter, isPresented: $searching,
+          placement: .navigationBarDrawer(displayMode: .always),
           prompt: "Search \(items.count) exercises"
         )
+        .task {
+          guard focusSearchOnOpen, !didFocusSearch else { return }
+          await Task.yield()
+          guard !Task.isCancelled else { return }
+          didFocusSearch = true
+          searching = true
+        }
         .toolbar {
           ToolbarItem(placement: .cancellationAction) { Close() }
           ToolbarItemGroup(placement: .primaryAction) {

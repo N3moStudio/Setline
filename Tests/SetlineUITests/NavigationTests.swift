@@ -186,10 +186,18 @@ final class NavigationTests: XCTestCase {
     let rest = app.buttons["exercise-rest"].firstMatch
     XCTAssertTrue(rest.label.contains("Off"))
     rest.tap()
+    let options = app.buttons["rest-picker-options"].firstMatch
+    XCTAssertTrue(options.waitForExistence(timeout: 12))
+    XCTAssertTrue(app.pickerWheels.firstMatch.waitForExistence(timeout: 8))
+    snapshot("90-RestWheel")
+    options.tap()
     let twoMinutes = app.buttons["rest-choice-120"].firstMatch
     XCTAssertTrue(twoMinutes.waitForExistence(timeout: 10))
     twoMinutes.tap()
     XCTAssertTrue(twoMinutes.isSelected)
+    snapshot("91-RestOptions")
+    app.buttons["rest-options-close"].firstMatch.tap()
+    XCTAssertTrue(app.buttons["save-exercise-rest"].firstMatch.waitForExistence(timeout: 10))
     snapshot("50-ExerciseRest")
     app.buttons["save-exercise-rest"].firstMatch.tap()
     XCTAssertTrue(rest.waitForExistence(timeout: 10))
@@ -416,6 +424,48 @@ final class NavigationTests: XCTestCase {
     XCTAssertTrue(live.waitForExistence(timeout: 8))
     XCTAssertEqual(live.value as? String, "0")
   }
+  @MainActor
+  func testRoutineDetailsAndChart() {
+    let app = launch(
+      importing: """
+        Date,Workout,Exercise,Weight,Unit,Reps
+        2025-02-04,Other day,Bench Press,115,lb,6
+        """)
+    XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 25))
+    app.tabBars.buttons["Routines"].tap()
+    let title = app.buttons["edit-routine-Upper Day"].firstMatch
+    XCTAssertTrue(title.waitForExistence(timeout: 10))
+    title.tap()
+    XCTAssertTrue(app.navigationBars["Routine"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["No data yet"].firstMatch.waitForExistence(timeout: 8))
+    XCTAssertTrue(app.buttons["detail-edit"].exists)
+    snapshot("92-Routine")
+    for name in ["Reps", "Duration", "Volume"] {
+      let metric = app.buttons["detail-metric-" + name].firstMatch
+      XCTAssertTrue(metric.waitForExistence(timeout: 8))
+      metric.tap()
+      XCTAssertTrue(metric.isSelected)
+    }
+    let start = app.buttons["detail-start"].firstMatch
+    start.tap()
+    let check = app.buttons["Complete set"].firstMatch
+    XCTAssertTrue(check.waitForExistence(timeout: 12))
+    XCTAssertTrue(check.isEnabled)
+    check.tap()
+    XCTAssertTrue(app.buttons["Undo set"].firstMatch.waitForExistence(timeout: 10))
+    app.buttons["finish-workout"].firstMatch.tap()
+    let save = app.alerts.buttons["Save Workout"].firstMatch
+    XCTAssertTrue(save.waitForExistence(timeout: 10))
+    save.tap()
+    XCTAssertTrue(start.waitForExistence(timeout: 12))
+    XCTAssertTrue(app.staticTexts["690 lb"].firstMatch.waitForExistence(timeout: 10))
+    XCTAssertFalse(app.staticTexts["No data yet"].exists)
+    let reps = app.buttons["detail-metric-Reps"].firstMatch
+    reps.tap()
+    XCTAssertTrue(app.staticTexts["6 reps"].firstMatch.waitForExistence(timeout: 10))
+    snapshot("93-RoutineProgress")
+  }
+
   @MainActor
   func testRoutineTransfers() {
     let app = launch()

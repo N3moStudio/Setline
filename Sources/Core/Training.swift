@@ -181,6 +181,7 @@ struct Journal: Codable, Equatable {
   var photos = [String]()
   var exercisePhotos: [String: UUID]?
   var restUntil: Date?
+  var restStartedAt: Date?
   var scheduled = [Session]()
   // Absent in journals written before routines shipped. An empty array means
   // the user intentionally removed all routines.
@@ -212,6 +213,21 @@ struct Journal: Codable, Equatable {
     restUntil =
       !entry.done && settings.timer && settings.startRest && seconds > 0
       ? now.addingTimeInterval(Double(seconds)) : nil
+    restStartedAt = restUntil == nil ? nil : now
+  }
+  mutating func adjustRest(by seconds: Int, now: Date = .now) {
+    guard let end = restUntil, seconds != 0 else { return }
+    let next = max(now, end).addingTimeInterval(Double(seconds))
+    guard next > now else {
+      skipRest()
+      return
+    }
+    if restStartedAt == nil || end <= now { restStartedAt = now }
+    restUntil = next
+  }
+  mutating func skipRest() {
+    restStartedAt = nil
+    restUntil = nil
   }
   func rest(for exercise: Exercise) -> Int {
     (overrides[exercise.id] ?? exercise).restSeconds ?? 0
@@ -261,7 +277,7 @@ struct Journal: Codable, Equatable {
     session.loggedUnit = settings.unit
     history.insert(session, at: 0)
     current = nil
-    restUntil = nil
+    skipRest()
     return true
   }
   func weekStats(now: Date = .now, calendar: Calendar = .current) -> (count: Int, streak: Int) {

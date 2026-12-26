@@ -253,7 +253,7 @@ private struct UnitPreferences: View {
   }
 }
 
-private struct TimerPreferences: View {
+struct TimerPreferences: View {
   @Environment(\.palette) private var palette
   @Environment(Store.self) private var store
   var body: some View {
@@ -264,7 +264,7 @@ private struct TimerPreferences: View {
       Section {
         Toggle("Show rest timer", isOn: settings.timer)
           .onChange(of: store.log.settings.timer) { _, enabled in
-            if !enabled { store.log.restUntil = nil }
+            if !enabled { store.log.skipRest() }
           }
         if store.log.settings.timer {
           Toggle("Start after each set", isOn: settings.startRest)
@@ -332,7 +332,6 @@ private struct AlertPreferences: View {
       } footer: {
         if live && !liveAllowed {
           Text("Allow Live Activities in iPhone Settings.")
-
         }
       }.listRowBackground(palette.surface)
       Section {

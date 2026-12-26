@@ -164,7 +164,7 @@ extension Journal {
   mutating func start(_ routine: Routine, at date: Date = .now) -> Bool {
     guard current == nil, routine.valid else { return false }
     current = fillingTargets(in: routine.session(at: date, overrides: overrides))
-    restUntil = nil
+    skipRest()
     return true
   }
 
