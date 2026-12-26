@@ -109,6 +109,44 @@ final class WorkflowTests: XCTestCase {
     XCTAssertTrue(book.routines.isEmpty)
   }
 
+  func testCommonSearchesStartWithFamiliarLiftsAndRespectSpecificQueries() throws {
+    let items = Journal().library(try catalog)
+    let index = ExerciseSearch(items: items)
+    XCTAssertEqual(index.results(for: ""), items)
+    let bench = index.results(for: "bench press")
+    XCTAssertEqual(
+      Array(bench.prefix(4)).map(\.id),
+      [
+        "flat-barbell-bench-press",
+        "flat-dumbbell-bench-press", "incline-barbell-bench-press-30",
+        "incline-dumbbell-bench-press",
+      ])
+    XCTAssertEqual(index.results(for: "press BENCH barbell").first?.id, "flat-barbell-bench-press")
+    XCTAssertEqual(
+      index.results(for: "kettlebell bench press").first?.id, "double-kettlebell-bench-press")
+    XCTAssertEqual(index.results(for: "RDL").first?.id, "barbell-romanian-deadlift")
+    XCTAssertEqual(index.results(for: "squat").first?.id, "high-bar-barbell-back-squat")
+    XCTAssertEqual(Set(bench.map(\.id)), Set(items.filter { $0.matches("bench press") }.map(\.id)))
+  }
+  func testSearchRanksCompletedWorkoutsOnceAndBreaksTiesByRecency() throws {
+    let items = try catalog
+    let first = try XCTUnwrap(items.first { $0.id == "incline-dumbbell-bench-press" })
+    let other = try XCTUnwrap(items.first { $0.id == "flat-barbell-bench-press" })
+    let entry = Entry(kg: 20, reps: 5, done: true)
+    let earlier = Session(
+      start: now.addingTimeInterval(-1000), blocks: [Block(exercise: first, sets: [entry])])
+    let recent = Session(
+      start: now,
+      blocks: [Block(exercise: other, sets: [entry]), Block(exercise: other, sets: [entry])])
+    var history = [earlier, recent]
+    XCTAssertEqual(
+      ExerciseSearch(items: items, history: history).results(for: "bench press").first?.id, other.id
+    )
+    history.append(Session(start: now.addingTimeInterval(-2000), blocks: earlier.blocks))
+    let index = ExerciseSearch(items: items, history: history)
+    XCTAssertEqual(index.results(for: "bench press").first?.id, first.id)
+    XCTAssertEqual(index.results(for: other.name).first?.id, other.id)
+  }
   func testExploreSessionsResolveTheWholeSelector() throws {
     let items = DiscoverRoutine.library(try catalog)
     XCTAssertEqual(items.count, 37)

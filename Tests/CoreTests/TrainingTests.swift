@@ -53,6 +53,24 @@ final class TrainingTests: XCTestCase {
     XCTAssertNotNil(book.current)
     XCTAssertTrue(book.history.isEmpty)
   }
+  func testOptionalWorkoutNamesAndEmptySessions() {
+    let block = Block(exercise: bench, sets: [Entry(kg: 60, reps: 5, done: true)])
+    let long = "Upper Body Strength and Hypertrophy with Extra Chest and Shoulder Accessories"
+    for name in ["", "  \n ", long] {
+      var log = Journal(current: Session(name: name, blocks: [block]))
+      XCTAssertEqual(log.current?.displayName, name.nonBlank ?? "Quick Workout")
+      XCTAssertTrue(log.finish())
+      XCTAssertEqual(log.history.first?.name, name.nonBlank ?? "Quick Workout")
+    }
+    let plan = Routine(name: long, blocks: [Block(exercise: bench)])
+    var fromRoutine = Journal(
+      current: Session(name: " ", blocks: [block], routineID: plan.id), savedRoutines: [plan])
+    XCTAssertTrue(fromRoutine.finish())
+    XCTAssertEqual(fromRoutine.history.first?.name, long)
+    var unfinished = Journal(current: Session(name: long, blocks: [Block(exercise: bench)]))
+    XCTAssertFalse(unfinished.finish())
+    XCTAssertTrue(unfinished.history.isEmpty)
+  }
   func testInputForAllTrackingModes() {
     for metric in Metric.allCases { XCTAssertFalse(Entry().valid(for: metric)) }
     XCTAssertTrue(Entry(reps: 10).valid(for: .reps))

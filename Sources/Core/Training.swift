@@ -94,6 +94,7 @@ struct Session: Identifiable, Codable, Equatable {
   var routineID: UUID?
   // Active block IDs in their starting order, before any edits or reordering.
   var initialBlockIDs: [UUID]?
+  var displayName: String { name.nonBlank ?? "Quick Workout" }
   var completed: Int { blocks.reduce(0) { $0 + $1.completedSets.count } }
   var unfinished: Int { blocks.reduce(0) { $0 + $1.sets.count } - completed }
   func repeated(at date: Date, keepingEffort: Bool = false) -> Self {
@@ -197,6 +198,12 @@ struct Journal: Codable, Equatable {
       routines[index] = update
     }
     session.initialBlockIDs = nil
+    if session.name.nonBlank == nil, let id = session.routineID,
+      let routine = routines.first(where: { $0.id == id })
+    {
+      session.name = routine.name
+    }
+    session.name = session.displayName
     session.end = end
     session.note = session.note?.nonBlank
     session.loggedUnit = settings.unit

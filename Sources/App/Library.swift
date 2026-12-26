@@ -55,7 +55,11 @@ struct Library: View {
   @State private var equipmentFilter = false
   @State private var selected = [Exercise]()
   @State private var sheet: Destination?
-  @State private var items = [Exercise]()
+  @State private var search = ExerciseSearch()
+  private var items: [Exercise] { search.items }
+  private func refresh() {
+    search = ExerciseSearch(items: store.library, history: store.log.history)
+  }
   enum Destination: Identifiable {
     case detail(Exercise)
     case add
@@ -65,11 +69,10 @@ struct Library: View {
     }
   }
   var results: [Exercise] {
-    items.filter {
+    search.results(for: filter).filter {
       $0.id != replacing?.exercise.id && (group == "All" || $0.category == group)
         && (equipment == "All" || $0.equipment == equipment)
         && (target == "All" || $0.target == target || $0.secondary?.contains(target) == true)
-        && (filter.isEmpty || $0.matches(filter))
         && (!withVideo || store.forms.clip(for: $0) != nil)
     }
   }
@@ -213,7 +216,7 @@ struct Library: View {
         .sheet(isPresented: $equipmentFilter) {
           FilterSheet(title: "All Equipment", items: items, selected: $equipment, muscles: false)
         }
-        .sheet(item: $sheet, onDismiss: { items = store.library }) { destination in
+        .sheet(item: $sheet, onDismiss: refresh) { destination in
           switch destination {
           case .detail(let exercise): ExerciseDetails(item: exercise)
           case .add:
@@ -230,7 +233,7 @@ struct Library: View {
             }
           }
         }
-        .onAppear { items = store.library }
+        .onAppear(perform: refresh)
     }
   }
   private func acceptSelection() {

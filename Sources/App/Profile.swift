@@ -235,7 +235,7 @@ struct ProfileHome: View {
             CalendarScreen(date: .now)
           } label: {
             tile("Calendar", "calendar")
-          }
+          }.accessibilityIdentifier("calendar-dashboard")
           NavigationLink {
             Measures()
           } label: {

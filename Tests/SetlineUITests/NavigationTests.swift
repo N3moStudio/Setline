@@ -42,9 +42,11 @@ final class NavigationTests: XCTestCase {
     XCTAssertTrue(app.buttons["pick-45-bench-back-extension"].waitForExistence(timeout: 10))
     snapshot("03-Exercises")
     search.tap()
-    search.typeText("Flat barbell bench")
+    search.typeText("bench press")
     let bench = app.buttons["pick-flat-barbell-bench-press"]
     XCTAssertTrue(bench.waitForExistence(timeout: 10))
+    XCTAssertTrue(bench.isHittable)
+    snapshot("55-BenchSearch")
     bench.tap()
     XCTAssertTrue(app.navigationBars["Exercise Details"].waitForExistence(timeout: 10))
     let picture = app.buttons["Enlarge exercise picture"].firstMatch
@@ -81,6 +83,7 @@ final class NavigationTests: XCTestCase {
     start.tap()
     let add = app.buttons["add-exercise"]
     XCTAssertTrue(add.waitForExistence(timeout: 10))
+    XCTAssertFalse(app.buttons["finish-workout"].firstMatch.isEnabled)
     add.tap()
     let first = app.buttons["pick-45-bench-back-extension"]
     XCTAssertTrue(first.waitForExistence(timeout: 10))
@@ -194,6 +197,39 @@ final class NavigationTests: XCTestCase {
     XCTAssertTrue(exercise.waitForExistence(timeout: 10))
     XCTAssertEqual(app.textFields["set-input-reps"].firstMatch.value as? String, "5")
     snapshot("54-UpdatedRoutine")
+  }
+  @MainActor
+  func testLongNamesAndMultipleWorkoutsOnTheSameDay() {
+    let format = DateFormatter()
+    format.locale = Locale(identifier: "en_US_POSIX")
+    format.dateFormat = "yyyy-MM-dd"
+    let day = format.string(from: .now)
+    let longName = "Upper Body Strength and Hypertrophy with Extra Chest and Shoulder Accessories"
+    let app = launch(
+      importing: """
+        Date,Time,Duration minutes,Workout,Exercise,Weight,Unit,Reps,RPE
+        \(day),09:30,38,Quick Workout,Flat Barbell Bench Press,115,lb,5,7.5
+        \(day),14:30,46,\(longName),Chest-Supported Dumbbell Row,30,lb,10,8
+        """)
+    XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 25))
+    app.tabBars.buttons["Profile"].tap()
+    let saved = app.descendants(matching: .any).matching(identifier: "session-" + longName)
+      .firstMatch
+    XCTAssertTrue(saved.waitForExistence(timeout: 10))
+    snapshot("56-ProfileNames")
+    let calendar = app.descendants(matching: .any).matching(identifier: "calendar-dashboard")
+      .firstMatch
+    XCTAssertTrue(calendar.waitForExistence(timeout: 10))
+    calendar.tap()
+    XCTAssertTrue(app.navigationBars["Calendar"].waitForExistence(timeout: 10))
+    XCTAssertTrue(saved.waitForExistence(timeout: 10))
+    XCTAssertTrue(
+      app.descendants(matching: .any).matching(identifier: "session-Quick Workout").firstMatch
+        .exists)
+    snapshot("57-CalendarNames")
+    saved.tap()
+    XCTAssertTrue(app.buttons["rename-workout"].firstMatch.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts[longName].firstMatch.exists)
   }
   @MainActor
   func testDeleteOneOfTwoMatchingWorkouts() {

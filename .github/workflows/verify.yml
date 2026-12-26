@@ -27,7 +27,7 @@ jobs:
       - name: Test session, storage and progress behavior
         run: swift test
   iphone:
-    runs-on: ${{ inputs.runner || 'macos-26' }}
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6

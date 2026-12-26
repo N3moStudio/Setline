@@ -32,7 +32,7 @@ struct WorkoutHome: View {
         }
         VStack(alignment: .leading, spacing: 12) {
           VStack(alignment: .leading, spacing: 5) {
-            Text(store.log.current?.name ?? "Quick Workout").font(.title3.weight(.semibold))
+            Text(store.log.current?.displayName ?? "Quick Workout").font(.title3.weight(.semibold))
             Text(
               store.log.current == nil
                 ? "Choose exercises as you go." : "Your workout is in progress."
@@ -68,9 +68,33 @@ struct WorkoutHome: View {
           }.buttonStyle(.plain)
           MonthGrid(date: $date)
         }
-        if !store.log.history.isEmpty {
+        let selected = store.log.history.filter {
+          store.calendar.isDate($0.start, inSameDayAs: date)
+        }
+        let plans = store.log.scheduled.filter {
+          store.calendar.isDate($0.start, inSameDayAs: date)
+        }
+        if !selected.isEmpty || !plans.isEmpty {
+          Text(date, format: .dateTime.weekday(.wide).month(.wide).day()).font(.headline)
+          ForEach(selected) { s in SessionLink(session: s) }
+          ForEach(plans) { s in
+            NavigationLink {
+              CalendarScreen(date: date)
+            } label: {
+              VStack(alignment: .leading, spacing: 6) {
+                Text(s.displayName).font(.headline).fixedSize(horizontal: false, vertical: true)
+                Text("Planned · " + s.start.formatted(date: .omitted, time: .shortened))
+                  .font(.subheadline).foregroundStyle(palette.muted)
+              }.card()
+            }.buttonStyle(.plain)
+          }
+        }
+        let recent = store.log.history.filter {
+          !store.calendar.isDate($0.start, inSameDayAs: date)
+        }.prefix(5)
+        if !recent.isEmpty {
           Text("Recent Workouts").font(.headline)
-          ForEach(store.log.history.prefix(5)) { s in SessionLink(session: s) }
+          ForEach(recent) { s in SessionLink(session: s) }
         }
       }.padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 86)
     }.pageSurface().navigationTitle("Home")
@@ -114,6 +138,8 @@ struct MonthGrid: View {
     let month = cal.dateInterval(of: .month, for: date)?.start ?? date
     let skip = (cal.component(.weekday, from: month) - cal.firstWeekday + 7) % 7
     let count = cal.range(of: .day, in: .month, for: month)?.count ?? 0
+    let history = Dictionary(grouping: store.log.history) { cal.startOfDay(for: $0.start) }
+    let schedule = Dictionary(grouping: store.log.scheduled) { cal.startOfDay(for: $0.start) }
     VStack(spacing: 16) {
       HStack {
         Button("Previous month", systemImage: "chevron.left") {
@@ -139,26 +165,36 @@ struct MonthGrid: View {
         ForEach(0..<(count + skip), id: \.self) { i in
           if i >= skip, let day = cal.date(byAdding: .day, value: i - skip, to: month) {
             let on = cal.isDate(day, inSameDayAs: date)
-            let workout = store.log.history.first { cal.isDate($0.start, inSameDayAs: day) }
-            let planned = store.log.scheduled.first { cal.isDate($0.start, inSameDayAs: day) }
+            let workouts = history[cal.startOfDay(for: day)] ?? []
+            let planned = schedule[cal.startOfDay(for: day)] ?? []
             Button {
               date = day
             } label: {
               VStack(spacing: 2) {
                 Text("\(i-skip+1)").font(.subheadline).monospacedDigit().foregroundStyle(
-                  workout != nil ? palette.onAccent : palette.text
+                  !workouts.isEmpty ? palette.onAccent : palette.text
                 )
                 .frame(width: 30, height: 30).background(
-                  workout != nil ? palette.accent : Color.clear, in: Circle()
+                  !workouts.isEmpty ? palette.accent : Color.clear, in: Circle()
                 )
                 .overlay(
                   Circle().stroke(on ? palette.accent : Color.clear, lineWidth: 1.5).padding(-2))
-                Text(workout?.name ?? planned?.name ?? " ").font(.caption2).lineLimit(1)
-                  .minimumScaleFactor(0.7)
-                  .foregroundStyle(planned != nil ? palette.accent : palette.muted)
+                HStack(spacing: 3) {
+                  if workouts.count > 1 {
+                    ForEach(0..<min(3, workouts.count), id: \.self) { _ in
+                      Circle().fill(palette.accent).frame(width: 5, height: 5)
+                    }
+                  }
+                  if !planned.isEmpty {
+                    Circle().stroke(palette.accent, lineWidth: 1.4).frame(width: 5, height: 5)
+                  }
+                }.frame(height: 8).padding(.top, 3)
               }.frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
             }.accessibilityLabel(day.formatted(date: .complete, time: .omitted))
-              .accessibilityValue(workout?.name ?? planned?.name ?? "")
+              .accessibilityValue(
+                (workouts.map(\.displayName) + planned.map { "Planned " + $0.displayName }).joined(
+                  separator: ", ")
+              )
               .accessibilityAddTraits(on ? .isSelected : [])
           } else {
             Color.clear.frame(height: 32)
@@ -183,6 +219,28 @@ struct CalendarScreen: View {
   func inRange(_ item: Session) -> Bool {
     showAll || store.calendar.isDate(item.start, equalTo: date, toGranularity: .month)
   }
+  private func isSelected(_ session: Session) -> Bool {
+    !showAll && store.calendar.isDate(session.start, inSameDayAs: date)
+  }
+  private func plannedCard(_ s: Session) -> some View {
+    VStack(alignment: .leading, spacing: 10) {
+      Text(s.displayName).font(.headline).fixedSize(horizontal: false, vertical: true)
+      Text("Planned").font(.caption.weight(.semibold)).foregroundStyle(palette.accent)
+      Text(s.start, format: .dateTime.month().day().hour().minute()).foregroundStyle(
+        palette.muted)
+      HStack {
+        Button("Start Workout") {
+          store.log.current = store.log.fillingTargets(in: s.repeated(at: .now))
+          store.log.scheduled.removeAll { $0.id == s.id }
+          active = true
+        }.disabled(store.log.current != nil)
+        Spacer()
+        Button("Remove", role: .destructive) {
+          store.log.scheduled.removeAll { $0.id == s.id }
+        }
+      }
+    }.card()
+  }
   var body: some View {
     let finished = store.log.history.filter(inRange)
     let planned = store.log.scheduled.filter(inRange).sorted { $0.start < $1.start }
@@ -198,11 +256,6 @@ struct CalendarScreen: View {
               value: String(store.log.weekStats(calendar: store.calendar).streak))
           }
           MonthGrid(date: $date)
-          let selected = finished.filter { store.calendar.isDate($0.start, inSameDayAs: date) }
-          if filter != "Planned" && !selected.isEmpty {
-            Text(date, format: .dateTime.weekday(.wide).month().day()).font(.headline)
-            ForEach(selected) { SessionLink(session: $0) }
-          }
         }
         HStack {
           if showAll {
@@ -215,38 +268,28 @@ struct CalendarScreen: View {
             ForEach(["All", "Done", "Planned"], id: \.self) { Text($0) }
           }.pickerStyle(.segmented).frame(maxWidth: 225)
         }
-        if filter != "Done" {
-          ForEach(planned) { s in
-            VStack(alignment: .leading, spacing: 10) {
-              Text(s.name).font(.headline)
-              Text(s.start, format: .dateTime.month().day().hour().minute()).foregroundStyle(
-                palette.muted)
-              HStack {
-                Button("Start Workout") {
-                  store.log.current = store.log.fillingTargets(in: s.repeated(at: .now))
-                  store.log.scheduled.removeAll { $0.id == s.id }
-                  active = true
-                }.disabled(store.log.current != nil)
-                Spacer()
-                Button("Remove", role: .destructive) {
-                  store.log.scheduled.removeAll { $0.id == s.id }
-                }
-              }
-            }.card()
+        let done = filter == "Planned" ? [] : finished
+        let upcoming = filter == "Done" ? [] : planned
+        let selected = done.filter(isSelected)
+        let scheduled = upcoming.filter(isSelected)
+        if !selected.isEmpty || !scheduled.isEmpty {
+          Text(date, format: .dateTime.weekday(.wide).month().day()).font(.headline)
+            .frame(maxWidth: .infinity, alignment: .leading)
+          ForEach(selected) { SessionLink(session: $0) }
+          ForEach(scheduled) { plannedCard($0) }
+          if selected.count < done.count || scheduled.count < upcoming.count {
+            Text("Other days").font(.headline).frame(maxWidth: .infinity, alignment: .leading)
           }
         }
-        if filter != "Planned" {
-          ForEach(
-            finished.filter { showAll || !store.calendar.isDate($0.start, inSameDayAs: date) }
-          ) { s in SessionLink(session: s) }
-        }
+        ForEach(upcoming.filter { !isSelected($0) }) { plannedCard($0) }
+        ForEach(done.filter { !isSelected($0) }) { SessionLink(session: $0) }
         if (filter == "Planned" || finished.isEmpty) && (filter == "Done" || planned.isEmpty) {
           ContentUnavailableView(
             "No Workouts Yet", systemImage: "calendar",
             description: Text("Scheduled and completed workouts appear here.")
           ).card()
         }
-      }.padding()
+      }.padding().padding(.bottom, 68)
     }.pageSurface().navigationTitle("Calendar")
       .toolbar {
         ToolbarItemGroup(placement: .primaryAction) {
@@ -277,7 +320,7 @@ struct CalendarScreen: View {
                   let routine = store.log.routines.first { $0.id == routineID }
                   var next =
                     routine?.session(at: time, overrides: store.log.overrides)
-                    ?? Session(start: time, name: "Workout")
+                    ?? Session(start: time)
                   if let newName = name.nonBlank { next.name = newName }
                   store.log.scheduled.append(next)
                   routineID = nil
@@ -300,13 +343,14 @@ struct SessionLink: View {
       SessionSummary(session: session)
     } label: {
       VStack(alignment: .leading, spacing: 6) {
-        Text(session.name).font(.headline)
+        Text(session.displayName).font(.headline).multilineTextAlignment(.leading)
+          .fixedSize(horizontal: false, vertical: true)
         Text(
           session.start.formatted(date: .abbreviated, time: .shortened)
             + " · " + setCountLabel(session.completed)
         ).font(.subheadline).foregroundStyle(palette.muted)
       }.card()
-    }.buttonStyle(.plain).accessibilityIdentifier("session-" + session.name)
+    }.buttonStyle(.plain).accessibilityIdentifier("session-" + session.displayName)
   }
 }
 struct SessionSummary: View {
@@ -320,9 +364,15 @@ struct SessionSummary: View {
   @State private var routine: Routine?
   @State private var start = false
   @State private var delete = false
+  @State private var rename = false
+  @State private var title = ""
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 14) {
+        if session.displayName.count > 24 {
+          Text(session.displayName).font(.title2.bold()).fixedSize(
+            horizontal: false, vertical: true)
+        }
         Text(session.start.formatted()).foregroundStyle(palette.muted)
         WorkoutMetrics(session: session)
         TextField(
@@ -350,31 +400,49 @@ struct SessionSummary: View {
           start = true
         }.buttonStyle(.borderedProminent).disabled(store.log.current != nil)
       }.padding()
-    }.pageSurface().navigationTitle(session.name).sheet(isPresented: $start) { WorkoutSheet() }
-      .sheet(isPresented: $report) { ReportView(workouts: [session]) }
-      .sheet(item: $routine) { RoutineEditor(draft: $0) }
-      .toolbar {
-        Button("Delete", systemImage: "trash", role: .destructive) { delete = true }
-          .accessibilityIdentifier("delete-workout")
-      }
-      .alert("Delete “\(session.name)”?", isPresented: $delete) {
-        Button("Cancel", role: .cancel) {}
-        Button("Delete Workout", role: .destructive) {
-          // The live session reads history. Use the original ID throughout the mutation.
-          var journal = store.log
-          journal.deleteWorkout(id: snapshot.id)
-          do {
-            try store.replaceJournal(journal)
-            dismiss()
-          } catch {
-            store.message = "Couldn’t delete this workout. Your history is unchanged."
-          }
+    }.pageSurface().navigationTitle(
+      session.displayName.count > 24 ? "Workout" : session.displayName
+    )
+    .navigationBarTitleDisplayMode(.inline).sheet(isPresented: $start) { WorkoutSheet() }
+    .sheet(isPresented: $report) { ReportView(workouts: [session]) }
+    .sheet(item: $routine) { RoutineEditor(draft: $0) }
+    .toolbar {
+      Button("Rename Workout", systemImage: "pencil") {
+        title = session.displayName
+        rename = true
+      }.accessibilityIdentifier("rename-workout")
+      Button("Delete", systemImage: "trash", role: .destructive) { delete = true }
+        .accessibilityIdentifier("delete-workout")
+    }
+    .alert("Rename workout", isPresented: $rename) {
+      TextField("Workout name", text: $title)
+      Button("Cancel", role: .cancel) {}
+      Button("Save") {
+        if let index = store.log.history.firstIndex(where: { $0.id == snapshot.id }) {
+          store.log.history[index].name = title.nonBlank ?? "Quick Workout"
         }
-      } message: {
-        Text(
-          "This will permanently remove the workout from \(snapshot.start.formatted(date: .abbreviated, time: .standard)) and its notes. Pinned notes will stay."
-        )
+      }.disabled(title.nonBlank == nil)
+    } message: {
+      Text("Only this entry in your history will change.")
+    }
+    .alert("Delete workout?", isPresented: $delete) {
+      Button("Cancel", role: .cancel) {}
+      Button("Delete Workout", role: .destructive) {
+        // The live session reads history. Use the original ID throughout the mutation.
+        var journal = store.log
+        journal.deleteWorkout(id: snapshot.id)
+        do {
+          try store.replaceJournal(journal)
+          dismiss()
+        } catch {
+          store.message = "Couldn’t delete this workout. Your history is unchanged."
+        }
       }
+    } message: {
+      Text(
+        "This will permanently remove “\(session.displayName.prefix(55))” from \(snapshot.start.formatted(date: .abbreviated, time: .standard)) and its notes. Pinned notes will stay."
+      )
+    }
   }
 }
 

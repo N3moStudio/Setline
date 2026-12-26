@@ -89,7 +89,7 @@ struct Root: View {
             VStack(alignment: .leading, spacing: 2) {
               HStack(spacing: 6) {
                 Circle().fill(.green).frame(width: 7, height: 7)
-                Text(workout.name).font(.subheadline.bold()).lineLimit(1)
+                Text(workout.displayName).font(.subheadline.bold()).lineLimit(1)
               }
               Text(workout.blocks.last?.exercise.name ?? "Add an exercise").lineLimit(1)
                 .font(.caption).foregroundStyle(palette.muted)
