@@ -870,3 +870,85 @@ final class NavigationTests: XCTestCase {
     add(capture)
   }
 }
+
+// Execute only on a new disposable simulator, with an empty application container.
+extension NavigationTests {
+  @MainActor
+  func testAllowRestAlertsOnFreshSimulator() {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+    let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    app.launch()
+    let next = app.buttons["setup-continue"].firstMatch
+    XCTAssertTrue(next.waitForExistence(timeout: 30))
+    next.tap()
+    XCTAssertTrue(app.buttons["Back"].firstMatch.waitForExistence(timeout: 10))
+    next.tap()
+    XCTAssertTrue(app.buttons["Kilograms (kg)"].firstMatch.waitForExistence(timeout: 10))
+    next.tap()
+    XCTAssertTrue(app.buttons["theme-setline"].firstMatch.waitForExistence(timeout: 10))
+    next.tap()
+    XCTAssertTrue(app.buttons["setup-skip-notifications"].firstMatch.waitForExistence(timeout: 10))
+    snapshot("83-EnableRest")
+    next.tap()
+    let grant = system.buttons["Allow"].firstMatch
+    if grant.waitForExistence(timeout: 12) {
+      snapshot("84-Permission")
+      grant.tap()
+    } else if app.alerts.buttons["Allow"].firstMatch.exists {
+      app.alerts.buttons["Allow"].firstMatch.tap()
+    }
+    let settings = app.buttons["open-settings"].firstMatch
+    XCTAssertTrue(settings.waitForExistence(timeout: 25))
+    settings.tap()
+    let row = app.descendants(matching: .any).matching(identifier: "notifications-settings").firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout: 8))
+    row.tap()
+    let live = app.switches["live-activities"].firstMatch
+    XCTAssertTrue(live.waitForExistence(timeout: 8))
+    snapshot("85-Allowed")
+    print("Rest permission and activity switches", app.switches.debugDescription)
+    app.navigationBars["Notifications"].buttons.firstMatch.tap()
+    app.buttons["Close"].firstMatch.tap()
+    let start = app.buttons["start-workout"].firstMatch
+    XCTAssertTrue(start.waitForExistence(timeout: 10))
+    start.tap()
+    let add = app.buttons["add-exercise"].firstMatch
+    XCTAssertTrue(add.waitForExistence(timeout: 12))
+    add.tap()
+    let first = app.buttons["pick-45-bench-back-extension"]
+    XCTAssertTrue(first.waitForExistence(timeout: 12))
+    first.tap()
+    app.buttons["add-selected"].firstMatch.tap()
+    let rest = app.buttons["exercise-rest"].firstMatch
+    XCTAssertTrue(rest.waitForExistence(timeout: 12))
+    XCTAssertTrue(rest.label.contains("Off"))
+    rest.tap()
+    let minute = app.buttons["rest-choice-60"].firstMatch
+    XCTAssertTrue(minute.waitForExistence(timeout: 12))
+    minute.tap()
+    app.buttons["save-exercise-rest"].firstMatch.tap()
+    let reps = app.textFields["set-input-reps"].firstMatch
+    XCTAssertTrue(reps.waitForExistence(timeout: 12))
+    reps.tap()
+    reps.typeText("12")
+    let done = app.toolbars.buttons["Done"].firstMatch
+    if done.exists && done.isHittable { done.tap() }
+    app.buttons["Complete set"].firstMatch.tap()
+    XCTAssertTrue(app.buttons["Skip"].firstMatch.waitForExistence(timeout: 10))
+    let minus = app.buttons["−15s"].firstMatch
+    if minus.exists { minus.tap(); minus.tap() }
+    snapshot("86-WorkoutRest")
+    XCUIDevice.shared.press(.home)
+    sleep(2)
+    snapshot("87-Activity")
+    let restComplete = system.staticTexts["Rest complete"].firstMatch
+    let visible = restComplete.waitForExistence(timeout: 65)
+    snapshot("88-Notification")
+    if visible { restComplete.tap() } else { app.activate() }
+    XCTAssertTrue(app.buttons["Undo set"].firstMatch.waitForExistence(timeout: 12))
+    snapshot("89-Resumed")
+    XCTAssertTrue(visible, "Expected a rest completion banner on the simulator")
+  }
+}
