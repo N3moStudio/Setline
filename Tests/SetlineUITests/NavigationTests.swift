@@ -377,6 +377,71 @@ final class NavigationTests: XCTestCase {
     snapshot("09-Equipment")
   }
   @MainActor
+  func testWorkoutSettingsAndLiveActivityPreference() {
+    let app = launch()
+    let settings = app.buttons["open-settings"].firstMatch
+    XCTAssertTrue(settings.waitForExistence(timeout: 25))
+    settings.tap()
+    for (id, title, shot) in [
+      ("notifications", "Notifications", "79-Notifications"),
+      ("workouts", "Workouts", "80-WorkoutSettings"),
+      ("timers", "Timers", "81-TimerSettings"),
+      ("units", "Units", "82-UnitSettings"),
+    ] {
+      let row = app.descendants(matching: .any).matching(identifier: id + "-settings").firstMatch
+      XCTAssertTrue(row.waitForExistence(timeout: 8))
+      if !row.isHittable { app.swipeUp() }
+      row.tap()
+      let nav = app.navigationBars[title]
+      XCTAssertTrue(nav.waitForExistence(timeout: 8))
+      snapshot(shot)
+      if id == "notifications" {
+        let live = app.switches["live-activities"].firstMatch
+        XCTAssertTrue(live.waitForExistence(timeout: 5))
+        XCTAssertEqual(live.value as? String, "1")
+        live.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertEqual(live.value as? String, "0")
+      }
+      nav.buttons.firstMatch.tap()
+    }
+    app.terminate()
+    app.launch()
+    XCTAssertTrue(settings.waitForExistence(timeout: 25))
+    settings.tap()
+    let row = app.descendants(matching: .any).matching(identifier: "notifications-settings")
+      .firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout: 8))
+    row.tap()
+    let live = app.switches["live-activities"].firstMatch
+    XCTAssertTrue(live.waitForExistence(timeout: 8))
+    XCTAssertEqual(live.value as? String, "0")
+  }
+  @MainActor
+  func testRoutineTransfers() {
+    let app = launch()
+    XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 25))
+    app.tabBars.buttons["Routines"].tap()
+    let transfer = app.descendants(matching: .any).matching(identifier: "routine-transfer")
+      .firstMatch
+    XCTAssertTrue(transfer.waitForExistence(timeout: 10))
+    transfer.tap()
+    XCTAssertTrue(app.buttons["import-file"].firstMatch.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.buttons["save-setline"].firstMatch.isEnabled)
+    XCTAssertFalse(app.buttons["paste-workout-history"].exists)
+    snapshot("76-RoutineTransfer")
+    app.navigationBars["Import & Export Routines"].buttons.firstMatch.tap()
+    let title = app.buttons["edit-routine-Upper Day"].firstMatch
+    XCTAssertTrue(title.waitForExistence(timeout: 10))
+    title.press(forDuration: 1.1)
+    let export = app.buttons["Export"].firstMatch
+    XCTAssertTrue(export.waitForExistence(timeout: 8))
+    export.tap()
+    XCTAssertTrue(app.navigationBars["Export Routine"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.buttons["save-setline"].firstMatch.isEnabled)
+    XCTAssertFalse(app.buttons["import-file"].exists)
+    snapshot("77-ExportRoutine")
+  }
+  @MainActor
   func testRoutineAndEffort() {
     let app = launch()
     XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 25))
@@ -388,7 +453,12 @@ final class NavigationTests: XCTestCase {
     expand.tap()
     XCTAssertTrue(app.staticTexts["Standing Dumbbell Shoulder Press"].waitForExistence(timeout: 5))
     expand.tap()
-    app.buttons["options-Upper Day"].firstMatch.tap()
+    XCTAssertFalse(app.buttons["options-Upper Day"].exists)
+    app.buttons["edit-routine-Upper Day"].firstMatch.press(forDuration: 1.1)
+    for action in ["Edit", "Duplicate", "Export", "Delete"] {
+      XCTAssertTrue(app.buttons[action].firstMatch.waitForExistence(timeout: 8), action)
+    }
+    snapshot("75-RoutineMenu")
     app.buttons["Delete"].firstMatch.tap()
     let alert = app.alerts.firstMatch
     XCTAssertTrue(alert.waitForExistence(timeout: 8))
@@ -488,6 +558,15 @@ final class NavigationTests: XCTestCase {
     XCTAssertTrue(porcelain.waitForExistence(timeout: 10))
     XCTAssertTrue(porcelain.isSelected)
     next.tap()
+    let skip = app.buttons["setup-skip-notifications"].firstMatch
+    XCTAssertTrue(skip.waitForExistence(timeout: 10))
+    snapshot("78-WorkoutAlerts")
+    app.swipeRight()
+    XCTAssertTrue(porcelain.waitForExistence(timeout: 10))
+    XCTAssertTrue(porcelain.isSelected)
+    next.tap()
+    XCTAssertTrue(skip.waitForExistence(timeout: 10))
+    skip.tap()
     let settings = app.buttons["open-settings"]
     XCTAssertTrue(settings.waitForExistence(timeout: 12))
     snapshot("19-Porcelain")
@@ -511,9 +590,9 @@ final class NavigationTests: XCTestCase {
     XCTAssertTrue(appearance.waitForExistence(timeout: 10))
     appearance.tap()
     XCTAssertTrue(app.staticTexts["Ultra compact"].firstMatch.waitForExistence(timeout: 10))
-    let themes = app.buttons["appearance.themes"].firstMatch
-    XCTAssertTrue(themes.waitForExistence(timeout: 8))
-    themes.tap()
+    XCTAssertFalse(app.buttons["appearance.themes"].exists)
+    XCTAssertFalse(app.staticTexts["Upper Day"].exists)
+    XCTAssertTrue(app.buttons["appearance.theme.porcelain"].firstMatch.isSelected)
     let original = app.buttons["appearance.theme.setline"].firstMatch
     XCTAssertTrue(original.waitForExistence(timeout: 10))
     original.tap()

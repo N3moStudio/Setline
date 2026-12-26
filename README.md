@@ -6,11 +6,11 @@ An iPhone training journal that works without an account. **Home** starts a quic
 
 ## First run
 
-Choose an optional name and photo, select pounds or kilograms, then pick your colors. Setline’s original sky blue and black are the default. Under **Settings → Appearance**, try any of nine additional themes in light or dark mode. The seven-position size slider starts at Ultra compact. Reset to Ultra compact restores the starting size without changing colors. Tap the chart in Appearance to preview all ten themes. System accessibility categories pass through unchanged.
+Choose an optional name and photo, select pounds or kilograms, then pick your colors and choose whether to allow rest alerts. Setline’s original sky blue and black are the default. Under **Settings → Appearance**, try any of nine additional themes in light or dark mode. The seven-position size slider starts at Ultra compact. Reset to Ultra compact restores the starting size without changing colors. Tap any of the ten theme swatches to apply it immediately. System accessibility categories pass through unchanged.
 
 ## Run
 
-Open [Setline.xcodeproj](Setline.xcodeproj) in Xcode 26 or newer. Select the **Setline** scheme and an iPhone simulator running iOS 17 or newer. For a physical iPhone, choose your development team and an available bundle identifier in Signing & Capabilities.
+Open [Setline.xcodeproj](Setline.xcodeproj) in Xcode 26 or newer. Select the **Setline** scheme and an iPhone simulator running iOS 17 or newer. For a physical iPhone, sign the Setline app and its embedded SetlineLive widget with the same development team. Keep the app bundle identifier as the prefix of the widget’s identifier.
 
 The repository includes compiled exercise artwork and the library JSON. The iPhone target uses Apple frameworks and has no external package dependencies. The Swift package in the root is for testing the platform-independent model.
 
@@ -40,7 +40,8 @@ The repository includes compiled exercise artwork and the library JSON. The iPho
 - Open Profile → Statistics for a weekly muscle map, distribution charts, main lifts and a monthly report. Customize six additional sections. Review estimated one-rep max, volume by exercise or target, sets by muscle group, and personal records from 1 to 20 reps. Record body measurements and compare photos selected from the photo library.
 - Choose pounds or kilograms and inches or centimeters. Distances are in meters. Each saved workout keeps its weight unit when you change the display setting.
 - Add a gym under Settings → Equipment. Select its bar and available plate sizes. See plates per side for your next barbell set or use the plate calculator in the exercise menu.
-- Turn on optional local notifications for rest and scheduled workouts. Notifications require permission. Setline requests it only when you turn on a reminder.
+- Choose **Enable Notifications** during setup for rest alerts, or **Not Now** to skip the iOS prompt. Manage rest alerts and optional calendar reminders separately in **Settings → Notifications**. Each exercise still needs its own rest duration.
+- Live Activities start with a workout by default when allowed by iOS. The Lock Screen shows elapsed time, completed sets, volume and any active rest countdown. Tap to return to the session. Finishing or discarding ends the activity. Disable it in **Settings → Notifications**.
 - Save a manual journal backup to Files, restore a Setline backup with confirmation, or export completed sets to CSV.
 
 ## Import and sharing
@@ -78,6 +79,12 @@ Dates use `YYYY-MM-DD` in local time. A missing time defaults to noon. A missing
 ```
 
 For a dated CSV, use one row per completed set. Use Date, Workout, Exercise and the appropriate numeric fields from Weight, Unit, Reps, Seconds and Meters. Specify lb or kg with Weight. Optional columns include Time, Duration minutes, Set, Set type, RPE, Workout note, Exercise note, Pinned note and Set note. Repeat the same workout, date and time on its rows.
+
+### Routine files
+
+Touch and hold a routine card for **Edit**, **Duplicate**, **Export** or **Delete**. Tapping the title edits the routine. Tap **Start Routine** to train.
+
+Open **Routines → Import & Export** to export all routines as Setline JSON or pick routines from a Setline file or Hevy CSV with templates. The routine picker skips duplicates, workout history and unrelated exercises. Review imported exercises and optional pinned notes before saving. Exports omit notes and instructions by default.
 
 ### Files and backups
 

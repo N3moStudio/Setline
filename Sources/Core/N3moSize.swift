@@ -145,7 +145,7 @@ enum N3moSize: Int, CaseIterable, Sendable {
           .accessibilityIdentifier("appearance.resetScale")
         }
       } header: {
-        Text("Text & spacing").font(.headline).textCase(nil)
+        Text("Text & spacing").font(.headline).textCase(nil).padding(.bottom, 8)
       }
       .listRowBackground(surface)
       .listRowSeparatorTint(Color.primary.opacity(0.10))

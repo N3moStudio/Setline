@@ -4,6 +4,67 @@
 	classes = {};
 	objectVersion = 56;
 	objects = {
+		D69DEDC41B0BDCF9CB03FDEB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Sources/App/Info.plist"; sourceTree = "<group>"; };
+		A871F8B1C56312D23F0DB4F5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Sources/LiveActivity/Info.plist"; sourceTree = "<group>"; };
+		819747EF148E1BC1375DC18D /* WorkoutLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/WorkoutLiveActivity.swift"; sourceTree = "<group>"; };
+		EC2B5F110536FA50A375F03A /* WorkoutAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/LiveActivity/WorkoutAttributes.swift"; sourceTree = "<group>"; };
+		270E78E5785FAEEC1675BF19 /* SetlineLive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/LiveActivity/SetlineLive.swift"; sourceTree = "<group>"; };
+		52D56F5D6FE8037A87FA93DD /* SetlineLive.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SetlineLive.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		CA19A50AD4BD265E2C5F6ADC /* WorkoutLiveActivity.swift in build */ = {isa = PBXBuildFile; fileRef = 819747EF148E1BC1375DC18D; };
+		223B2048F00CE2729D058366 /* WorkoutAttributes.swift in build */ = {isa = PBXBuildFile; fileRef = EC2B5F110536FA50A375F03A; };
+		4D19243304778987D557B88C /* WorkoutAttributes.swift in build */ = {isa = PBXBuildFile; fileRef = EC2B5F110536FA50A375F03A; };
+		A83ED05C28F2F32B1BFA931E /* SetlineLive.swift in build */ = {isa = PBXBuildFile; fileRef = 270E78E5785FAEEC1675BF19; };
+		5E05104F7FDFE420E5AA2FC2 /* SetlineLive.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 52D56F5D6FE8037A87FA93DD; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		B2C2CA494AAC7E0E85E6B91D /* Embed App Extensions */ = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (5E05104F7FDFE420E5AA2FC2,); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0; };
+		CCD35C3097B1456308B373A4 /* Live Activity proxy */ = {isa = PBXContainerItemProxy; containerPortal = 985959785319747668373CC6; proxyType = 1; remoteGlobalIDString = 5A52A7D05F3B799258EA6CFA; remoteInfo = SetlineLive; };
+		25A2C9B69C84013A9A83E116 /* Live Activity dependency */ = {isa = PBXTargetDependency; target = 5A52A7D05F3B799258EA6CFA; targetProxy = CCD35C3097B1456308B373A4; };
+		C97FAB3A79C93EECACE755F3 /* Live Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 10;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Sources/LiveActivity/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Setline;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 0.4.6;
+				PRODUCT_BUNDLE_IDENTIFIER = studio.n3mo.setline.live;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			}; name = Debug; };
+		F57E2BBD48D4690A1BC89490 /* Live Release */ = {isa = XCBuildConfiguration; buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 10;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Sources/LiveActivity/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Setline;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 0.4.6;
+				PRODUCT_BUNDLE_IDENTIFIER = studio.n3mo.setline.live;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			}; name = Release; };
+		BFFF376FD3A6839B509D0654 /* Live list */ = {isa = XCConfigurationList; buildConfigurations = (
+				C97FAB3A79C93EECACE755F3,
+				F57E2BBD48D4690A1BC89490,
+			); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		EDE3DFE3DDAB84190E54A800 /* Live Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
+				4D19243304778987D557B88C,
+				A83ED05C28F2F32B1BFA931E,
+			); runOnlyForDeploymentPostprocessing = 0; };
+		0757451EE1372C426D7D9E79 /* Live Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		1F0301089F3C2041A0757FCE /* Live Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		5A52A7D05F3B799258EA6CFA /* SetlineLive */ = {isa = PBXNativeTarget; buildConfigurationList = BFFF376FD3A6839B509D0654; buildPhases = (
+				EDE3DFE3DDAB84190E54A800,
+				0757451EE1372C426D7D9E79,
+				1F0301089F3C2041A0757FCE,
+			); buildRules = (); dependencies = (); name = SetlineLive; productName = SetlineLive; productReference = 52D56F5D6FE8037A87FA93DD; productType = "com.apple.product-type.app-extension"; };
 		3753B70ACAC0A27065478BFA /* Appearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/Appearance.swift"; sourceTree = "<group>"; };
 		2AB432D3D7FFE4FD8AD71E13 /* Appearance.swift in build */ = {isa = PBXBuildFile; fileRef = 3753B70ACAC0A27065478BFA; };
 		8E1927B785DEC9378E182638 /* BackupScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/BackupScreen.swift"; sourceTree = "<group>"; };
@@ -94,8 +155,13 @@
 		EDF118A26BD24D84CF9F8B88 /* NavigationTests.swift in build */ = {isa = PBXBuildFile; fileRef = 1B0BBDD897D04839A4E40C87; };
 		31459B27C3FB0C5094629F1C /* SetlineUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SetlineUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		187FEC4D11C58723F745AF29 /* Setline.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Setline.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		4EDC8BFAFC6BD936B849F38C /* Products */ = {isa = PBXGroup; children = (187FEC4D11C58723F745AF29,31459B27C3FB0C5094629F1C,); name = Products; sourceTree = "<group>"; };
+		4EDC8BFAFC6BD936B849F38C /* Products */ = {isa = PBXGroup; children = (187FEC4D11C58723F745AF29,31459B27C3FB0C5094629F1C,52D56F5D6FE8037A87FA93DD,); name = Products; sourceTree = "<group>"; };
 		44CB005EE2E65D9CC817B0A0 /* Root */ = {isa = PBXGroup; children = (
+				D69DEDC41B0BDCF9CB03FDEB,
+				A871F8B1C56312D23F0DB4F5,
+				819747EF148E1BC1375DC18D,
+				EC2B5F110536FA50A375F03A,
+				270E78E5785FAEEC1675BF19,
 				3753B70ACAC0A27065478BFA,
 				8E1927B785DEC9378E182638,
 				1EEC02FBB47219659D733045,
@@ -143,6 +209,8 @@
 				4EDC8BFAFC6BD936B849F38C,
 			); sourceTree = "<group>"; };
 		CAF85B0888D78F1F83771A07 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
+				CA19A50AD4BD265E2C5F6ADC,
+				223B2048F00CE2729D058366,
 				2AB432D3D7FFE4FD8AD71E13,
 				8734C8F0586D45A64BBFA2C3,
 				B895772012F63FEF4235EC11,
@@ -221,11 +289,12 @@
 				PRODUCT_BUNDLE_IDENTIFIER = studio.n3mo.setline;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
-				MARKETING_VERSION = 0.4.5;
-				CURRENT_PROJECT_VERSION = 9;
+				MARKETING_VERSION = 0.4.6;
+				CURRENT_PROJECT_VERSION = 10;
 				CODE_SIGN_STYLE = Automatic;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Sources/App/Info.plist;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
@@ -239,11 +308,12 @@
 				PRODUCT_BUNDLE_IDENTIFIER = studio.n3mo.setline;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
-				MARKETING_VERSION = 0.4.5;
-				CURRENT_PROJECT_VERSION = 9;
+				MARKETING_VERSION = 0.4.6;
+				CURRENT_PROJECT_VERSION = 10;
 				CODE_SIGN_STYLE = Automatic;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Sources/App/Info.plist;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
@@ -261,7 +331,8 @@
 				CAF85B0888D78F1F83771A07,
 				CAFD6B725820BD8EFB592E21,
 				E89B30AA1DC30A6AD8C34610,
-			); buildRules = (); dependencies = (); name = Setline; productName = Setline; productReference = 187FEC4D11C58723F745AF29; productType = "com.apple.product-type.application"; };
+				B2C2CA494AAC7E0E85E6B91D,
+			); buildRules = (); dependencies = (25A2C9B69C84013A9A83E116,); name = Setline; productName = Setline; productReference = 187FEC4D11C58723F745AF29; productType = "com.apple.product-type.application"; };
 		8FF5E929C3D9AFDC6E8865D6 /* UIDebug */ = {isa = XCBuildConfiguration; buildSettings = {
 				PRODUCT_BUNDLE_IDENTIFIER = studio.n3mo.setline.ui-tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -296,7 +367,7 @@
 				2E5619795A2CA76BC79B9D6C,
 				5794618DC3A60D299E025299,
 			); buildRules = (); dependencies = (F357A6B167169AE82E4EEF90,); name = SetlineUITests; productName = SetlineUITests; productReference = 31459B27C3FB0C5094629F1C; productType = "com.apple.product-type.bundle.ui-testing"; };
-		985959785319747668373CC6 /* Project */ = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 1600; TargetAttributes = { A42E467D1E2C66C191006EDC = {CreatedOnToolsVersion = 16.0; TestTargetID = 506DAF987BFA8ACBBFC04B99; }; 506DAF987BFA8ACBBFC04B99 = { CreatedOnToolsVersion = 16.0; }; }; }; buildConfigurationList = 29799A85CA0F5EC70D89FD1C; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en,Base,); mainGroup = 44CB005EE2E65D9CC817B0A0; productRefGroup = 4EDC8BFAFC6BD936B849F38C; projectDirPath = ""; projectRoot = ""; targets = (506DAF987BFA8ACBBFC04B99,A42E467D1E2C66C191006EDC,); };
+		985959785319747668373CC6 /* Project */ = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 1600; TargetAttributes = { 5A52A7D05F3B799258EA6CFA = { CreatedOnToolsVersion = 16.0; }; A42E467D1E2C66C191006EDC = {CreatedOnToolsVersion = 16.0; TestTargetID = 506DAF987BFA8ACBBFC04B99; }; 506DAF987BFA8ACBBFC04B99 = { CreatedOnToolsVersion = 16.0; }; }; }; buildConfigurationList = 29799A85CA0F5EC70D89FD1C; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en,Base,); mainGroup = 44CB005EE2E65D9CC817B0A0; productRefGroup = 4EDC8BFAFC6BD936B849F38C; projectDirPath = ""; projectRoot = ""; targets = (506DAF987BFA8ACBBFC04B99,A42E467D1E2C66C191006EDC,5A52A7D05F3B799258EA6CFA,); };
 	};
 	rootObject = 985959785319747668373CC6;
 }

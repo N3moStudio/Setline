@@ -1,5 +1,5 @@
+import ActivityKit
 import SwiftUI
-import UserNotifications
 
 struct Preferences: View {
   @Environment(\.palette) private var palette
@@ -46,27 +46,23 @@ struct Preferences: View {
           NavigationLink {
             AlertPreferences()
           } label: {
-            SettingLabel(
-              "Notifications", "bell", options.restAlert || options.reminders ? "On" : "Off")
-          }
+            SettingLabel("Notifications", "bell")
+          }.accessibilityIdentifier("notifications-settings")
         } header: {
-          heading("Personal")
+          SettingsHeading("Personal")
         }.listRowInsets(EdgeInsets(top: 3, leading: 16, bottom: 3, trailing: 16)).listRowBackground(
           palette.surface)
         Section {
           NavigationLink {
             WorkoutPreferences()
           } label: {
-            SettingLabel(
-              "Workouts", "dumbbell",
-              options.autofillPrevious ? "Autofill on" : "Autofill off")
-          }
+            SettingLabel("Workouts", "dumbbell")
+          }.accessibilityIdentifier("workouts-settings")
           NavigationLink {
             TimerPreferences()
           } label: {
-            SettingLabel(
-              "Timers", "timer", settings.timer && settings.startRest ? "Per exercise" : "Off")
-          }
+            SettingLabel("Timers", "timer")
+          }.accessibilityIdentifier("timers-settings")
           NavigationLink {
             Equipment()
           } label: {
@@ -79,7 +75,7 @@ struct Preferences: View {
               "Units", "ruler", store.unit.rawValue + (options.inches ? " · in" : " · cm"))
           }.accessibilityIdentifier("units-settings")
         } header: {
-          heading("Training")
+          SettingsHeading("Training")
         }.listRowInsets(EdgeInsets(top: 3, leading: 16, bottom: 3, trailing: 16)).listRowBackground(
           palette.surface)
         Section {
@@ -94,7 +90,7 @@ struct Preferences: View {
             SettingLabel("Backup & Restore", "externaldrive")
           }
         } header: {
-          heading("Data")
+          SettingsHeading("Data")
         }.listRowInsets(EdgeInsets(top: 3, leading: 16, bottom: 3, trailing: 16)).listRowBackground(
           palette.surface)
         Section {
@@ -104,7 +100,7 @@ struct Preferences: View {
             SettingLabel("Credits", "info.circle")
           }
         } header: {
-          heading("About")
+          SettingsHeading("About")
         } footer: {
           let version =
             Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
@@ -112,16 +108,12 @@ struct Preferences: View {
             .frame(maxWidth: .infinity).padding(.vertical, 8)
         }.listRowInsets(EdgeInsets(top: 3, leading: 16, bottom: 3, trailing: 16)).listRowBackground(
           palette.surface)
-      }.listSectionSpacing(12).contentMargins(.top, 10, for: .scrollContent).pageSurface()
-        .navigationTitle("Settings").navigationBarTitleDisplayMode(.inline).toolbar {
-          ToolbarItem(placement: .cancellationAction) { Close() }
-        }
-        .navigationDestination(isPresented: $appearance) { AppearanceView() }
-        .sheet(isPresented: $profile) { ProfileEditor() }
+      }.settingsPage("Settings").toolbar {
+        ToolbarItem(placement: .cancellationAction) { Close() }
+      }
+      .navigationDestination(isPresented: $appearance) { AppearanceView() }
+      .sheet(isPresented: $profile) { ProfileEditor() }
     }
-  }
-  private func heading(_ label: String) -> some View {
-    Text(label).font(.headline).textCase(nil).foregroundStyle(palette.text)
   }
   private var arrow: some View {
     Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(
@@ -173,6 +165,26 @@ private struct SettingLabel: View {
   }
 }
 
+struct SettingsHeading: View {
+  @Environment(\.palette) private var palette
+  private let title: String
+  init(_ title: String) { self.title = title }
+  var body: some View {
+    Text(title).font(.headline).textCase(nil).foregroundStyle(palette.text)
+      .padding(.bottom, 8)
+      .accessibilityAddTraits(.isHeader)
+  }
+}
+
+extension View {
+  func settingsPage(_ title: String) -> some View {
+    self.listSectionSpacing(18)
+      .environment(\.defaultMinListRowHeight, 50)
+      .contentMargins(.top, 16, for: .scrollContent)
+      .pageSurface().navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+  }
+}
+
 private struct WorkoutPreferences: View {
   @Environment(\.palette) private var palette
   @Environment(Store.self) private var store
@@ -181,31 +193,26 @@ private struct WorkoutPreferences: View {
     let settings = $store.log.settings
     let options = settings.options
     Form {
-      Section("Calendar") {
+      Section {
+        Toggle(isOn: options.autofillPrevious) {
+          Text("Autofill previous sets")
+          Text("Weight, reps and RPE")
+        }
+        Toggle("Show exercise notes", isOn: settings.showNotes)
+      } header: {
+        SettingsHeading("During workouts")
+      }.listRowBackground(palette.surface)
+      Section {
         Picker("Week starts on", selection: options.firstDay) {
           Text("System").tag(0)
           ForEach(1...7, id: \.self) { day in
             Text(Calendar.current.standaloneWeekdaySymbols[day - 1]).tag(day)
           }
         }
-      }.listRowBackground(palette.surface)
-      Section {
-        Toggle("Autofill previous sets", isOn: options.autofillPrevious)
-      } footer: {
-        Text(
-          "Start with the weight, reps and RPE from each matching set. Turn off to use routine targets or start blank."
-        )
-      }.listRowBackground(palette.surface)
-      Section {
-        Toggle("Show exercise notes", isOn: settings.showNotes)
       } header: {
-        Text("During a workout")
-      } footer: {
-        Text(
-          "Tap Note to add a pinned reminder or a note just for this workout."
-        )
+        SettingsHeading("Calendar")
       }.listRowBackground(palette.surface)
-    }.pageSurface().navigationTitle("Workouts")
+    }.settingsPage("Workouts")
   }
 }
 
@@ -218,29 +225,31 @@ private struct UnitPreferences: View {
     let options = settings.options
     Form {
       Section {
-        Picker("Weight unit", selection: settings.unit) {
-          Text("Pounds").tag(Unit.lb)
-          Text("Kilograms").tag(Unit.kg)
+        LabeledContent("Weight unit") {
+          Picker("Weight unit", selection: settings.unit) {
+            Text("lb").accessibilityLabel("Pounds").tag(Unit.lb)
+            Text("kg").accessibilityLabel("Kilograms").tag(Unit.kg)
+          }.labelsHidden().pickerStyle(.segmented).frame(maxWidth: 126)
         }
-        Picker("Weight picker step", selection: options.weightStep) {
+        Picker("Weight increment", selection: options.weightStep) {
           ForEach([0.25, 0.5, 1, 1.25, 2.5, 5, 10], id: \.self) { step in
             Text(display(step) + " " + store.unit.rawValue).tag(step)
           }
         }
       } header: {
-        Text("Weight")
-      } footer: {
-        Text(
-          "History keeps the unit used to finish each workout. Charts use the selected unit. Tap a set number and choose Adjust Values to use the picker step."
-        )
+        SettingsHeading("Weight")
       }.listRowBackground(palette.surface)
-      Section("Body Measurements") {
-        Picker("Circumference unit", selection: options.inches) {
-          Text("Inches").tag(true)
-          Text("Centimeters").tag(false)
+      Section {
+        LabeledContent("Body measurements") {
+          Picker("Body measurements", selection: options.inches) {
+            Text("in").accessibilityLabel("Inches").tag(true)
+            Text("cm").accessibilityLabel("Centimeters").tag(false)
+          }.labelsHidden().pickerStyle(.segmented).frame(maxWidth: 126)
         }
+      } header: {
+        SettingsHeading("Measurements")
       }.listRowBackground(palette.surface)
-    }.pageSurface().navigationTitle("Units")
+    }.settingsPage("Units")
   }
 }
 
@@ -254,77 +263,56 @@ private struct TimerPreferences: View {
     Form {
       Section {
         Toggle("Show rest timer", isOn: settings.timer)
-        Toggle("Start rest after each set", isOn: settings.startRest)
-        Toggle("Close the timer when rest ends", isOn: settings.autoClose)
+          .onChange(of: store.log.settings.timer) { _, enabled in
+            if !enabled { store.log.restUntil = nil }
+          }
+        if store.log.settings.timer {
+          Toggle("Start after each set", isOn: settings.startRest)
+          Toggle("Hide when finished", isOn: settings.autoClose)
+        }
       } header: {
-        Text("Rest timer")
+        SettingsHeading("Rest timer")
       } footer: {
-        Text(
-          "Tap Rest under an exercise to set its timer. Exercises start with rest off and remember the time you choose."
-        )
+        Text("Tap Rest on an exercise to set its duration.")
       }.listRowBackground(palette.surface)
       Section {
-        Toggle("Stop timed sets when time is up", isOn: options.stopAtTarget)
-        Picker("Time picker step", selection: options.timeStep) {
+        Toggle("Stop at target time", isOn: options.stopAtTarget)
+        Picker("Time increment", selection: options.timeStep) {
           ForEach([1, 5, 10, 15, 30, 60], id: \.self) { seconds in
             Text("\(seconds) sec").tag(seconds)
           }
         }
       } header: {
-        Text("Timed sets")
-      } footer: {
-        Text(
-          "Enter a target in seconds before starting a timer. Leave it blank to count up until you tap Stop."
-        )
+        SettingsHeading("Timed sets")
       }.listRowBackground(palette.surface)
-    }.pageSurface().navigationTitle("Timers")
+    }.settingsPage("Timers")
   }
 }
-enum Alerts {
-  @MainActor static func update(_ alerts: [TrainingReminder]) async {
-    let center = UNUserNotificationCenter.current()
-    let pending = await center.pendingNotificationRequests()
-    guard !Task.isCancelled else { return }
-    let ids = pending.map(\.identifier).filter { $0.hasPrefix("setline.") }
-    center.removePendingNotificationRequests(withIdentifiers: ids)
-    guard !alerts.isEmpty else { return }
-    let status = await center.notificationSettings()
-    guard [.authorized, .provisional, .ephemeral].contains(status.authorizationStatus) else {
-      return
-    }
-    let future = alerts.filter { $0.fire > .now }.sorted { $0.fire < $1.fire }
-    for reminder in future.prefix(60) {
-      guard !Task.isCancelled else { return }
-      let content = UNMutableNotificationContent()
-      content.title = reminder.rest ? "Rest complete" : "Scheduled workout"
-      content.body = reminder.rest ? "Ready for your next set?" : "Open Setline for your workout."
-      content.sound = .default
-      let trigger = UNTimeIntervalNotificationTrigger(
-        timeInterval: max(1, reminder.fire.timeIntervalSinceNow), repeats: false)
-      try? await center.add(
-        UNNotificationRequest(
-          identifier: "setline." + reminder.id, content: content, trigger: trigger))
-    }
-  }
-}
+
 private struct AlertPreferences: View {
   @Environment(\.palette) private var palette
+  @Environment(\.scenePhase) private var phase
   @Environment(Store.self) var store
+  @AppStorage("setline.liveActivities") private var live = true
+  @State private var liveAllowed = ActivityAuthorizationInfo().areActivitiesEnabled
+  @State private var authorized: Bool?
+  @State private var requesting = false
   @State private var denied = false
+
   private func permission(_ key: WritableKeyPath<TrainingOptions, Bool>) -> Binding<Bool> {
     Binding(
-      get: { store.log.settings.options[keyPath: key] },
+      get: { authorized != false && store.log.settings.options[keyPath: key] },
       set: { enabled in
         if !enabled {
           store.log.settings.options[keyPath: key] = false
           return
         }
+        requesting = true
         Task { @MainActor in
-          let ok =
-            (try? await UNUserNotificationCenter.current().requestAuthorization(options: [
-              .alert, .sound,
-            ])) == true
+          let ok = await Alerts.requestPermission()
+          authorized = ok
           store.log.settings.options[keyPath: key] = ok
+          requesting = false
           denied = !ok
         }
       })
@@ -333,30 +321,49 @@ private struct AlertPreferences: View {
     @Bindable var store = store
     Form {
       Section {
-        Toggle("Rest alerts", isOn: permission(\.restAlert))
+        Toggle("Rest alerts", isOn: permission(\.restAlert)).disabled(requesting)
+          .accessibilityIdentifier("rest-alerts")
+        Toggle(isOn: $live) {
+          Text("Live Activities")
+          Text("Show timers on the Lock Screen")
+        }.accessibilityIdentifier("live-activities")
       } header: {
-        Text("During a workout")
+        SettingsHeading("During workouts")
       } footer: {
-        Text("Get a notification when your rest ends while Setline is in the background.")
+        if live && !liveAllowed {
+          Text("Allow Live Activities in iPhone Settings.")
+
+        }
       }.listRowBackground(palette.surface)
       Section {
-        Toggle("Scheduled workout reminders", isOn: permission(\.reminders))
-        Picker("Remind me", selection: $store.log.settings.options.minutesBefore) {
-          Text("At start").tag(0)
-          ForEach([5, 10, 15, 30, 60], id: \.self) { n in Text("\(n) min before").tag(n) }
+        Toggle("Workout reminders", isOn: permission(\.reminders)).disabled(requesting)
+        if store.log.settings.options.reminders && authorized != false {
+          Picker("Remind me", selection: $store.log.settings.options.minutesBefore) {
+            Text("At start").tag(0)
+            ForEach([5, 10, 15, 30, 60], id: \.self) { n in Text("\(n) min before").tag(n) }
+          }
         }
       } header: {
-        Text("Calendar")
+        SettingsHeading("Calendar")
       }.listRowBackground(palette.surface)
       if let url = URL(string: UIApplication.openSettingsURLString) {
-        Link("Open iPhone Settings", destination: url)
+        Link("Open iPhone Settings", destination: url).listRowBackground(palette.surface)
       }
-    }.pageSurface().navigationTitle("Notifications")
+    }.settingsPage("Notifications")
+      .task(id: phase) {
+        guard phase == .active else { return }
+        liveAllowed = ActivityAuthorizationInfo().areActivitiesEnabled
+        authorized = await Alerts.isAuthorized()
+      }
       .alert("Notifications are off", isPresented: $denied) {
-        Button("OK") {}
+        Button("Open Settings") {
+          if let url = URL(string: UIApplication.openSettingsURLString) {
+            UIApplication.shared.open(url)
+          }
+        }
+        Button("Cancel", role: .cancel) {}
       } message: {
-        Text(
-          "Allow notifications for Setline in iPhone Settings, then turn this reminder on again.")
+        Text("Allow notifications for Setline, then turn this alert on.")
       }
   }
 }

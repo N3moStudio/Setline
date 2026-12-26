@@ -1,7 +1,9 @@
 import SwiftUI
+import UserNotifications
 
 @main
 struct SetlineApp: App {
+  @UIApplicationDelegateAdaptor(Alerts.self) private var alerts
   @State private var store = Store()
   private var defaults: UserDefaults {
     #if DEBUG
@@ -15,7 +17,107 @@ struct SetlineApp: App {
   }
   var body: some Scene {
     WindowGroup {
-      AppearanceHost().environment(store).defaultAppStorage(defaults)
+      AppearanceHost().environment(store).environmentObject(alerts).defaultAppStorage(defaults)
+    }
+  }
+}
+
+@MainActor
+final class Alerts: NSObject, UIApplicationDelegate, ObservableObject,
+  UNUserNotificationCenterDelegate
+{
+  @Published var requestedWorkout: UUID?
+  private var pendingUpdate: Task<Void, Never>?
+
+  func application(
+    _ application: UIApplication,
+    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+  ) -> Bool {
+    UNUserNotificationCenter.current().delegate = self
+    return true
+  }
+
+  nonisolated func userNotificationCenter(
+    _ center: UNUserNotificationCenter, willPresent notification: UNNotification
+  ) async -> UNNotificationPresentationOptions {
+    notification.request.identifier.hasPrefix("setline.") ? [.banner, .sound] : []
+  }
+
+  nonisolated func userNotificationCenter(
+    _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
+  ) async {
+    let request = response.notification.request
+    guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+      request.identifier == "setline.rest",
+      let raw = request.content.userInfo["workoutID"] as? String, let id = UUID(uuidString: raw)
+    else { return }
+    await MainActor.run { self.requestedWorkout = id }
+  }
+
+  static func requestPermission() async -> Bool {
+    (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]))
+      == true
+  }
+
+  static func isAuthorized() async -> Bool {
+    let status = await UNUserNotificationCenter.current().notificationSettings()
+    return [.authorized, .provisional, .ephemeral].contains(status.authorizationStatus)
+  }
+
+  // Wait for any in-flight add() before reading pending requests. A rapid
+  // sequence of +15s, Skip, or Finish must leave only the last choice active.
+  func refresh(_ reminders: [TrainingReminder]) {
+    #if DEBUG
+      let environment = ProcessInfo.processInfo.environment
+      if environment["SETLINE_TEST_JOURNAL"] != nil
+        || environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
+      {
+        return
+      }
+    #endif
+    let previous = pendingUpdate
+    previous?.cancel()
+    pendingUpdate = Task {
+      await previous?.value
+      guard !Task.isCancelled else { return }
+      await Self.update(reminders)
+    }
+  }
+
+  private static func update(_ reminders: [TrainingReminder]) async {
+    let center = UNUserNotificationCenter.current()
+    let authorized = reminders.isEmpty ? false : await isAuthorized()
+    let requests = await center.pendingNotificationRequests()
+    guard !Task.isCancelled else { return }
+    let pending = Dictionary(
+      uniqueKeysWithValues: requests.filter { $0.identifier.hasPrefix("setline.") }
+        .map { ($0.identifier, $0.content.userInfo) })
+    let upcoming = authorized ? TrainingReminder.upcoming(reminders, after: .now) : []
+    let obsolete = Set(pending.keys).subtracting(upcoming.map { "setline." + $0.id })
+    if !obsolete.isEmpty {
+      center.removePendingNotificationRequests(withIdentifiers: Array(obsolete))
+    }
+    for reminder in upcoming {
+      guard !Task.isCancelled else { return }
+      let identifier = "setline." + reminder.id
+      let fire = reminder.fire.timeIntervalSince1970
+      if let existing = pending[identifier],
+        existing["fire"] as? Double == fire,
+        existing["workoutID"] as? String == reminder.workoutID?.uuidString
+      {
+        continue
+      }
+      let content = UNMutableNotificationContent()
+      content.title = reminder.rest ? "Rest complete" : "Scheduled workout"
+      content.body = reminder.rest ? "Ready for your next set?" : "Open Setline for your workout."
+      content.sound = .default
+      content.userInfo = ["fire": fire]
+      if let id = reminder.workoutID { content.userInfo["workoutID"] = id.uuidString }
+      let interval = reminder.fire.timeIntervalSinceNow
+      guard interval > 0 else { continue }
+      let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
+      try? await center.add(
+        UNNotificationRequest(identifier: identifier, content: content, trigger: trigger))
     }
   }
 }
@@ -24,6 +126,8 @@ enum AppTab { case home, routines, profile }
 struct Root: View {
   @Environment(\.palette) private var palette
   @Environment(Store.self) var store
+  @EnvironmentObject private var alerts: Alerts
+  @Environment(\.scenePhase) private var phase
   @Environment(\.accessibilityReduceMotion) var reduceMotion
   @State private var tab = AppTab.home
   @State private var resume = false
@@ -60,7 +164,23 @@ struct Root: View {
     )
     .sheet(isPresented: $resume) { WorkoutSheet() }
     .discardWorkoutAlert(isPresented: $discard)
-    .task(id: store.log.alerts) { await Alerts.update(store.log.alerts) }
+    .onChange(of: store.log.alerts, initial: true) { _, reminders in
+      alerts.refresh(reminders)
+    }
+    .onChange(of: phase) { _, phase in
+      if phase == .active { alerts.refresh(store.log.alerts) }
+    }
+    .onChange(of: alerts.requestedWorkout, initial: true) { _, id in
+      guard let id else { return }
+      alerts.requestedWorkout = nil
+      openWorkout(id)
+    }
+    .onOpenURL { url in
+      guard url.scheme == "setline", url.host == "workout",
+        let id = UUID(uuidString: url.lastPathComponent)
+      else { return }
+      openWorkout(id)
+    }
     .alert(
       "Setline",
       isPresented: Binding(get: { store.message != nil }, set: { if !$0 { store.message = nil } })
@@ -69,6 +189,15 @@ struct Root: View {
     } message: {
       Text(store.message ?? "")
     }
+  }
+  private func openWorkout(_ id: UUID) {
+    guard store.log.current?.id == id, !resume else { return }
+    // Another tab may already be showing this workout or an editor.
+    let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    guard
+      !windows.contains(where: { $0.keyWindow?.rootViewController?.presentedViewController != nil })
+    else { return }
+    resume = true
   }
   private func legacy(_ tabs: some View) -> some View {
     tabs.overlay(alignment: .bottom) {
@@ -296,4 +425,6 @@ struct Close: View {
 func display(_ v: Double) -> String { v.formatted(.number.precision(.fractionLength(0...2))) }
 func setCountLabel(_ count: Int) -> String { count == 1 ? "1 set" : "\(count) sets" }
 func clock(_ s: Int) -> String { String(format: "%d:%02d", s / 60, s % 60) }
-#Preview { Root().environment(Store(preview: true)).preferredColorScheme(.dark) }
+#Preview {
+  Root().environment(Store(preview: true)).environmentObject(Alerts()).preferredColorScheme(.dark)
+}

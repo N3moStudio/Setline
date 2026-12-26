@@ -10,11 +10,9 @@ struct Equipment: View {
     let options = $store.log.settings.options
     Form {
       Section {
-        Toggle("Show plate chips", isOn: options.showPlates)
-      } footer: {
-        Text(
-          "See the plates for each side below your next barbell set. The calculator is also available in the exercise menu during a workout."
-        )
+        Toggle("Show plates per side", isOn: options.showPlates)
+      } header: {
+        SettingsHeading("During workouts")
       }.listRowBackground(palette.surface)
       Section {
         ForEach([Gym.standard(settings.unit)] + settings.options.gyms) { gym in
@@ -50,16 +48,14 @@ struct Equipment: View {
           editing = gym
         }.frame(maxWidth: .infinity)
       } header: {
-        Text("Gyms")
-      } footer: {
-        Text("Tap a gym to use its plates and bar. The default gym follows your weight unit.")
+        SettingsHeading("Gyms")
       }.listRowBackground(palette.surface)
       NavigationLink {
         PlateCalculator()
       } label: {
         Label("Plate Calculator", systemImage: "dumbbell.fill")
-      }
-    }.pageSurface().navigationTitle("Equipment")
+      }.listRowBackground(palette.surface)
+    }.settingsPage("Equipment")
       .sheet(item: $editing) { gym in EditGym(gym: gym) }
   }
 }
@@ -159,7 +155,7 @@ struct PlateCalculator: View {
       } header: {
         Text(gym.name)
       } footer: {
-        Text("Uses matching plates on both sides and assumes enough pairs of each available size.")
+        Text("Uses matching pairs of plates.")
       }.listRowBackground(palette.surface)
       Section("Plates per side") {
         if let result {

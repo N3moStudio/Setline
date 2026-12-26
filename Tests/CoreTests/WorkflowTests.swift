@@ -15,6 +15,55 @@ final class WorkflowTests: XCTestCase {
       return try JSONDecoder().decode([Exercise].self, from: Data(contentsOf: url))
     }
   }
+  func testRoutineOnlyTransferFiltersHistoryAndUnselectedExercises() throws {
+    let library = try catalog
+    let examples = Routine.examples(library)
+    var upper = try XCTUnwrap(examples.first)
+    upper.instructions = "Keep two reps in reserve."
+    let other = try XCTUnwrap(examples.last)
+    let first = try XCTUnwrap(upper.blocks.first?.exercise)
+    let completed = Session(
+      start: now, end: now.addingTimeInterval(60),
+      blocks: [Block(exercise: row, sets: [Entry(reps: 8, done: true)])], note: "Private")
+    var book = Journal(history: [completed], savedRoutines: [upper, other])
+    book.notes[row.id] = "Not in this routine"
+    book.notes[first.id] = "Pause"
+    book.setRest(120, for: first)
+    let pack = SetlinePack.export(
+      book, exercises: [row], routines: book.routines, workouts: book.history, includeNotes: true)
+    let received = try SetlinePack.read(pack.encoded(), library: library)
+    let selected = received.routineSubset(into: Journal(), excluding: [other.id])
+    XCTAssertEqual(selected.routines.map(\.id), [upper.id])
+    XCTAssertEqual(selected.routines.first?.instructions, upper.instructions)
+    XCTAssertEqual(Set(selected.exercises.map(\.id)), Set(upper.blocks.map(\.exercise.id)))
+    XCTAssertEqual(Array(selected.cues.keys), [first.id])
+    XCTAssertTrue(selected.workouts.isEmpty)
+    let plan = try ImportPlan(selected, into: Journal(), catalog: library)
+    let imported = plan.applying(to: Journal())
+    XCTAssertTrue(imported.history.isEmpty)
+    XCTAssertEqual(imported.routines.map(\.setCount), [upper.setCount])
+    XCTAssertEqual(imported.rest(for: first), 120)
+    XCTAssertNil(imported.overrides[row.id])
+    XCTAssertTrue(selected.routineSubset(into: imported).routines.isEmpty)
+    let none = received.routineSubset(into: imported, excluding: [other.id])
+    XCTAssertTrue(none.exercises.isEmpty && none.cues.isEmpty && none.routines.isEmpty)
+  }
+
+  func testRoutineExportDefaultPrivacyAndDuplicateName() throws {
+    let plan = Routine(name: "Pull A", blocks: [Block(exercise: row)], instructions: "Private")
+    var book = Journal(savedRoutines: [plan])
+    book.notes[row.id] = "Private"
+    let pack = SetlinePack.export(book, routines: [plan])
+    let received = try SetlinePack.read(pack.encoded(), library: [])
+    XCTAssertTrue(received.cues.isEmpty)
+    XCTAssertNil(received.routines.first?.instructions)
+    var existing = plan
+    existing.id = UUID()
+    existing.name = "PULL-A"
+    let filtered = received.routineSubset(into: Journal(savedRoutines: [existing]))
+    XCTAssertTrue(filtered.routines.isEmpty && filtered.exercises.isEmpty)
+  }
+
   func testExampleMigrationAndFreshStart() throws {
     let library = try catalog
     var log = Journal()

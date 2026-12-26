@@ -32,7 +32,17 @@ struct RoutineHome: View {
             action("Explore Routines", "magnifyingglass")
           }.accessibilityIdentifier("explore-routines")
         }.buttonStyle(.plain)
-        Text("My Routines").font(.headline).padding(.top, 8)
+        ViewThatFits(in: .horizontal) {
+          HStack {
+            Text("My Routines").font(.headline).fixedSize()
+            Spacer(minLength: 12)
+            transfers.fixedSize()
+          }
+          VStack(alignment: .leading, spacing: 2) {
+            Text("My Routines").font(.headline)
+            transfers
+          }
+        }
         if store.log.routines.isEmpty {
           ContentUnavailableView(
             "No Routines Yet", systemImage: "list.clipboard",
@@ -40,25 +50,16 @@ struct RoutineHome: View {
         }
         ForEach(store.log.routines) { r in
           VStack(alignment: .leading, spacing: 12) {
-            HStack {
-              Button {
-                editor = r
-              } label: {
-                SectionLink(label: r.name)
-              }.buttonStyle(.plain)
-              Spacer()
-              Menu("Routine options", systemImage: "ellipsis.circle") {
-                Button("Edit", systemImage: "pencil") { editor = r }
-                Button("Duplicate", systemImage: "plus.square.on.square") {
-                  var copy = r
-                  copy.id = UUID()
-                  copy.name += " Copy"
-                  editor = copy
-                }
-                Button("Export", systemImage: "square.and.arrow.up") { sharing = r }
-                Button("Delete", systemImage: "trash", role: .destructive) { removing = r }
-              }.labelStyle(.iconOnly).accessibilityIdentifier("options-" + r.name)
-            }
+            Button {
+              editor = r
+            } label: {
+              SectionLink(label: r.name)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .multilineTextAlignment(.leading).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+              .accessibilityIdentifier("edit-routine-" + r.name)
+              .accessibilityHint("Tap to edit. Touch and hold for more actions.")
+              .accessibilityActions { routineActions(r) }
             RoutineSummary(routine: r)
             ViewThatFits(in: .horizontal) {
               HStack {
@@ -72,16 +73,12 @@ struct RoutineHome: View {
               }
             }
           }.card()
+            .contentShape(.interaction, cardShape)
+            .contentShape(.contextMenuPreview, cardShape)
+            .contextMenu { routineActions(r) }
         }
       }.padding().padding(.bottom, 68)
     }.pageSurface().navigationTitle("Routines")
-      .toolbar {
-        NavigationLink {
-          TransferView()
-        } label: {
-          Label("Import & Export", systemImage: "arrow.up.arrow.down")
-        }
-      }
       .sheet(isPresented: $workout) { WorkoutSheet() }
       .sheet(item: $editor) { RoutineEditor(draft: $0) }
       .sheet(item: $sharing) { r in
@@ -103,6 +100,28 @@ struct RoutineHome: View {
       } message: { _ in
         Text("Completed workouts will stay in your history.")
       }
+  }
+  private var cardShape: RoundedRectangle {
+    RoundedRectangle(cornerRadius: palette.cornerRadius, style: .continuous)
+  }
+  private var transfers: some View {
+    NavigationLink {
+      TransferView(routinesOnly: true)
+    } label: {
+      Text("Import & Export").font(.subheadline.weight(.medium))
+        .frame(minHeight: 44).contentShape(Rectangle())
+    }.accessibilityIdentifier("routine-transfer")
+  }
+  @ViewBuilder private func routineActions(_ routine: Routine) -> some View {
+    Button("Edit", systemImage: "pencil") { editor = routine }
+    Button("Duplicate", systemImage: "plus.square.on.square") {
+      var copy = routine
+      copy.id = UUID()
+      copy.name += " Copy"
+      editor = copy
+    }
+    Button("Export", systemImage: "square.and.arrow.up") { sharing = routine }
+    Button("Delete", systemImage: "trash", role: .destructive) { removing = routine }
   }
   private func counts(_ routine: Routine) -> some View {
     Text(routine.countSummary).font(.footnote).foregroundStyle(palette.muted)
@@ -313,7 +332,7 @@ struct RoutineEditor: View {
 }
 
 extension Routine {
-  fileprivate var countSummary: String {
+  var countSummary: String {
     let exercises = blocks.count == 1 ? "1 exercise" : "\(blocks.count) exercises"
     return exercises + " · " + setCountLabel(setCount)
   }

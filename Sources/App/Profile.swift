@@ -33,15 +33,17 @@ struct ProfileEditor: View {
   @State private var unit = Unit.lb
   @State private var issue = ""
   @State private var loading = false
+  @State private var requestingPermission = false
   @State private var ready = false
   private enum Step: CaseIterable, Sendable {
-    case name, photo, unit, appearance
+    case name, photo, unit, appearance, notifications
     var title: String {
       switch self {
       case .name: "What should we call you?"
       case .photo: "Add a profile photo"
       case .unit: "How do you log weight?"
       case .appearance: "Choose your colors"
+      case .notifications: "Workout alerts"
       }
     }
   }
@@ -53,8 +55,9 @@ struct ProfileEditor: View {
       if onboarding {
         N3moPagePush(
           steps: Step.allCases, current: $step, theme: palette, title: { $0.title },
-          actionTitle: step == .appearance ? "Start using Setline" : "Continue",
-          canAdvance: !loading, beforeMove: { focused = false }, onFinish: save
+          actionTitle: step == .notifications ? "Enable Notifications" : "Continue",
+          canAdvance: !loading && !requestingPermission, beforeMove: { focused = false },
+          onFinish: enableNotifications
         ) { page, active in
           switch page {
           case .name:
@@ -78,12 +81,29 @@ struct ProfileEditor: View {
               weightChoice(.kg, "Kilograms (kg)")
             }.background(palette.surface, in: RoundedRectangle(cornerRadius: 20))
           case .appearance:
-            Text("Preview a theme here. You can change colors and interface size in Settings.")
+            Text("Tap a theme to try it.")
               .foregroundStyle(palette.muted)
             VStack(spacing: 10) { ThemeChoices() }.card()
+          case .notifications:
+            VStack(alignment: .leading, spacing: 18) {
+              alertRow(
+                "bell", "Rest alerts",
+                "Get notified when your rest timer ends, even with your phone locked.")
+              Divider()
+              alertRow(
+                "timer", "Live Activities",
+                "Your workout appears on the Lock Screen automatically when iOS allows it.")
+            }.card()
+            Button {
+              save(restAlerts: false)
+            } label: {
+              Text("Not Now").font(.headline)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityIdentifier("setup-skip-notifications")
           }
           if active && !issue.isEmpty { Text(issue).foregroundStyle(.orange) }
-        }
+        }.disabled(requestingPermission)
       } else {
         NavigationStack {
           ScrollView {
@@ -91,8 +111,12 @@ struct ProfileEditor: View {
               photoButton
               nameField
               if !issue.isEmpty { Text(issue).foregroundStyle(.orange) }
-              Button(action: save) { Text("Save Changes").frame(maxWidth: .infinity).blueButton() }
-                .disabled(loading).accessibilityIdentifier("save-profile")
+              Button {
+                save()
+              } label: {
+                Text("Save Changes").frame(maxWidth: .infinity).blueButton()
+              }
+              .disabled(loading).accessibilityIdentifier("save-profile")
             }.padding(24)
           }.pageSurface().navigationTitle("Edit Profile").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Close() } }
@@ -182,11 +206,34 @@ struct ProfileEditor: View {
         Rectangle())
     }.buttonStyle(.plain).accessibilityAddTraits(unit == value ? .isSelected : [])
   }
-  private func save() {
+  private func alertRow(_ icon: String, _ title: String, _ subtitle: String) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: 12) {
+      Image(systemName: icon).font(.title3).foregroundStyle(palette.accent)
+        .frame(width: 26).accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 6) {
+        Text(title).font(.headline)
+        Text(subtitle).foregroundStyle(palette.muted)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+    }.accessibilityElement(children: .combine)
+  }
+  private func enableNotifications() {
+    guard !requestingPermission else { return }
+    requestingPermission = true
+    Task { @MainActor in
+      let allowed = await Alerts.requestPermission()
+      requestingPermission = false
+      save(restAlerts: allowed)
+    }
+  }
+  private func save(restAlerts: Bool = false) {
     do {
       var next = store.log
       next.profileName = name.nonBlank ?? ""
-      if onboarding { next.settings.unit = unit }
+      if onboarding {
+        next.settings.unit = unit
+        next.settings.options.restAlert = restAlerts
+      }
       try store.saveProfile(next, photo: avatar, changed: photoChanged)
       if !onboarding { dismiss() }
     } catch { issue = error.localizedDescription }

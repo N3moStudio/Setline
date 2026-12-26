@@ -30,10 +30,10 @@ struct BackupScreen: View {
         LabeledContent("Workouts", value: String(store.log.history.count))
         LabeledContent("Measurements", value: String(store.log.measurements.count))
       } header: {
-        Text("On this iPhone")
+        SettingsHeading("On this iPhone")
       } footer: {
         Text(
-          "Save your journal to Files or iCloud Drive. It includes your measurements, workouts, exercise edits, notes and settings. Choose a private location. The JSON file is readable by anyone who can open it."
+          "Backups contain readable personal data. Save them privately."
         )
       }.listRowBackground(palette.surface)
       Section {
@@ -41,12 +41,11 @@ struct BackupScreen: View {
         Button("Restore from Files") { importing = true }
       } footer: {
         Text(
-          "Restoring a Setline backup replaces your journal, including any workout in progress. Photos stay on this device and are excluded from backups."
+          "Restoring replaces your journal and any active workout. Photos stay on this iPhone."
         )
       }.listRowBackground(palette.surface)
       if !message.isEmpty { Text(message).foregroundStyle(palette.muted) }
-    }.pageSurface()
-      .navigationTitle("Backup and Restore")
+    }.settingsPage("Backup & Restore")
       .fileExporter(
         isPresented: $exporting, document: BackupDocument(log: store.log),
         contentType: .json, defaultFilename: "Setline Backup.json"

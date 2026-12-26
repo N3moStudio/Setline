@@ -63,7 +63,7 @@ struct AppearanceHost: View {
     let theme = N3moTheme(rawValue: style)
     let preferred = display.scheme(for: theme)
     let palette = SetlinePalette(style: theme, scheme: preferred ?? system)
-    Root().modifier(N3moPresentation(scale: size))
+    Root().workoutLiveActivity().modifier(N3moPresentation(scale: size))
       .environment(\.palette, palette)
       .tint(palette.accent)
       .environment(\.colorScheme, palette.scheme)
@@ -105,147 +105,68 @@ private struct WindowMode: UIViewRepresentable {
 
 struct AppearanceView: View {
   @Environment(\.palette) private var palette
+  @Environment(\.dynamicTypeSize) private var type
+  @AppStorage("setline.theme") private var selected = "setline"
   @AppStorage("setline.interfaceSize") private var size = N3moSize.defaultSize
   @AppStorage("setline.display") private var display = DisplayChoice.suggested
-  @State private var themes = false
+
   var body: some View {
     Form {
       Section {
-        AppearancePreview { themes = true }.listRowInsets(EdgeInsets())
-          .listRowBackground(Color.clear).listRowSeparator(.hidden)
+        let columns =
+          type >= .xxLarge
+          ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 142), spacing: 10)]
+        LazyVGrid(columns: columns, spacing: 10) {
+          themeButton(nil)
+          ForEach(N3moTheme.allCases) { themeButton($0) }
+        }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden)
+      } header: {
+        SettingsHeading("Theme")
       }
       Section {
         Picker("Mode", selection: $display) {
           ForEach(DisplayChoice.allCases, id: \.self) { Text($0.rawValue).tag($0) }
         }.accessibilityIdentifier("display-mode")
       } header: {
-        Text("Display").font(.headline).textCase(nil)
-      }
-      .listRowBackground(palette.surface)
-      N3moSizeSection(scale: $size, surface: palette.surface, symbolColor: palette.secondary).tint(
-        palette.accent)
-    }.pageSurface().navigationTitle("Appearance").navigationBarTitleDisplayMode(.inline)
-      .navigationDestination(isPresented: $themes) { ThemePicker() }
+        SettingsHeading("Display")
+      }.listRowBackground(palette.surface)
+      N3moSizeSection(scale: $size, surface: palette.surface, symbolColor: palette.secondary)
+        .tint(palette.accent)
+    }.settingsPage("Appearance")
   }
-}
 
-// Adapted from Elsepin's layout preview and theme picker, with a training chart.
-private struct AppearancePreview: View {
-  @Environment(\.palette) private var palette
-  @Environment(\.n3moSize) private var scale
-  @Environment(\.dynamicTypeSize) private var type
-  let open: () -> Void
-  var body: some View {
-    let name = palette.style?.title ?? "Setline"
-    let shape = RoundedRectangle(cornerRadius: palette.cornerRadius, style: .continuous)
-    VStack(alignment: .leading, spacing: 0) {
-      Button(action: open) {
-        Label("Theme · " + name, systemImage: "swatchpalette")
-          .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
-          .padding(.horizontal, 16).padding(.vertical, 8).frame(minHeight: 44)
-          .background(Color.black.opacity(0.66), in: Capsule())
-          .padding(.horizontal, 12).padding(.vertical, 14)
-          .frame(maxWidth: .infinity, minHeight: type.isAccessibilitySize ? 82 : 112)
-          .background { TrainingPrint(sample: palette) }
-          .contentShape(Rectangle())
-      }.buttonStyle(.plain).accessibilityLabel("Theme").accessibilityValue(name)
-        .accessibilityIdentifier("appearance.themes")
-      HStack(spacing: 12) {
-        VStack(alignment: .leading, spacing: 4 + scale.extraTextSpacing) {
-          Text("Upper Day").font(.headline)
-          Text("6 exercises · 16 sets").font(.subheadline).foregroundStyle(palette.muted)
-        }.fixedSize(horizontal: false, vertical: true)
-        Spacer(minLength: 0)
-        if !type.isAccessibilitySize {
-          Image(systemName: "dumbbell.fill").font(.title3.weight(.medium)).foregroundStyle(
-            palette.accent
-          )
-          .accessibilityHidden(true)
-        }
-      }.padding(.horizontal, 16)
-        .padding(
-          .vertical, scale.metric(regular: 12, compact: 8, accessibility: type.isAccessibilitySize))
-    }.background(palette.surface).clipShape(shape)
-      .overlay { shape.strokeBorder(palette.text.opacity(0.10)).allowsHitTesting(false) }
-      .accessibilityElement(children: .contain).accessibilityLabel("Layout preview")
-  }
-}
-
-private struct TrainingPrint: View {
-  let sample: SetlinePalette
-  var body: some View {
-    Canvas { context, size in
-      let values: [CGFloat] = [
-        0.28, 0.46, 0.39, 0.54, 0.51, 0.63, 0.53, 0.68, 0.62, 0.74, 0.70, 0.86,
-      ]
-      let slot = size.width / CGFloat(values.count)
-      let width = slot * 0.65
-      let base = size.height * 0.92
-      var line = Path()
-      for (i, value) in values.enumerated() {
-        let h = value * size.height * 0.9
-        let x = (CGFloat(i) + 0.5) * slot
-        let rect = CGRect(x: x - width / 2, y: base - h, width: width, height: h)
-        context.fill(
-          Path(roundedRect: rect, cornerRadius: width / 4),
-          with: .color(sample.secondary.opacity(0.23)))
-        let point = CGPoint(x: x, y: base - h)
-        if i == 0 { line.move(to: point) } else { line.addLine(to: point) }
-      }
-      context.stroke(
-        line, with: .color(sample.canvas),
-        style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
-      context.stroke(
-        line, with: .color(sample.accent),
-        style: StrokeStyle(lineWidth: 2.6, lineCap: .round, lineJoin: .round))
-    }.background(sample.canvas).accessibilityHidden(true)
-  }
-}
-private struct ThemePicker: View {
-  @Environment(\.palette) private var palette
-  @Environment(\.dynamicTypeSize) private var type
-  @AppStorage("setline.theme") private var selected = "setline"
-  @AppStorage("setline.display") private var display = DisplayChoice.suggested
-  var body: some View {
-    ScrollView {
-      let columns =
-        type >= .xxxLarge
-        ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 138), spacing: 12)]
-      LazyVGrid(columns: columns, spacing: 12) {
-        choice(nil)
-        ForEach(N3moTheme.allCases) { choice($0) }
-      }.padding(16)
-    }.pageSurface().navigationTitle("Themes").navigationBarTitleDisplayMode(.inline)
-  }
-  private func choice(_ theme: N3moTheme?) -> some View {
+  private func themeButton(_ theme: N3moTheme?) -> some View {
     let key = theme?.rawValue ?? "setline"
+    let name = theme?.title ?? "Setline"
     let active = selected == key
-    let sample = SetlinePalette(style: theme, scheme: display.scheme(for: theme) ?? palette.scheme)
-    let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+    let sample = SetlinePalette(style: theme)
+    let shape = RoundedRectangle(cornerRadius: min(16, palette.cornerRadius), style: .continuous)
     return Button {
       selected = key
     } label: {
-      VStack(alignment: .leading, spacing: 0) {
-        TrainingPrint(sample: sample).frame(height: 60)
-        VStack(alignment: .leading, spacing: 3) {
-          HStack(spacing: 4) {
-            Text(theme?.title ?? "Setline").font(.headline).foregroundStyle(sample.text)
-            if active {
-              Image(systemName: "checkmark.circle.fill").font(.footnote.bold())
-                .foregroundStyle(sample.accent).accessibilityHidden(true)
-            }
-          }
-          Text(theme?.detail ?? "Sky blue & black").font(.footnote).foregroundStyle(sample.muted)
-        }.fixedSize(horizontal: false, vertical: true).padding(12)
-      }.multilineTextAlignment(.leading).frame(
-        maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading
-      )
-      .background(sample.surface).clipShape(shape)
-      .overlay {
-        shape.strokeBorder(sample.accent.opacity(active ? 1 : 0.16), lineWidth: active ? 2 : 1)
-      }
-      .contentShape(shape)
-    }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
+      HStack(spacing: 9) {
+        LinearGradient(
+          stops: [
+            .init(color: sample.color(.accent, in: .dark), location: 0.5),
+            .init(color: sample.color(.accent, in: .light), location: 0.5),
+          ], startPoint: .topLeading, endPoint: .bottomTrailing
+        )
+        .frame(width: 28, height: 28).clipShape(Circle())
+        .overlay(Circle().strokeBorder(.primary.opacity(0.15), lineWidth: 1))
+        Text(name).font(.subheadline.weight(.medium)).foregroundStyle(palette.text)
+          .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+        Spacer(minLength: 0)
+        if active {
+          Image(systemName: "checkmark.circle.fill").foregroundStyle(palette.accent)
+        }
+      }.padding(.horizontal, 12).padding(.vertical, 9)
+        .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+        .background(palette.surface, in: shape)
+        .overlay { if active { shape.strokeBorder(palette.accent, lineWidth: 1.5) } }
+        .contentShape(shape)
+    }.buttonStyle(.plain).accessibilityLabel(name)
+      .accessibilityValue(theme?.detail ?? "Sky blue and black")
+      .accessibilityAddTraits(active ? .isSelected : [])
       .accessibilityIdentifier("appearance.theme." + key)
   }
 }

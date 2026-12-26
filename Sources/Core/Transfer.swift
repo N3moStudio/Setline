@@ -44,6 +44,27 @@ struct SetlinePack: Codable, Equatable {
     return pack
   }
 
+  /// Keep a routine transfer independent of workout history and unrelated library data.
+  func routineSubset(into journal: Journal, excluding: Set<UUID> = []) -> Self {
+    var ids = Set(journal.routines.map(\.id))
+    var names = Set(journal.routines.map { $0.name.matchKey })
+    let chosen = routines.filter { routine in
+      guard !excluding.contains(routine.id), !ids.contains(routine.id),
+        !names.contains(routine.name.matchKey)
+      else { return false }
+      ids.insert(routine.id)
+      names.insert(routine.name.matchKey)
+      return true
+    }
+    let needed = Set(chosen.flatMap { $0.blocks.map(\.exercise.id) })
+    var subset = self
+    subset.routines = chosen
+    subset.workouts = []
+    subset.exercises = exercises.filter { needed.contains($0.id) }
+    subset.cues = cues.filter { needed.contains($0.key) }
+    return subset
+  }
+
   func encoded() throws -> Data {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]

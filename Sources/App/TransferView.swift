@@ -30,6 +30,9 @@ struct TransferView: View {
   @Environment(Store.self) var store
   var singleRoutine: Routine?
   var singleExercise: Exercise?
+  var routinesOnly = false
+  @State private var excludedRoutines = Set<UUID>()
+  @State private var skippedRoutines = 0
   @State private var scope = ExportScope.all
   @State private var includeNotes = false
   @State private var importing = false
@@ -47,9 +50,16 @@ struct TransferView: View {
   @State private var type = UTType.json
   @State private var report = false
   private var single: Bool { singleRoutine != nil || singleExercise != nil }
+  private var exportScope: ExportScope { routinesOnly ? .routines : scope }
+  private var heading: String {
+    if package != nil { return routinesOnly ? "Review Routines" : "Review Import" }
+    if singleRoutine != nil { return "Export Routine" }
+    if routinesOnly { return "Import & Export Routines" }
+    return single ? "Export" : "Import & Export"
+  }
   private var disabled: Bool {
     if single { return false }
-    switch scope {
+    switch exportScope {
     case .changes: return store.log.overrides.isEmpty
     case .routines: return store.log.routines.isEmpty
     case .history: return store.log.history.isEmpty
@@ -62,16 +72,21 @@ struct TransferView: View {
         review(package)
       } else if !single {
         Section {
-          Button("Paste Workout History", systemImage: "doc.on.clipboard") { pasting = true }
-            .accessibilityIdentifier("paste-workout-history").disabled(reading)
-          Button("Import File", systemImage: "folder") { importing = true }.disabled(
-            reading)
+          if !routinesOnly {
+            Button("Paste Workout History", systemImage: "doc.on.clipboard") { pasting = true }
+              .accessibilityIdentifier("paste-workout-history").disabled(reading)
+          }
+          Button(routinesOnly ? "Import Routines" : "Import File", systemImage: "folder") {
+            importing = true
+          }.disabled(reading).accessibilityIdentifier("import-file")
           if reading { ProgressView("Checking file…") }
         } header: {
-          Text("Import")
+          SettingsHeading("Import")
         } footer: {
           Text(
-            "Choose a Setline, Hevy, JSON, CSV or TSV file, or paste workouts from ChatGPT."
+            routinesOnly
+              ? "Setline JSON or Hevy CSV with routine templates."
+              : "Setline, Hevy, JSON, CSV or TSV."
           )
         }.listRowBackground(palette.surface)
       }
@@ -81,94 +96,104 @@ struct TransferView: View {
             Text(item.name)
           } else if let item = singleExercise {
             Text(item.name)
+          } else if routinesOnly {
+            LabeledContent("My Routines", value: "\(store.log.routines.count)")
           } else {
             Picker("Include", selection: $scope) {
               ForEach(ExportScope.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
           }
           Toggle("Include notes & instructions", isOn: $includeNotes)
-          Button("Save Setline File", systemImage: "doc.badge.arrow.up") { save(csv: false) }
-            .disabled(disabled)
-          if singleExercise != nil || (!single && scope.supportsCSV) {
+          Button(
+            routinesOnly ? "Export All Routines" : "Save Setline File",
+            systemImage: "doc.badge.arrow.up"
+          ) { save(csv: false) }
+          .disabled(disabled).accessibilityIdentifier("save-setline")
+          if singleExercise != nil || (!single && exportScope.supportsCSV) {
             Button("Save CSV", systemImage: "tablecells") { save(csv: true) }.disabled(disabled)
           }
         } header: {
-          Text("Export")
+          SettingsHeading("Export")
         } footer: {
           Text(
-            "Setline files keep sets and rest timers. Photos and measurements stay private."
+            routinesOnly
+              ? "For one routine, touch and hold its card and tap Export."
+              : "Excludes photos and measurements."
           )
         }.listRowBackground(palette.surface)
-        if !single {
+        if !single && !routinesOnly {
           Section {
             Button("Prepare Workout Review", systemImage: "text.document") { report = true }
               .disabled(
                 store.log.history.isEmpty)
           } footer: {
-            Text("Preview a report for ChatGPT. Nothing is sent automatically.")
+            Text("Preview before sharing with ChatGPT.")
           }
         }
       }
-    }.pageSurface().navigationTitle(
-      package == nil ? (single ? "Export" : "Import & Export") : "Review Import"
-    )
-    .navigationBarBackButtonHidden(package != nil)
-    .toolbar(package == nil ? .automatic : .hidden, for: .tabBar)
-    .toolbar {
-      if package != nil {
-        ToolbarItem(placement: .cancellationAction) { Button("Cancel") { reset() } }
+    }.settingsPage(heading)
+      .navigationBarBackButtonHidden(package != nil)
+      .toolbar(package == nil ? .automatic : .hidden, for: .tabBar)
+      .toolbar {
+        if package != nil {
+          ToolbarItem(placement: .cancellationAction) { Button("Cancel") { reset() } }
+        }
       }
-    }
-    .safeAreaInset(edge: .bottom, spacing: 0) {
-      if let package {
-        Button {
-          apply(package)
-        } label: {
-          Text(actionTitle).frame(maxWidth: .infinity).blueButton()
-        }.disabled((preview?.changes ?? 0) == 0)
-          .opacity((preview?.changes ?? 0) == 0 ? 0.45 : 1)
-          .accessibilityIdentifier("apply-import")
-          .padding(.horizontal, 20).padding(.vertical, 10).background(palette.canvas)
+      .safeAreaInset(edge: .bottom, spacing: 0) {
+        if let package {
+          Button {
+            apply(package)
+          } label: {
+            Text(actionTitle).frame(maxWidth: .infinity).blueButton()
+          }.disabled((preview?.changes ?? 0) == 0)
+            .opacity((preview?.changes ?? 0) == 0 ? 0.45 : 1)
+            .accessibilityIdentifier("apply-import")
+            .padding(.horizontal, 20).padding(.vertical, 10).background(palette.canvas)
+        }
       }
-    }
-    .onChange(of: selection) { _, value in
-      if let package {
-        if !value.excluded.isEmpty { update = false }
-        plan(package)
+      .onChange(of: selection) { _, value in
+        if let package {
+          if !value.excluded.isEmpty { update = false }
+          plan(package)
+        }
       }
-    }
-    .navigationBarTitleDisplayMode(.inline)
-    .fileImporter(
-      isPresented: $importing,
-      allowedContentTypes: [.json, .commaSeparatedText, .tabSeparatedText, .plainText]
-    ) { result in
-      do { try read(result.get()) } catch { notice = error.localizedDescription }
-    }
-    .fileExporter(
-      isPresented: $exporting, document: file, contentType: type,
-      defaultFilename: "Setline "
-        + (singleRoutine?.name ?? singleExercise?.name ?? scope.rawValue)
-    ) { result in
-      if case let .failure(error) = result { notice = error.localizedDescription }
-    }
-    .sheet(item: $inspecting) { item in
-      WorkoutDateReview(workout: item, start: selection.starts[item.id] ?? item.start) { date in
-        selection.starts[item.id] = date
+      .navigationBarTitleDisplayMode(.inline)
+      .fileImporter(
+        isPresented: $importing,
+        allowedContentTypes: [.json, .commaSeparatedText, .tabSeparatedText, .plainText]
+      ) { result in
+        do { try read(result.get()) } catch { notice = error.localizedDescription }
       }
-    }
-    .sheet(isPresented: $report) { ReportView(workouts: store.log.history) }
-    .sheet(isPresented: $pasting) {
-      PasteWorkoutHistory(text: $pastedText) { accept($0) }
-    }
-    .alert(
-      "Setline", isPresented: Binding(get: { !notice.isEmpty }, set: { if !$0 { notice = "" } })
-    ) {
-      Button("OK") { notice = "" }
-    } message: {
-      Text(notice)
-    }
+      .fileExporter(
+        isPresented: $exporting, document: file, contentType: type,
+        defaultFilename: "Setline "
+          + (singleRoutine?.name ?? singleExercise?.name ?? exportScope.rawValue)
+      ) { result in
+        if case let .failure(error) = result { notice = error.localizedDescription }
+      }
+      .sheet(item: $inspecting) { item in
+        WorkoutDateReview(workout: item, start: selection.starts[item.id] ?? item.start) { date in
+          selection.starts[item.id] = date
+        }
+      }
+      .sheet(isPresented: $report) { ReportView(workouts: store.log.history) }
+      .sheet(isPresented: $pasting) {
+        PasteWorkoutHistory(text: $pastedText) { accept($0) }
+      }
+      .alert(
+        "Setline", isPresented: Binding(get: { !notice.isEmpty }, set: { if !$0 { notice = "" } })
+      ) {
+        Button("OK") { notice = "" }
+      } message: {
+        Text(notice)
+      }
   }
   private var actionTitle: String {
+    if routinesOnly {
+      let count = preview?.routines.count ?? 0
+      return count == 1
+        ? "Import 1 Routine" : (count == 0 ? "Import Routines" : "Import \(count) Routines")
+    }
     guard let preview else { return "Import" }
     let n = preview.workouts.count
     if n > 0 && preview.routines.isEmpty && preview.edited.isEmpty {
@@ -179,10 +204,46 @@ struct TransferView: View {
 
   @ViewBuilder private func review(_ pack: SetlinePack) -> some View {
     let history = !pack.workouts.isEmpty
+    if routinesOnly {
+      Section {
+        ForEach(pack.routines) { routine in
+          let selected = !excludedRoutines.contains(routine.id)
+          Button {
+            if selected {
+              excludedRoutines.insert(routine.id)
+            } else {
+              excludedRoutines.remove(routine.id)
+            }
+            update = false
+            plan(pack)
+          } label: {
+            HStack(spacing: 12) {
+              Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                .foregroundStyle(selected ? palette.accent : palette.muted)
+              VStack(alignment: .leading, spacing: 4) {
+                Text(routine.name).font(.headline)
+                Text(routine.countSummary).font(.subheadline).foregroundStyle(palette.muted)
+              }.multilineTextAlignment(.leading)
+            }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(
+              Rectangle())
+          }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+        }
+      } header: {
+        SettingsHeading("Choose routines")
+      } footer: {
+        if skippedRoutines > 0 {
+          Text(
+            skippedRoutines == 1 ? "1 duplicate skipped." : "\(skippedRoutines) duplicates skipped."
+          )
+        }
+      }.listRowBackground(palette.surface)
+    }
+    let subset =
+      routinesOnly ? pack.routineSubset(into: store.log, excluding: excludedRoutines) : pack
     if history {
       WorkoutChoices(workouts: pack.workouts, selection: $selection, inspecting: $inspecting)
     }
-    if !pack.cues.isEmpty
+    if !subset.cues.isEmpty
       || pack.workouts.contains(where: {
         $0.blocks.contains { $0.pinnedAtFinish?.nonBlank != nil }
       })
@@ -197,7 +258,8 @@ struct TransferView: View {
         Text(preview.skipped == 1 ? "1 duplicate skipped" : "\(preview.skipped) duplicates skipped")
           .foregroundStyle(palette.muted).listRowBackground(Color.clear)
       }
-      if !preview.routines.isEmpty || !preview.exercises.isEmpty || !preview.edited.isEmpty
+      if (!routinesOnly && !preview.routines.isEmpty) || !preview.exercises.isEmpty
+        || !preview.edited.isEmpty
         || (!history && preview.pinnedCount > 0)
       {
         Section(history ? "Also importing" : "Import summary") {
@@ -213,7 +275,7 @@ struct TransferView: View {
               }
             }
           }
-          if !preview.routines.isEmpty {
+          if !routinesOnly && !preview.routines.isEmpty {
             DisclosureGroup("Routines (\(preview.routines.count))") {
               ForEach(preview.routines) { Text($0.name) }
             }
@@ -227,9 +289,9 @@ struct TransferView: View {
         Text("Everything is already in your library.").foregroundStyle(palette.muted)
       }
     }
-    if selection.excluded.isEmpty && !pack.exercises.isEmpty
+    if selection.excluded.isEmpty && !subset.exercises.isEmpty
       && (update
-        || pack.exercises.contains { item in
+        || subset.exercises.contains { item in
           let existing =
             store.log.overrides[item.id] ?? store.base.first(where: { $0.id == item.id })
           return existing != nil && existing != item
@@ -267,6 +329,8 @@ struct TransferView: View {
     }
   }
   private func reset() {
+    excludedRoutines = []
+    skippedRoutines = 0
     package = nil
     preview = nil
     update = false
@@ -275,14 +339,33 @@ struct TransferView: View {
   private func accept(_ incoming: SetlinePack) {
     reset()
     var sorted = incoming
+    if routinesOnly {
+      guard !incoming.routines.isEmpty else {
+        notice =
+          "No routines found. Choose a Setline routine file or a Hevy CSV with rows named TEMPLATE - Name - NOT COMPLETED."
+        return
+      }
+      sorted = incoming.routineSubset(into: store.log)
+      skippedRoutines = incoming.routines.count - sorted.routines.count
+      guard !sorted.routines.isEmpty else {
+        notice = "These routines are already saved. Nothing was changed."
+        return
+      }
+    }
     sorted.workouts.sort { $0.start > $1.start }
     package = sorted
     plan(sorted)
   }
+  private func makePlan(_ pack: SetlinePack) throws -> ImportPlan? {
+    let subset =
+      routinesOnly ? pack.routineSubset(into: store.log, excluding: excludedRoutines) : pack
+    guard !routinesOnly || !subset.routines.isEmpty else { return nil }
+    return try ImportPlan(
+      subset, into: store.log, catalog: store.base, updateMatches: update, selection: selection)
+  }
   private func plan(_ pack: SetlinePack) {
     do {
-      preview = try ImportPlan(
-        pack, into: store.log, catalog: store.base, updateMatches: update, selection: selection)
+      preview = try makePlan(pack)
     } catch {
       preview = nil
       notice = error.localizedDescription
@@ -290,9 +373,7 @@ struct TransferView: View {
   }
   private func apply(_ pack: SetlinePack) {
     do {
-      let next = try ImportPlan(
-        pack, into: store.log, catalog: store.base, updateMatches: update, selection: selection)
-      guard next.changes > 0 else { return }
+      guard let next = try makePlan(pack), next.changes > 0 else { return }
       try store.replaceJournal(next.applying(to: store.log))
       reset()
       pastedText = ""
@@ -309,6 +390,7 @@ struct TransferView: View {
   }
   private func save(csv: Bool) {
     let journal = store.log
+    let scope = exportScope
     var exercises = [Exercise]()
     var routines = [Routine]()
     var workouts = [Session]()

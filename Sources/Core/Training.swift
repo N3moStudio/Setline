@@ -338,12 +338,22 @@ struct TrainingReminder: Equatable, Identifiable {
   var id: String
   var fire: Date
   var rest: Bool
+  var workoutID: UUID?
+
+  // Keep a slot for the running timer even with a full workout calendar.
+  static func upcoming(_ reminders: [Self], after date: Date) -> [Self] {
+    let future = reminders.filter { $0.fire > date }.sorted { a, b in
+      if a.rest != b.rest { return a.rest }
+      return a.fire < b.fire
+    }
+    return Array(future.prefix(60))
+  }
 }
 extension Journal {
   var alerts: [TrainingReminder] {
     var result = [TrainingReminder]()
     if settings.options.restAlert && settings.timer, let restUntil {
-      result.append(.init(id: "rest", fire: restUntil, rest: true))
+      result.append(.init(id: "rest", fire: restUntil, rest: true, workoutID: current?.id))
     }
     if settings.options.reminders {
       let lead = TimeInterval(settings.options.minutesBefore) * 60
