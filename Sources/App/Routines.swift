@@ -502,12 +502,15 @@ struct RoutineEditor: View {
           .listRowBackground(Color.clear)
         }
       }.pageSurface().scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .bottom) {
+        .safeAreaInset(edge: .bottom, spacing: 0) {
           Button {
             adding = true
           } label: {
             Label("Add Exercise", systemImage: "plus").frame(maxWidth: .infinity).blueButton()
-          }.padding().accessibilityIdentifier("routine-add")
+          }.accessibilityIdentifier("routine-add")
+            .padding(.horizontal).padding(.vertical, 10)
+            .background(palette.canvas, ignoresSafeAreaEdges: .bottom)
+            .overlay(alignment: .top) { Divider() }
         }
         .navigationTitle(existing ? "Edit Routine" : "New Routine").navigationBarTitleDisplayMode(
           .inline

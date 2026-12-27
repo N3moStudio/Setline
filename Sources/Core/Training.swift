@@ -82,6 +82,24 @@ struct Entry: Identifiable, Codable, Equatable {
     if !keepingEffort { copy.rpe = nil }
     return copy
   }
+
+  mutating func setWeight(_ value: Double, in unit: Unit) {
+    guard (0...9_999_999).contains(value), value != unit.display(kg) else { return }
+    // A weight that rounds to zero in the field must not complete a weighted set.
+    let load = (value * 100).rounded() == 0 ? 0 : value
+    guard load != unit.display(kg) else { return }
+    kg = unit.kilos(load)
+    zeroLoad = nil
+  }
+
+  mutating func stepWeight(by delta: Double, in unit: Unit) {
+    guard delta.isFinite, delta != 0 else { return }
+    // Work at the precision of the displayed load. Repeated lb ↔ kg conversions
+    // can otherwise leave an invisible positive load after the last decrement.
+    let hundredths = (unit.display(kg) * 100).rounded() + (delta * 100).rounded()
+    setWeight(min(9_999_999, max(0, hundredths / 100)), in: unit)
+  }
+
   var estimatedMax: Double {
     reps <= 1 ? kg : kg * (1 + Double(reps) / 30)
   }

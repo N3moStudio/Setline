@@ -496,6 +496,57 @@ final class NavigationTests: XCTestCase {
     XCTAssertEqual(live.value as? String, "0")
   }
   @MainActor
+  private func assertWeight(_ field: XCUIElement, _ expected: String) {
+    let expectation = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "value == %@", expected), object: field)
+    XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 6), .completed)
+  }
+
+  @MainActor
+  func testAdjustKilogramsWithLargerText() {
+    let app = launch()
+    let settings = app.buttons["open-settings"].firstMatch
+    XCTAssertTrue(settings.waitForExistence(timeout: 25))
+    settings.tap()
+    let units = app.descendants(matching: .any).matching(identifier: "units-settings").firstMatch
+    XCTAssertTrue(units.waitForExistence(timeout: 10))
+    if !units.isHittable { app.swipeUp() }
+    units.tap()
+    let kilograms = app.segmentedControls.firstMatch.buttons.element(boundBy: 1)
+    XCTAssertTrue(kilograms.waitForExistence(timeout: 10))
+    kilograms.tap()
+    XCTAssertTrue(kilograms.isSelected)
+    app.terminate()
+    app.launchArguments += [
+      "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM",
+    ]
+    app.launch()
+    let routines = app.tabBars.buttons["Routines"].firstMatch
+    XCTAssertTrue(routines.waitForExistence(timeout: 25))
+    routines.tap()
+    let start = app.buttons["start-Upper Day"].firstMatch
+    XCTAssertTrue(start.waitForExistence(timeout: 10))
+    if !start.isHittable { app.swipeUp() }
+    start.tap()
+    let options = app.buttons["set-options"].firstMatch
+    XCTAssertTrue(options.waitForExistence(timeout: 10))
+    options.tap()
+    let adjust = app.buttons["Adjust Values"].firstMatch
+    XCTAssertTrue(adjust.waitForExistence(timeout: 10))
+    adjust.tap()
+    let field = app.textFields["adjust-weight"].firstMatch
+    XCTAssertTrue(field.waitForExistence(timeout: 10))
+    XCTAssertTrue(field.label.contains("kilograms"))
+    field.tap()
+    field.typeText("12.25")
+    app.buttons["adjust-weight-plus"].firstMatch.tap()
+    assertWeight(field, "14.75")
+    snapshot("99-AdjustKilograms")
+    app.navigationBars["Adjust Values"].buttons["Done"].firstMatch.tap()
+    assertWeight(app.textFields["set-input-kg"].firstMatch, "14.75")
+  }
+
+  @MainActor
   func testRepRangeAndSupersetInRoutineEditor() {
     let app = launch()
     XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 25))
@@ -513,6 +564,16 @@ final class NavigationTests: XCTestCase {
     picker.buttons.element(boundBy: 1).tap()
     let modal = app.navigationBars["Set Target"].firstMatch
     XCTAssertTrue(modal.waitForExistence(timeout: 8))
+    let field = app.textFields["adjust-weight"].firstMatch
+    XCTAssertTrue(field.waitForExistence(timeout: 8))
+    XCTAssertTrue(field.label.contains("pounds"))
+    XCTAssertFalse(app.buttons["adjust-weight-minus"].firstMatch.isEnabled)
+    field.tap()
+    field.typeText("42.75")
+    tap("adjust-weight-plus")
+    assertWeight(field, "45.25")
+    tap("adjust-weight-minus")
+    assertWeight(field, "42.75")
     snapshot("97-RepRange")
     modal.buttons["Done"].firstMatch.tap()
     tap("superset-menu")
@@ -529,6 +590,7 @@ final class NavigationTests: XCTestCase {
     XCTAssertTrue(app.buttons["detail-start"].firstMatch.waitForExistence(timeout: 10))
     tap("detail-start")
     XCTAssertTrue(order.waitForExistence(timeout: 8))
+    assertWeight(app.textFields["set-input-lb"].firstMatch, "42.75")
     XCTAssertTrue(
       app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "8–12")).firstMatch
         .waitForExistence(timeout: 8))

@@ -529,7 +529,7 @@ private struct SetRow: View {
             : (entry.type == .normal ? String(number) : String(entry.type.title.prefix(1)))
         )
         .font(.body.weight(.medium)).foregroundStyle(palette.text).logCell(filled: !entry.done)
-      }.buttonStyle(.plain)
+      }.buttonStyle(.plain).accessibilityIdentifier("set-options")
       PreviousSetButton(previous: previous, entry: $entry).frame(
         width: type.isAccessibilitySize ? nil : 80)
       Group {
@@ -538,12 +538,7 @@ private struct SetRow: View {
             unit.rawValue,
             Binding(
               get: { unit.display(entry.kg) },
-              set: {
-                if (0...9_999_999).contains($0) {
-                  entry.kg = unit.kilos($0)
-                  entry.zeroLoad = nil
-                }
-              }))
+              set: { entry.setWeight($0, in: unit) }))
         }
         if metric.distance { field("m", $entry.meters) }
         if metric.repsRequired {
@@ -621,6 +616,7 @@ private struct SetRow: View {
 }
 
 struct AdjustSet: View {
+  @Environment(\.dynamicTypeSize) private var type
   @Environment(Store.self) var store
   @Environment(\.dismiss) var dismiss
   @Binding var entry: Entry
@@ -635,21 +631,7 @@ struct AdjustSet: View {
           ForEach(SetType.allCases, id: \.self) { Text($0.title).tag($0) }
         }
         if metric.weight {
-          let weight = Binding<Double>(
-            get: { unit.display(entry.kg) },
-            set: {
-              if (0...9_999_999).contains($0) {
-                entry.kg = unit.kilos($0)
-                entry.zeroLoad = nil
-              }
-            })
-          TextField(
-            "Weight in " + unit.rawValue, value: weight,
-            format: .number.precision(.fractionLength(0...2))
-          ).keyboardType(.decimalPad)
-          Stepper(
-            "Weight   " + display(weight.wrappedValue) + " " + unit.rawValue,
-            value: weight, in: 0...9_999_999, step: options.weightStep)
+          SetWeightControl(entry: $entry, unit: unit, step: options.weightStep)
         }
         if metric.repsRequired {
           if planning {
@@ -671,7 +653,83 @@ struct AdjustSet: View {
       }.pageSurface().navigationTitle(planning ? "Set Target" : "Adjust Values")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-    }.presentationDetents(planning ? [.large] : [.medium, .large])
+    }.presentationDetents(planning || type.isAccessibilitySize ? [.large] : [.medium, .large])
+  }
+}
+
+private struct SetWeightControl: View {
+  @Environment(\.palette) private var palette
+  @Environment(\.dynamicTypeSize) private var type
+  @Binding var entry: Entry
+  let unit: Unit
+  let step: Double
+  @FocusState private var editing: Bool
+
+  private var amount: Double { unit.display(entry.kg) }
+  private var unitName: String { unit == .kg ? "kilograms" : "pounds" }
+  private var input: Binding<Double?> {
+    Binding(
+      get: { amount == 0 && entry.zeroLoad != true ? nil : amount },
+      set: { entry.setWeight($0 ?? 0, in: unit) })
+  }
+
+  var body: some View {
+    let stacked = type >= .xxLarge
+    let layout =
+      stacked
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+      : AnyLayout(HStackLayout(spacing: 12))
+    let controlLayout =
+      type >= .accessibility3
+      ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 6))
+      : AnyLayout(HStackLayout(spacing: 12))
+    layout {
+      Text("Weight").accessibilityHidden(true)
+      controlLayout {
+        HStack(spacing: 5) {
+          TextField(
+            "0", value: input, format: .number.grouping(.never).precision(.fractionLength(0...2))
+          )
+          .textFieldStyle(.plain).keyboardType(.decimalPad).focused($editing)
+          .font(.body.monospacedDigit()).multilineTextAlignment(.trailing)
+          .frame(minWidth: 44, minHeight: 44)
+          .accessibilityLabel("Weight in " + unitName).accessibilityIdentifier("adjust-weight")
+          Text(unit.rawValue).foregroundStyle(palette.muted)
+            .fixedSize().accessibilityHidden(true)
+        }
+        .padding(.horizontal, 10)
+        .background(palette.text.opacity(0.055), in: RoundedRectangle(cornerRadius: 10))
+        .overlay {
+          RoundedRectangle(cornerRadius: 10)
+            .stroke(editing ? palette.accent : palette.text.opacity(0.12), lineWidth: 1)
+            .allowsHitTesting(false)
+        }
+        .contentShape(Rectangle()).onTapGesture { editing = true }
+        HStack(spacing: 0) {
+          stepButton(increase: false)
+          Divider().frame(height: 20)
+          stepButton(increase: true)
+        }.background(palette.text.opacity(0.09), in: Capsule())
+      }
+    }
+  }
+
+  private func stepButton(increase: Bool) -> some View {
+    let description =
+      (increase ? "Increase" : "Decrease") + " weight by "
+      + display(step) + " " + unitName
+    return Button {
+      editing = false
+      entry.stepWeight(by: increase ? step : -step, in: unit)
+    } label: {
+      Image(systemName: increase ? "plus" : "minus")
+        .font(.body.weight(.medium)).frame(minWidth: 44, minHeight: 44)
+        .contentShape(Rectangle())
+    }.buttonStyle(.plain)
+      .disabled(increase ? amount >= 9_999_999 : amount <= 0)
+      .accessibilityLabel(description)
+      .accessibilityValue(display(amount) + " " + unitName)
+      .accessibilityIdentifier(increase ? "adjust-weight-plus" : "adjust-weight-minus")
   }
 }
 
