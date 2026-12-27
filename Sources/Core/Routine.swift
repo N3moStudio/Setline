@@ -66,6 +66,7 @@ struct Routine: Identifiable, Codable, Equatable {
     }
     return blocks.allSatisfy { b in
       b.exercise.isPortable && !b.sets.isEmpty && b.note == nil && b.pinnedAtFinish == nil
+        && b.loggedWeightUnit == nil
         && Set(b.sets.map(\.id)).count == b.sets.count
         && b.sets.allSatisfy {
           !$0.done && $0.started == nil && $0.inRange
@@ -231,10 +232,11 @@ extension Journal {
       "",
     ]
     for workout in workouts {
-      let unit = workout.loggedUnit ?? settings.unit
       lines += ["## " + workout.name + " · " + workout.start.ISO8601Format()]
       if includeNotes, let note = workout.note?.nonBlank { lines += ["Workout note — " + note] }
       for block in workout.blocks {
+        // Keep both sides of this comparison in the unit used when logging the lift.
+        let unit = block.loggedWeightUnit ?? workout.loggedUnit ?? settings.unit
         lines += ["", "### " + block.exercise.name]
         let done = block.sets.filter { $0.done && $0.valid(for: block.exercise.metric) }
         for (n, entry) in done.enumerated() {

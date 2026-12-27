@@ -49,10 +49,19 @@ extension Journal {
     }
     return totals.sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }
   }
+  // One axis must use one unit. Only a chart for a single movement can
+  // follow its preference, even if a muscle or category has the same name.
+  func seriesUnit(grouping: Grouping, target: String) -> Unit {
+    guard grouping == .exercise else { return settings.unit }
+    if let exercise = overrides[target] { return settings.weightUnit(for: exercise) }
+    return settings.exerciseWeightUnits?[target] ?? settings.unit
+  }
+
   func series(
     grouping: Grouping = .exercise, target: String, period: Period, calendar: Calendar,
     measure: VolumeMeasure? = nil
   ) -> [Point] {
+    let unit = seriesUnit(grouping: grouping, target: target)
     var totals = [Date: Double]()
     for s in history {
       let periodStart = period.start(s.start, calendar: calendar)
@@ -65,7 +74,7 @@ extension Journal {
           case .load:
             if e.metric == .weightReps && entry.kg > 0 {
               totals[periodStart, default: 0] +=
-                settings.unit.display(entry.kg) * Double(entry.reps)
+                unit.display(entry.kg) * Double(entry.reps)
             }
           case .reps:
             if e.metric.repsRequired { totals[periodStart, default: 0] += Double(entry.reps) }
@@ -73,7 +82,7 @@ extension Journal {
           case nil:
             if e.metric == .weightReps && entry.kg > 0 {
               totals[periodStart] = max(
-                totals[periodStart, default: 0], settings.unit.display(entry.estimatedMax))
+                totals[periodStart, default: 0], unit.display(entry.estimatedMax))
             }
           }
         }

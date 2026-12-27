@@ -185,7 +185,9 @@ struct WorkoutSheet: View {
               MovementLabel(exercise: exercise)
               Text(last.date.formatted(date: .abbreviated, time: .shortened))
                 .font(.subheadline).foregroundStyle(palette.muted)
-              LoggedSets(block: Block(exercise: exercise, sets: last.sets), unit: store.unit)
+              LoggedSets(
+                block: Block(exercise: exercise, sets: last.sets),
+                unit: store.log.settings.weightUnit(for: exercise))
             }.padding()
           }.pageSurface().navigationTitle("Previous workout")
             .navigationBarTitleDisplayMode(.inline)
@@ -323,7 +325,19 @@ struct WorkoutSheet: View {
       if let commonRange {
         WorkoutRangeLabel(range: commonRange, cue: store.log.progression(for: block, in: session))
       }
-      if !type.isAccessibilitySize { SetHeading(metric: block.exercise.metric).padding(.top, 7) }
+      if !type.isAccessibilitySize {
+        SetHeading(exercise: block.exercise) {
+          editing = false
+          noteFocus = nil
+        }.padding(.top, block.exercise.metric.weight ? 0 : 7)
+      } else if block.exercise.metric.weight {
+        LabeledContent("Weight unit") {
+          ExerciseUnitMenu(exercise: block.exercise) {
+            editing = false
+            noteFocus = nil
+          }
+        }
+      }
       ForEach(block.sets) { entry in
         let index = block.sets.prefix { $0.id != entry.id }.filter { !$0.warmup }.count
         if commonRange == nil, !entry.warmup, let goal = entry.repRange {
@@ -332,7 +346,7 @@ struct WorkoutSheet: View {
         }
         SetRow(
           entry: entryBinding(entry, block: block.id, session: session.id), block: block.id,
-          metric: block.exercise.metric,
+          exercise: block.exercise,
           number: index + 1,
           previous: !entry.warmup && previous.indices.contains(offset + index)
             ? previous[offset + index] : nil,
@@ -463,15 +477,61 @@ private struct RestBanner: View {
     }
   }
 }
+/// Changes display and entry units for this movement, never the underlying load.
+struct ExerciseUnitMenu: View {
+  @Environment(Store.self) private var store
+  @Environment(\.palette) private var palette
+  let exercise: Exercise
+  var endEditing: () -> Void = {}
+
+  private var unit: Unit { store.log.settings.weightUnit(for: exercise) }
+  private var preference: Unit? { store.log.settings.preferredWeightUnit(for: exercise) }
+
+  var body: some View {
+    Menu {
+      choice(nil, title: "Use default (" + store.unit.rawValue + ")")
+      choice(.lb, title: "Pounds (lb)")
+      choice(.kg, title: "Kilograms (kg)")
+    } label: {
+      HStack(spacing: 3) {
+        Text(unit.rawValue.uppercased())
+        Image(systemName: "chevron.down").imageScale(.small)
+      }.foregroundStyle(palette.accent)
+        .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+    }
+    .accessibilityLabel("Weight unit for " + store.libraryName(exercise))
+    .accessibilityValue(
+      (unit == .kg ? "Kilograms" : "Pounds") + (preference == nil ? ", default" : "")
+    )
+    .accessibilityIdentifier("weight-unit-" + exercise.id)
+  }
+
+  private func choice(_ value: Unit?, title: String) -> some View {
+    Button {
+      endEditing()
+      store.log.settings.setWeightUnit(value, for: exercise)
+    } label: {
+      if preference == value {
+        Label(title, systemImage: "checkmark")
+      } else {
+        Text(title)
+      }
+    }.accessibilityIdentifier("exercise-unit-" + (value?.rawValue ?? "default"))
+  }
+}
+
 private struct SetHeading: View {
   @Environment(\.palette) private var palette
-  @Environment(Store.self) var store
-  let metric: Metric
+  let exercise: Exercise
+  let endEditing: () -> Void
   var body: some View {
+    let metric = exercise.metric
     HStack(spacing: 6) {
       Text("SET").frame(width: 44)
       Text("PREVIOUS").frame(width: 80)
-      if metric.weight { Text(store.unit.rawValue.uppercased()).frame(maxWidth: .infinity) }
+      if metric.weight {
+        ExerciseUnitMenu(exercise: exercise, endEditing: endEditing).frame(maxWidth: .infinity)
+      }
       if metric.distance { Text("M").frame(maxWidth: .infinity) }
       if metric.repsRequired { Text("REPS").frame(maxWidth: .infinity) }
       if metric.timeRequired { Text("SEC").frame(maxWidth: .infinity) }
@@ -488,14 +548,15 @@ private struct SetRow: View {
   @Environment(\.dynamicTypeSize) private var type
   @Binding var entry: Entry
   let block: UUID
-  let metric: Metric
+  let exercise: Exercise
+  private var metric: Metric { exercise.metric }
   let number: Int
   let previous: Entry?
   @State private var effort = false
   var editing: FocusState<Bool>.Binding
   @State private var adjusting = false
   var body: some View {
-    let unit = store.unit
+    let unit = store.log.settings.weightUnit(for: exercise)
     let layout =
       type.isAccessibilitySize
       ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
@@ -530,7 +591,7 @@ private struct SetRow: View {
         )
         .font(.body.weight(.medium)).foregroundStyle(palette.text).logCell(filled: !entry.done)
       }.buttonStyle(.plain).accessibilityIdentifier("set-options")
-      PreviousSetButton(previous: previous, entry: $entry).frame(
+      PreviousSetButton(previous: previous, entry: $entry, unit: unit).frame(
         width: type.isAccessibilitySize ? nil : 80)
       Group {
         if metric.weight {
@@ -538,7 +599,8 @@ private struct SetRow: View {
             unit.rawValue,
             Binding(
               get: { unit.display(entry.kg) },
-              set: { entry.setWeight($0, in: unit) }))
+              set: { entry.setWeight($0, in: unit) })
+          ).id(unit)
         }
         if metric.distance { field("m", $entry.meters) }
         if metric.repsRequired {
@@ -578,7 +640,7 @@ private struct SetRow: View {
     }
     .sheet(isPresented: $effort) { EffortPicker(entry: $entry) }
     .sheet(isPresented: $adjusting) {
-      AdjustSet(entry: $entry, metric: metric)
+      AdjustSet(entry: $entry, exercise: exercise)
     }
     if metric.timeRequired && !entry.done {
       TimedSet(entry: $entry)
@@ -620,10 +682,10 @@ struct AdjustSet: View {
   @Environment(Store.self) var store
   @Environment(\.dismiss) var dismiss
   @Binding var entry: Entry
-  let metric: Metric
+  let exercise: Exercise
+  private var metric: Metric { exercise.metric }
   var planning = false
   var body: some View {
-    let unit = store.unit
     let options = store.log.settings.options
     NavigationStack {
       Form {
@@ -631,7 +693,7 @@ struct AdjustSet: View {
           ForEach(SetType.allCases, id: \.self) { Text($0.title).tag($0) }
         }
         if metric.weight {
-          SetWeightControl(entry: $entry, unit: unit, step: options.weightStep)
+          SetWeightControl(entry: $entry, exercise: exercise, step: options.weightStep)
         }
         if metric.repsRequired {
           if planning {
@@ -661,9 +723,11 @@ private struct SetWeightControl: View {
   @Environment(\.palette) private var palette
   @Environment(\.dynamicTypeSize) private var type
   @Binding var entry: Entry
-  let unit: Unit
+  @Environment(Store.self) private var store
+  let exercise: Exercise
   let step: Double
   @FocusState private var editing: Bool
+  private var unit: Unit { store.log.settings.weightUnit(for: exercise) }
 
   private var amount: Double { unit.display(entry.kg) }
   private var unitName: String { unit == .kg ? "kilograms" : "pounds" }
@@ -694,17 +758,17 @@ private struct SetWeightControl: View {
           .font(.body.monospacedDigit()).multilineTextAlignment(.trailing)
           .frame(minWidth: 44, minHeight: 44)
           .accessibilityLabel("Weight in " + unitName).accessibilityIdentifier("adjust-weight")
-          Text(unit.rawValue).foregroundStyle(palette.muted)
-            .fixedSize().accessibilityHidden(true)
+          .id(unit)
+          ExerciseUnitMenu(exercise: exercise) { editing = false }
+            .font(.subheadline.weight(.medium)).buttonStyle(.borderless)
         }
-        .padding(.horizontal, 10)
+        .padding(.leading, 10).padding(.trailing, 4)
         .background(palette.text.opacity(0.055), in: RoundedRectangle(cornerRadius: 10))
         .overlay {
           RoundedRectangle(cornerRadius: 10)
             .stroke(editing ? palette.accent : palette.text.opacity(0.12), lineWidth: 1)
             .allowsHitTesting(false)
         }
-        .contentShape(Rectangle()).onTapGesture { editing = true }
         HStack(spacing: 0) {
           stepButton(increase: false)
           Divider().frame(height: 20)

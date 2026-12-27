@@ -73,6 +73,28 @@ enum SectionKind: String, Codable, CaseIterable, Identifiable {
 
 struct Settings: Codable, Equatable {
   var unit: Unit = .lb
+  // A nil preference follows the global setting, even when it changes later.
+  private(set) var exerciseWeightUnits: [String: Unit]?
+
+  func preferredWeightUnit(for exercise: Exercise) -> Unit? {
+    exercise.metric.weight ? exerciseWeightUnits?[exercise.id] : nil
+  }
+
+  func weightUnit(for exercise: Exercise) -> Unit {
+    preferredWeightUnit(for: exercise) ?? unit
+  }
+
+  mutating func setWeightUnit(_ choice: Unit?, for exercise: Exercise) {
+    guard exercise.metric.weight, !exercise.id.isEmpty else { return }
+    if let choice {
+      if exerciseWeightUnits == nil { exerciseWeightUnits = [:] }
+      exerciseWeightUnits?[exercise.id] = choice
+    } else {
+      exerciseWeightUnits?.removeValue(forKey: exercise.id)
+      if exerciseWeightUnits?.isEmpty == true { exerciseWeightUnits = nil }
+    }
+  }
+
   var timer = true
   var startRest = true
   var autoClose = true

@@ -163,13 +163,14 @@ struct Statistics: View {
           summary
           if kind == .records {
             let best = store.log.bests(target)
+            let unit = store.log.seriesUnit(grouping: group, target: target)
             VStack(alignment: .leading, spacing: 12) {
               Text("PR List").font(.headline)
               ForEach(1...20, id: \.self) { n in
                 HStack {
                   Text("\(n)").frame(width: 30, alignment: .leading)
                   Text(
-                    best[n].map { display(store.unit.display($0)) + " " + store.unit.rawValue }
+                    best[n].map { display(unit.display($0)) + " " + unit.rawValue }
                       ?? "No PR yet"
                   ).foregroundStyle(palette.muted)
                   Spacer()
@@ -241,6 +242,7 @@ struct Statistics: View {
           }
         }
       } else {
+        let unit = store.log.seriesUnit(grouping: group, target: target)
         let displayTitle =
           target.isEmpty ? (kind == .volume ? "Exercise" : kind.rawValue) : label(target)
         HStack {
@@ -259,7 +261,7 @@ struct Statistics: View {
             Chart(best.keys.sorted(), id: \.self) { n in
               BarMark(
                 x: .value("Reps", n),
-                y: .value(store.unit.rawValue, store.unit.display(best[n] ?? 0))
+                y: .value(unit.rawValue, unit.display(best[n] ?? 0))
               ).foregroundStyle(palette.accent)
             }.frame(height: 136)
           }
@@ -272,7 +274,7 @@ struct Statistics: View {
             empty
           } else {
             let suffix =
-              kind == .max || metric == .load ? store.unit.rawValue : metric.rawValue.lowercased()
+              kind == .max || metric == .load ? unit.rawValue : metric.rawValue.lowercased()
             Text(display(points.last?.value ?? 0) + " " + suffix).font(.headline)
             Chart(points) { point in
               BarMark(x: .value("Period", point.date, unit: .day), y: .value("Value", point.value))

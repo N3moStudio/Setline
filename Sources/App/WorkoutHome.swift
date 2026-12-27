@@ -388,7 +388,7 @@ struct SessionSummary: View {
             ForEach(b.pinnedAtFinish?.items ?? []) { item in
               Label(item.text, systemImage: "pin").font(.footnote).foregroundStyle(palette.muted)
             }
-            LoggedSets(block: b, unit: session.loggedUnit ?? store.unit)
+            LoggedSets(block: b, unit: b.loggedWeightUnit ?? session.loggedUnit ?? store.unit)
             SavedNoteFields(location: .workout(session: snapshot.id, block: b.id))
           }.card()
         }

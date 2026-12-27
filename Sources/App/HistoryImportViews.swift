@@ -115,7 +115,7 @@ struct WorkoutDateReview: View {
           ForEach(workout.blocks) { block in
             VStack(alignment: .leading, spacing: 10) {
               MovementLabel(exercise: block.exercise)
-              LoggedSets(block: block, unit: workout.loggedUnit ?? .kg)
+              LoggedSets(block: block, unit: block.loggedWeightUnit ?? workout.loggedUnit ?? .kg)
               ForEach(block.note?.items ?? []) { item in
                 Label(item.text, systemImage: "doc").accessibilityLabel(
                   "Exercise note, " + item.text)

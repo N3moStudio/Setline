@@ -294,6 +294,7 @@ private struct RoutineTargets: View {
 
   var body: some View {
     let exercise = store.exercise(block.exercise)
+    let unit = store.log.settings.weightUnit(for: exercise)
     let seconds = store.log.rest(for: exercise)
     VStack(alignment: .leading, spacing: 6) {
       Button {
@@ -313,23 +314,27 @@ private struct RoutineTargets: View {
           .contentShape(Rectangle())
       }.buttonStyle(.plain)
       if !type.isAccessibilitySize {
-        row(nil, label: "SET").font(.caption.weight(.medium)).foregroundStyle(palette.muted)
+        row(nil, label: "SET", metric: exercise.metric, unit: unit).font(.caption.weight(.medium))
+          .foregroundStyle(palette.muted)
         Divider()
       }
       ForEach(Array(block.sets.enumerated()), id: \.element.id) { index, set in
         // A metric change also clears incompatible targets when the routine starts.
         let target = exercise.metric == block.exercise.metric ? set : Entry(warmup: set.warmup)
         let title = "Set \(index + 1)"
-        let summary = target.summary(store.unit).nonBlank ?? "No target"
+        let summary = target.summary(unit).nonBlank ?? "No target"
         if type.isAccessibilitySize {
           VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.headline)
             Text(summary).monospacedDigit()
           }.padding(.vertical, 6)
         } else {
-          row(target, label: target.type == .normal ? "\(index + 1)" : target.type.title)
-            .font(.body.monospacedDigit()).frame(minHeight: 30)
-            .accessibilityElement(children: .ignore).accessibilityLabel(title + ", " + summary)
+          row(
+            target, label: target.type == .normal ? "\(index + 1)" : target.type.title,
+            metric: exercise.metric, unit: unit
+          )
+          .font(.body.monospacedDigit()).frame(minHeight: 30)
+          .accessibilityElement(children: .ignore).accessibilityLabel(title + ", " + summary)
         }
       }
       Divider().padding(.top, 10)
@@ -337,10 +342,8 @@ private struct RoutineTargets: View {
       .sheet(isPresented: $rest) { ExerciseRest(exercise: exercise) }
   }
 
-  private func row(_ set: Entry?, label: String) -> some View {
-    let metric = store.exercise(block.exercise).metric
-    let unit = store.unit
-    return HStack(spacing: 8) {
+  private func row(_ set: Entry?, label: String, metric: Metric, unit: Unit) -> some View {
+    HStack(spacing: 8) {
       Text(label).frame(maxWidth: .infinity, alignment: .leading)
       if metric.weight {
         cell(
@@ -581,10 +584,12 @@ private struct RoutineBlock: View {
   let replace: () -> Void
   @State private var target: Entry?
   var body: some View {
+    let exercise = store.exercise(block.exercise)
+    let unit = store.log.settings.weightUnit(for: exercise)
     VStack(alignment: .leading, spacing: 10) {
       SupersetLabel(block: block, blocks: blocks)
       HStack {
-        MovementLabel(exercise: store.exercise(block.exercise))
+        MovementLabel(exercise: exercise)
         Spacer(minLength: 4)
         if blocks.count > 1 {
           SupersetMenu(block: block, blocks: $blocks)
@@ -604,7 +609,7 @@ private struct RoutineBlock: View {
         Button {
           target = entry
         } label: {
-          let text = entry.summary(store.unit)
+          let text = entry.summary(unit)
           HStack {
             Text("Set \((block.sets.firstIndex(of:entry) ?? 0)+1)").foregroundStyle(palette.muted)
             Spacer()
@@ -625,7 +630,7 @@ private struct RoutineBlock: View {
             get: { block.sets.first { $0.id == entry.id } ?? entry },
             set: { new in
               if let i = block.sets.firstIndex(where: { $0.id == entry.id }) { block.sets[i] = new }
-            }), metric: block.exercise.metric, planning: true)
+            }), exercise: block.exercise, planning: true)
       }
   }
 }

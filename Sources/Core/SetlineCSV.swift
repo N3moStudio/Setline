@@ -41,7 +41,7 @@ enum SetlineCSV {
         "Set type", "RPE", "Workout note", "Exercise note", "Pinned cue", "End", "Unit",
         "Workout ID", "Block ID", "Exercise ID", "Track", "Category", "Target", "Equipment",
         "Routine ID", "More exercise notes", "More pinned cues",
-        "Superset ID", "Target reps min", "Target reps max",
+        "Superset ID", "Target reps min", "Target reps max", "Exercise unit",
       ]
     ]
     for s in history {
@@ -61,10 +61,13 @@ enum SetlineCSV {
             (s.end ?? s.start).ISO8601Format(), s.loggedUnit?.rawValue ?? "kg", s.id.uuidString,
             block.id.uuidString, e.id,
             e.metric.title, e.category, e.target, e.equipment, s.routineID?.uuidString ?? "",
+          ]
+          fields += [
             includeNotes ? remainder(block.note) : "",
             includeNotes ? remainder(block.pinnedAtFinish) : "",
             block.supersetID?.uuidString ?? "",
             set.repRange.map { String($0.low) } ?? "", set.repRange.map { String($0.high) } ?? "",
+            block.loggedWeightUnit?.rawValue ?? "",
           ]
           rows.append(fields)
         }
@@ -414,6 +417,19 @@ struct CSVBuilder {
         Block(
           id: blockID ?? UUID(), exercise: exercise, sets: [],
           note: local, pinnedAtFinish: pinned, supersetID: superset))
+    }
+    // Only the Setline export uses this column as a display snapshot.
+    // The kg column above always stores the actual load, including lb exercises.
+    if !hevy, workoutID != nil, blockID != nil, row["kg"] != nil, row["unit"] != nil,
+      let savedUnit = try Unit.imported(field("exercise unit"))
+    {
+      guard exercise.metric.weight else {
+        throw TransferError("Only exercises with weights can have a weight unit.")
+      }
+      if let prior = pack.workouts[index].blocks[b].loggedWeightUnit, prior != savedUnit {
+        throw TransferError("Conflicting weight units in one exercise block.")
+      }
+      pack.workouts[index].blocks[b].loggedWeightUnit = savedUnit
     }
     if let blockID { explicitBlocks[index, default: [:]][blockID] = b }
     if hevy, let superset { hevyRounds[superset, default: [:]][exercise.id] = b }

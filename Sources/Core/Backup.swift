@@ -76,7 +76,9 @@ extension Journal {
     for session in sessions {
       guard distinct(session.blocks.map(\.id)) else { return false }
       for block in session.blocks {
-        guard distinct(block.sets.map(\.id)), block.exercise.isPortable else { return false }
+        guard distinct(block.sets.map(\.id)), block.exercise.isPortable,
+          block.loggedWeightUnit == nil || block.exercise.metric.weight
+        else { return false }
         for entry in block.sets {
           guard entry.inRange, entry.repRange == nil || block.exercise.metric.repsRequired,
             !entry.done || entry.valid(for: block.exercise.metric)

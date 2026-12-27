@@ -52,6 +52,7 @@ struct ExerciseDetails: View {
   }
   var body: some View {
     let ex = store.exercise(item)
+    let unit = store.log.settings.weightUnit(for: ex)
     let progress = ExerciseProgress(exercise: ex, history: store.log.history)
     NavigationStack {
       VStack(spacing: 0) {
@@ -81,13 +82,15 @@ struct ExerciseDetails: View {
                 FormVideo(exercise: ex, active: tab == .summary)
               }
               identity(ex)
-              ExerciseChart(progress: progress).id(ex.metric)
-              ExerciseRecords(progress: progress)
+              ExerciseChart(progress: progress, unit: unit).id(ex.metric)
+              ExerciseRecords(progress: progress, unit: unit)
               defaults(ex)
             }.padding()
           }.accessibilityHidden(tab != .summary).tag(DetailTab.summary)
-          ExerciseHistory(ex: ex, sessions: progress.sessions).accessibilityHidden(tab != .history)
-            .tag(DetailTab.history)
+          ExerciseHistory(ex: ex, sessions: progress.sessions, unit: unit).accessibilityHidden(
+            tab != .history
+          )
+          .tag(DetailTab.history)
           ScrollView {
             VStack(alignment: .leading, spacing: 16) {
               identity(ex, guide: true)
@@ -184,6 +187,14 @@ struct ExerciseDetails: View {
     VStack(spacing: 0) {
       detailRow("Track", ex.metric.title)
       Divider()
+      if ex.metric.weight {
+        LabeledContent {
+          ExerciseUnitMenu(exercise: ex)
+        } label: {
+          Text("Weight unit").foregroundStyle(palette.muted)
+        }.frame(minHeight: 48)
+        Divider()
+      }
       detailRow("Equipment", ex.equipment)
       Divider()
       Button {
@@ -231,9 +242,9 @@ extension ExerciseMeasure {
 }
 
 private struct ExerciseChart: View {
-  @Environment(Store.self) private var store
   @Environment(\.palette) private var palette
   let progress: ExerciseProgress
+  let unit: Unit
   @State private var range = GraphRange.year
   @State private var metric: ExerciseMeasure?
   @State private var selection: Date?
@@ -249,7 +260,7 @@ private struct ExerciseChart: View {
       HStack {
         if let point {
           VStack(alignment: .leading, spacing: 3) {
-            Text(current.formatted(current.value(point.entries), unit: store.unit)).font(
+            Text(current.formatted(current.value(point.entries), unit: unit)).font(
               .headline.monospacedDigit())
             Text(point.date.formatted(date: .abbreviated, time: .omitted)).font(.caption)
               .foregroundStyle(palette.muted)
@@ -317,7 +328,7 @@ private struct ExerciseChart: View {
   private func plot(_ data: [ExerciseProgress.Result]) -> some View {
     Chart {
       ForEach(data) { point in
-        let value = current.displayValue(current.value(point.entries), unit: store.unit)
+        let value = current.displayValue(current.value(point.entries), unit: unit)
         LineMark(x: .value("Date", point.date), y: .value(current.rawValue, value)).foregroundStyle(
           palette.accent)
         PointMark(x: .value("Date", point.date), y: .value(current.rawValue, value))
@@ -334,10 +345,10 @@ private struct ExerciseChart: View {
 }
 
 private struct ExerciseRecords: View {
-  @Environment(Store.self) private var store
   @Environment(\.palette) private var palette
   @Environment(\.dynamicTypeSize) private var size
   let progress: ExerciseProgress
+  let unit: Unit
   @State private var expanded = false
   @State private var help = false
   var body: some View {
@@ -381,7 +392,7 @@ private struct ExerciseRecords: View {
               LabeledContent(
                 reps == 1 ? "1 rep" : "\(reps) reps",
                 value: ExerciseMeasure.heaviest.formatted(
-                  all.bestByReps[reps] ?? 0, unit: store.unit)
+                  all.bestByReps[reps] ?? 0, unit: unit)
               )
               .font(.subheadline).padding(.vertical, 6)
             }
@@ -400,17 +411,17 @@ private struct ExerciseRecords: View {
   }
   private func recordValue(_ key: ExerciseMeasure, _ record: ExerciseProgress.Records) -> String {
     if key == .setVolume, let entry = record.bestVolumeSet {
-      return ExerciseMeasure.heaviest.formatted(entry.kg, unit: store.unit) + " × \(entry.reps)"
+      return ExerciseMeasure.heaviest.formatted(entry.kg, unit: unit) + " × \(entry.reps)"
     }
-    return key.formatted(record.values[key] ?? 0, unit: store.unit)
+    return key.formatted(record.values[key] ?? 0, unit: unit)
   }
 }
 
 private struct ExerciseHistory: View {
-  @Environment(Store.self) private var store
   @Environment(\.palette) private var palette
   let ex: Exercise
   let sessions: [Session]
+  let unit: Unit
   var body: some View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 18) {
@@ -445,7 +456,7 @@ private struct ExerciseHistory: View {
               }
               notes(block.pinnedAtFinish, icon: "pin")
               notes(block.note, icon: "doc")
-              LoggedSets(block: block, unit: store.unit)
+              LoggedSets(block: block, unit: unit)
             }
           }
           Divider()

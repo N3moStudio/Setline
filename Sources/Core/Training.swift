@@ -112,6 +112,8 @@ struct Block: Identifiable, Codable, Equatable {
   var note: NoteList?
   var pinnedAtFinish: NoteList?
   var supersetID: UUID?
+  // Set only on completed exercise blocks. Actual loads always stay in kg.
+  var loggedWeightUnit: Unit?
   var completedSets: [Entry] { sets.filter { $0.done && $0.valid(for: exercise.metric) } }
   var hasLoggedData: Bool {
     note?.nonBlank != nil || sets.contains { $0.done || $0.started != nil }
@@ -294,6 +296,7 @@ struct Journal: Codable, Equatable {
     session.blocks = session.blocks.compactMap { item in
       var block = item
       block.sets = item.completedSets
+      block.loggedWeightUnit = settings.preferredWeightUnit(for: item.exercise)
       block.pinnedAtFinish = notes[item.exercise.id]?.nonBlank
       block.note = item.note?.nonBlank
       return block.sets.isEmpty ? nil : block

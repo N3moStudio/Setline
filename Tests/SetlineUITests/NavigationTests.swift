@@ -503,6 +503,54 @@ final class NavigationTests: XCTestCase {
   }
 
   @MainActor
+  func testExerciseUnitOverrideInOneWorkout() {
+    let app = launch(
+      importing: """
+        Date,Workout,Exercise,Weight,Unit,Reps,RPE
+        2026-03-14,Upper Day,Flat Barbell Bench Press,115,lb,10,7
+        2026-03-14,Upper Day,Chest-Supported Dumbbell Row,35,lb,12,8
+        """)
+    let home = app.buttons["start-workout"].firstMatch
+    XCTAssertTrue(home.waitForExistence(timeout: 25))
+    app.tabBars.buttons["Routines"].tap()
+    let start = app.buttons["start-Upper Day"].firstMatch
+    XCTAssertTrue(start.waitForExistence(timeout: 10))
+    start.tap()
+    let menu = app.buttons["weight-unit-flat-barbell-bench-press"].firstMatch
+    XCTAssertTrue(menu.waitForExistence(timeout: 10))
+    assertWeight(app.textFields["set-input-lb"].firstMatch, "115")
+    menu.tap()
+    let kg = app.buttons["exercise-unit-kg"].firstMatch
+    if kg.waitForExistence(timeout: 4) {
+      snapshot("100-ExerciseUnitMenu")
+      kg.tap()
+    } else {
+      app.buttons["Kilograms (kg)"].firstMatch.tap()
+    }
+    let converted = app.textFields["set-input-kg"].firstMatch
+    XCTAssertTrue(converted.waitForExistence(timeout: 8))
+    assertWeight(converted, "52.16")
+    assertWeight(app.textFields["set-input-lb"].firstMatch, "35")
+    XCTAssertEqual(app.buttons["Select RPE"].firstMatch.value as? String, "7")
+    snapshot("101-MixedWeightUnits")
+    app.terminate()
+    app.launch()
+    XCTAssertTrue(home.waitForExistence(timeout: 25))
+    home.tap()
+    XCTAssertTrue(converted.waitForExistence(timeout: 10))
+    assertWeight(converted, "52.16")
+    menu.tap()
+    let reset = app.buttons["exercise-unit-default"].firstMatch
+    if reset.waitForExistence(timeout: 4) {
+      reset.tap()
+    } else {
+      app.buttons["Use default (lb)"].firstMatch.tap()
+    }
+    assertWeight(app.textFields["set-input-lb"].firstMatch, "115")
+    XCTAssertFalse(converted.exists)
+  }
+
+  @MainActor
   func testAdjustKilogramsWithLargerText() {
     let app = launch()
     let settings = app.buttons["open-settings"].firstMatch

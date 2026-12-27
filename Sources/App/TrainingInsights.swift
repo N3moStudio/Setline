@@ -244,6 +244,7 @@ private struct InsightDetail: View {
         Button {
           item = rank.exercise
         } label: {
+          let unit = store.log.settings.weightUnit(for: rank.exercise)
           let layout =
             type.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
@@ -253,7 +254,7 @@ private struct InsightDetail: View {
             Text(
               kind == .main
                 ? (rank.count == 1 ? "1 workout" : "\(rank.count) workouts")
-                : display(store.unit.display(rank.heaviest)) + " " + store.unit.rawValue
+                : display(unit.display(rank.heaviest)) + " " + unit.rawValue
             )
             .font(.subheadline).monospacedDigit().foregroundStyle(palette.accent)
             .fixedSize(horizontal: true, vertical: false)

@@ -200,7 +200,7 @@ struct PreviousSetButton: View {
   @Environment(\.palette) private var palette
   let previous: Entry?
   @Binding var entry: Entry
-  @Environment(Store.self) var store
+  let unit: Unit
   var body: some View {
     Button {
       guard let previous else { return }
@@ -216,17 +216,16 @@ struct PreviousSetButton: View {
       }.font(.caption.monospacedDigit()).foregroundStyle(palette.muted).frame(
         maxWidth: .infinity, minHeight: 44)
     }.buttonStyle(.plain).disabled(previous == nil || entry.done || entry.started != nil)
-      .accessibilityLabel(
-        previous.map { "Previous " + $0.summary(store.unit) } ?? "No previous set")
+      .accessibilityLabel(previous.map { "Previous " + $0.summary(unit) } ?? "No previous set")
   }
   private func short(_ entry: Entry) -> String {
     if entry.reps > 0 && (entry.kg > 0 || entry.zeroLoad == true) {
-      return display(store.unit.display(entry.kg)) + store.unit.rawValue + " × "
+      return display(unit.display(entry.kg)) + unit.rawValue + " × "
         + String(entry.reps)
     }
     var value = entry
     value.type = .normal
     value.rpe = nil
-    return value.summary(store.unit)
+    return value.summary(unit)
   }
 }

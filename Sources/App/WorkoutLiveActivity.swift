@@ -16,13 +16,14 @@ private struct NextSet {
   let entryID: UUID
   let card: WorkoutAttributes.CurrentSet
 
-  init?(_ session: Session, unit: Unit) {
+  init?(_ session: Session, settings: Settings) {
     let timed = session.blocks.first { $0.sets.contains { !$0.done && $0.started != nil } }
     guard let block = timed ?? session.nextBlock,
       let index = block.sets.firstIndex(where: { !$0.done && (timed == nil || $0.started != nil) })
     else { return nil }
     let entry = block.sets[index]
     let exercise = block.exercise
+    let unit = settings.weightUnit(for: exercise)
     let metric = exercise.metric
     let artwork = exercise.artwork ?? exercise.id
     let valid = entry.valid(for: metric)
@@ -72,7 +73,7 @@ private struct Snapshot: Equatable {
       title: String(session.displayName.unicodeScalars.prefix(80)),
       start: session.start, sets: session.completed, volume: volume,
       restUntil: rest, restStartedAt: rest == nil ? nil : journal.restStartedAt,
-      next: NextSet(session, unit: unit)?.card)
+      next: NextSet(session, settings: journal.settings)?.card)
   }
 
   var content: ActivityContent<WorkoutAttributes.ContentState> {
@@ -139,7 +140,7 @@ enum WorkoutActivityActions {
     switch action {
     case .complete:
       guard snapshot.state.restUntil == nil,
-        let next = NextSet(session, unit: journal.settings.unit),
+        let next = NextSet(session, settings: journal.settings),
         next.card.completionKey == target
       else { return false }
       journal.mark(next.blockID, next.entryID, now: now)
