@@ -6,11 +6,9 @@ import UniformTypeIdentifiers
 
 struct FormClip: Identifiable {
   struct Credit: Decodable {
-    let id, name, equipment, title, author, license: String
-    let source, terms: URL
+    let id, name, equipment: String
+    let metric: Metric
     let duration: Double
-    let notice: String?
-    let changes: String
   }
 
   let movie, poster: URL
@@ -22,7 +20,7 @@ struct FormClip: Identifiable {
 @Observable @MainActor
 final class FormLibrary {
   private let directory: URL
-  private let bundled: [String: FormClip]
+  private var bundled: [String: FormClip]
   private var personal: [String: Recording]
   private struct Recording: Codable {
     let token: UUID
@@ -52,6 +50,14 @@ final class FormLibrary {
     bundled = demos
   }
 
+  // A previously created exercise can be linked to an identical library row
+  // under a journal-specific ID. Keep using the original resource URLs.
+  func link(_ collection: ExerciseCollection) {
+    for (id, row) in collection.byID where row.id != id {
+      bundled[id] = bundled[row.id]
+    }
+  }
+
   func clip(for exercise: Exercise) -> FormClip? {
     if let local = personal[exercise.id] {
       let root = directory.appendingPathComponent(local.token.uuidString)
@@ -61,7 +67,7 @@ final class FormLibrary {
     }
     // A copied illustration or a renamed movement must never inherit somebody else's demo.
     guard let clip = bundled[exercise.id], clip.credit?.name == exercise.name,
-      clip.credit?.equipment == exercise.equipment
+      clip.credit?.equipment == exercise.equipment, clip.credit?.metric == exercise.metric
     else { return nil }
     return clip
   }
@@ -137,7 +143,6 @@ private struct PickedMovie: Transferable {
 
 struct FormVideo: View {
   @Environment(Store.self) private var store
-  @Environment(\.palette) private var palette
   @Environment(\.scenePhase) private var phase
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   let exercise: Exercise
@@ -158,7 +163,7 @@ struct FormVideo: View {
         } label: {
           Image(uiImage: frame).resizable().scaledToFit()
             .frame(maxWidth: .infinity, maxHeight: 300)
-            .background(.black)
+            .background(clip.credit == nil ? Color.black : Color(white: 0.966))
             .overlay {
               if active && !reduceMotion && phase == .active && showing == nil {
                 FormLoop(movie: clip.movie, paused: paused)
@@ -166,16 +171,13 @@ struct FormVideo: View {
               }
             }
             .overlay(alignment: .bottomLeading) {
-              HStack(spacing: 7) {
-                Image(systemName: "play.fill")
-                Text("Watch form").fontWeight(.semibold)
-                Text(clock(Int(clip.duration.rounded()))).monospacedDigit()
-              }.font(.subheadline).foregroundStyle(.white)
-                .padding(.vertical, 8).padding(.horizontal, 12)
-                .background(.black.opacity(0.74), in: Capsule()).padding(10)
+              Image(systemName: "arrow.up.left.and.arrow.down.right").font(.caption.bold())
+                .foregroundStyle(.white).frame(width: 30, height: 30)
+                .background(.black.opacity(0.68), in: Circle()).padding(9)
             }
             .clipShape(RoundedRectangle(cornerRadius: 18))
-        }.buttonStyle(.plain).accessibilityLabel("Watch form for " + exercise.name)
+        }.buttonStyle(.plain).accessibilityLabel("Watch form for " + store.libraryName(exercise))
+          .accessibilityHint("Opens full screen with half-speed playback.")
           .accessibilityIdentifier("play-form")
           .overlay(alignment: .topTrailing) {
             if !reduceMotion {
@@ -190,30 +192,27 @@ struct FormVideo: View {
             }
           }
       }
-      HStack {
-        if let credit = clip?.credit {
-          Text(credit.author).font(.footnote).foregroundStyle(palette.muted)
-          Spacer()
-        }
-        if loading {
-          ProgressView("Preparing video…")
-        } else {
-          PhotosPicker(selection: $selection, matching: .videos) {
-            Label(clip == nil ? "Add Form Video" : "Use My Video", systemImage: "video.badge.plus")
+      if clip?.credit == nil {
+        HStack {
+          if loading {
+            ProgressView("Preparing video…")
+          } else {
+            PhotosPicker(selection: $selection, matching: .videos) {
+              Label(
+                clip == nil ? "Add Form Video" : "Use My Video", systemImage: "video.badge.plus"
+              )
               .frame(minHeight: 44)
-          }.accessibilityIdentifier("choose-form")
-          if let clip, clip.credit == nil {
-            Spacer()
-            Button("Remove", role: .destructive) { removing = true }.frame(minHeight: 44)
+            }.accessibilityIdentifier("choose-form")
+            if let clip, clip.credit == nil {
+              Spacer()
+              Button("Remove", role: .destructive) { removing = true }.frame(minHeight: 44)
+            }
           }
-        }
-      }.font(.subheadline)
-      if let notice = clip?.credit?.notice {
-        Text(notice).font(.caption).foregroundStyle(palette.muted)
+        }.font(.subheadline)
       }
     }
     .fullScreenCover(item: $showing) { clip in
-      FormPlayback(clip: clip, name: exercise.name)
+      FormPlayback(clip: clip, name: store.libraryName(exercise))
     }
     .task(id: selection) {
       guard let selection else { return }
@@ -284,7 +283,6 @@ private struct FormPlayback: View {
   @State private var player = AVQueuePlayer()
   @State private var looper: AVPlayerLooper?
   @State private var slow = false
-  @State private var credits = false
   @State private var unavailable = false
 
   var body: some View {
@@ -297,14 +295,7 @@ private struct FormPlayback: View {
             .thinMaterial, in: Circle())
         }.accessibilityLabel("Close video").accessibilityIdentifier("close-form")
         Text(name).font(.headline).multilineTextAlignment(.center).frame(maxWidth: .infinity)
-        if clip.credit != nil {
-          Button {
-            player.pause()
-            credits = true
-          } label: {
-            Image(systemName: "info.circle").frame(width: 44, height: 44)
-          }.accessibilityLabel("Video credits")
-        }
+        Color.clear.frame(width: 44, height: 44).accessibilityHidden(true)
       }.padding(.horizontal)
       if unavailable {
         ContentUnavailableView("Video unavailable", systemImage: "video.slash")
@@ -350,26 +341,6 @@ private struct FormPlayback: View {
       looper?.disableLooping()
       player.removeAllItems()
       looper = nil
-    }
-    .sheet(isPresented: $credits) {
-      if let credit = clip.credit {
-        NavigationStack {
-          List {
-            Section {
-              Text(credit.title).font(.headline)
-              Text(credit.author)
-              Link("Original footage", destination: credit.source)
-              Link(credit.license, destination: credit.terms)
-            } footer: {
-              Text(
-                credit.changes + " The same terms apply to both."
-              )
-            }
-            if let notice = credit.notice { Text(notice).font(.footnote) }
-          }.navigationTitle("Video credits").navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Done") { credits = false } }
-        }.presentationDetents([.medium, .large])
-      }
     }
   }
 }

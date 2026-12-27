@@ -272,7 +272,7 @@ final class Store {
   var avatar: AvatarPhoto?
   private(set) var base = [Exercise]()
   private(set) var collection: ExerciseCollection?
-  var catalog: [Exercise] { base + (collection?.additions ?? []) }
+  private(set) var catalog = [Exercise]()
   let directory: URL
   let forms: FormLibrary
   private var canSave: Bool
@@ -292,7 +292,7 @@ final class Store {
   func restore(_ backup: JournalBackup) throws {
     guard canSave else { throw CocoaError(.fileWriteNoPermission) }
     var restored = backup.restoring(over: log)
-    restored.installExamplesIfNeeded(base)
+    restored.installExamplesIfNeeded(catalog)
     try replaceJournal(restored)
   }
   func replaceJournal(_ restored: Journal) throws {
@@ -320,8 +320,15 @@ final class Store {
         throw CocoaError(.fileNoSuchFile)
       }
       base = try JSONDecoder().decode([Exercise].self, from: Data(contentsOf: url))
+      catalog = base
       guard !preview else {
-        log.installExamplesIfNeeded(base)
+        if let manifest = Bundle.main.url(
+          forResource: "Exercises", withExtension: "json", subdirectory: "Art")
+        {
+          collection = try ExerciseCollection(data: Data(contentsOf: manifest), base: base)
+          catalog = collection?.catalog(from: base) ?? base
+        }
+        log.installExamplesIfNeeded(catalog)
         log.profileName = "Alex"
         return
       }
@@ -330,7 +337,7 @@ final class Store {
       if FileManager.default.fileExists(atPath: file.path) {
         log = try JSONDecoder().decode(Journal.self, from: Data(contentsOf: file))
       }
-      // Extra exercises are shipped with their native artwork. Resolve older
+      // The ordered index defines the current built-in library. Resolve older
       // custom exercises against the journal before building the lookup table.
       var libraryURL = Bundle.main.url(
         forResource: "Exercises", withExtension: "json", subdirectory: "Art")
@@ -348,11 +355,15 @@ final class Store {
           collection = try ExerciseCollection(
             data: Data(contentsOf: libraryURL),
             base: base, local: log.overrides)
+          if let collection {
+            catalog = collection.catalog(from: base)
+            forms.link(collection)
+          }
         } catch {
           message = "Some exercises could not be loaded. Your saved workouts are still available."
         }
       }
-      log.installExamplesIfNeeded(base)
+      log.installExamplesIfNeeded(catalog)
       avatar = AvatarPhoto.read(in: directory, id: log.profilePhotoID)
       #if DEBUG
         if folder.hasPrefix("UITests-"),
@@ -434,7 +445,10 @@ final class Store {
       thumbnails.removeObject(forKey: old as NSUUID)
     }
   }
-  var library: [Exercise] { log.library(catalog) }
+  var library: [Exercise] {
+    let merged = log.library(catalog)
+    return collection?.visibleLibrary(merged) ?? merged
+  }
   var unit: Unit { log.settings.unit }
   var calendar: Calendar {
     var cal = Calendar.current

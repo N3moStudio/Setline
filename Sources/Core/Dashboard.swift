@@ -109,8 +109,8 @@ struct DiscoverRoutine: Identifiable {
     ]
     let data = [
       ("At home", "Living Room Strength", "legs push lunge bridge plank"),
-      ("At home", "Core & Glutes", "abs bridge side stationary-bodyweight-split-squat"),
-      ("Travel", "Hotel Room Circuit", "chair-sit-to-stand standing-wall-push-up lunge abs"),
+      ("At home", "Core & Glutes", "abs bridge side alternating-bodyweight-reverse-lunge"),
+      ("Travel", "Hotel Room Circuit", "legs kneeling-floor-push-up lunge abs"),
       (
         "Travel", "No Equipment Express",
         "legs floor-pike-push-up bridge bodyweight-standing-calf-raise"
@@ -127,16 +127,16 @@ struct DiscoverRoutine: Identifiable {
       ),
       (
         "Bands", "Resistance Band Circuit",
-        "banded-bodyweight-squat standing-resistance-band-chest-press seated-resistance-band-row resistance-band-good-morning"
+        "banded-bodyweight-squat standing-resistance-band-chest-press bent-over-resistance-band-row lateral-mini-band-walk"
       ),
       (
-        "Bands", "Band Shoulders & Arms",
-        "resistance-band-pull-apart resistance-band-lateral-raise standing-resistance-band-curl resistance-band-triceps-pushdown"
+        "Bands", "Band Upper Body",
+        "resistance-band-pull-apart resistance-band-lateral-raise kneeling-resistance-band-lat-pulldown standing-resistance-band-chest-press"
       ),
-      ("Cardio & HIIT", "Bike & Row", "stationary-bike-intervals rowing-machine-intervals"),
+      ("Cardio & HIIT", "Bike & Row", "stationary-bike-intervals steady-rowing-machine-session"),
       (
         "Cardio & HIIT", "Mixed Intervals",
-        "air-bike-sprint-intervals alternating-battle-rope-waves bodyweight-burpee-intervals"
+        "air-bike-ride alternating-battle-rope-waves full-burpee-with-push-up"
       ),
       ("Bodyweight", "Bodyweight Basics", "legs push pull plank"),
       ("Bodyweight", "Lower Body & Core", "lunge bridge bodyweight-wall-sit abs side"),
@@ -146,7 +146,7 @@ struct DiscoverRoutine: Identifiable {
       ("Gym", "Lower Day", "front rdl ham calf abs"),
       (
         "Kettlebells", "Kettlebell Full Body",
-        "kettlebell-goblet-squat single-kettlebell-deadlift standing-single-arm-kettlebell-press single-arm-kettlebell-row"
+        "kettlebell-goblet-squat two-hand-kettlebell-swing standing-single-arm-kettlebell-press single-arm-kettlebell-clean"
       ),
       ("Strength", "5×5 · Day A", "squat bench row"),
       ("Strength", "5×5 · Day B", "squat press dead"),
@@ -167,8 +167,9 @@ struct DiscoverRoutine: Identifiable {
       ("Strength", "Operator · Day A", "squat bench pull"),
     ]
     let items = Dictionary(uniqueKeysWithValues: catalog.map { ($0.id, $0) })
-    return data.map { category, name, ids in
-      let blocks = ids.split(separator: " ").compactMap { part -> Block? in
+    return data.compactMap { category, name, ids in
+      let movements = ids.split(separator: " ")
+      let blocks = movements.compactMap { part -> Block? in
         guard let e = items[aliases[String(part)] ?? String(part)] else { return nil }
         let five = name.hasPrefix("5×5")
         return Block(
@@ -177,6 +178,8 @@ struct DiscoverRoutine: Identifiable {
             Entry(reps: e.metric.repsRequired ? (five ? 5 : 0) : 0)
           })
       }
+      // A partial template can silently change the intended workout.
+      guard blocks.count == movements.count else { return nil }
       return Self(category: category, routine: Routine(name: name, blocks: blocks))
     }
   }

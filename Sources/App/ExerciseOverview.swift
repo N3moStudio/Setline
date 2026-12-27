@@ -66,8 +66,9 @@ struct ExerciseDetails: View {
               if !steps.isEmpty {
                 ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                   HStack(alignment: .firstTextBaseline, spacing: 14) {
-                    Text("\(index + 1).").fontWeight(.semibold).monospacedDigit()
-                    Text(step).fixedSize(horizontal: false, vertical: true)
+                    Text("\(index + 1)").monospacedDigit().font(.subheadline.bold())
+                      .foregroundStyle(palette.muted).frame(minWidth: 18)
+                    Text(step).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
                   }.accessibilityElement(children: .combine)
                 }
               }
@@ -130,13 +131,13 @@ struct ExerciseDetails: View {
       Button {
         largeImage = true
       } label: {
-        Art(exercise: ex, size: guide ? 84 : 60)
+        Art(exercise: ex, size: 56)
       }.buttonStyle(.plain).accessibilityLabel("Enlarge exercise picture")
         .accessibilityIdentifier(guide ? "guide-picture" : "summary-picture")
       VStack(alignment: .leading, spacing: 4) {
         Text(store.libraryName(ex)).font(.title3.bold())
         Text("Primary · " + ex.target).foregroundStyle(palette.muted).font(.subheadline)
-        if let other = ex.secondary, !other.isEmpty {
+        if !guide, let other = ex.secondary, !other.isEmpty {
           Text("Secondary · " + other.joined(separator: ", ")).font(.subheadline).foregroundStyle(
             palette.muted)
         }

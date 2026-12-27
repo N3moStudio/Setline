@@ -443,7 +443,7 @@ struct ExploreRoutines: View {
       }.padding().padding(.bottom, 60)
     }.pageSurface().navigationTitle("Explore Routines").navigationBarTitleDisplayMode(.inline)
       .searchable(text: $query, prompt: "Routine, exercise or equipment")
-      .onAppear { if items.isEmpty { items = DiscoverRoutine.library(store.base) } }
+      .onAppear { if items.isEmpty { items = DiscoverRoutine.library(store.catalog) } }
       .sheet(item: $selection) { routine in RoutineEditor(draft: routine, onSaved: { dismiss() }) }
   }
 }

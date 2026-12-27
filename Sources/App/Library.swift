@@ -64,7 +64,6 @@ struct Library: View {
   @State private var group = "All"
   @State private var filters = ExerciseFilters()
   @State private var addAfterDetails = false
-  @State private var withVideo = false
   @State private var filterSheet: FilterKind?
   @State private var selected = [Exercise]()
   @State private var sheet: Destination?
@@ -77,18 +76,10 @@ struct Library: View {
     return focusSearchOnOpen ? "Add Exercise" : "Pick Exercise"
   }
   private func refresh() {
-    let full = store.library
-    if let library = store.collection {
-      let mainList = library.filterLibrary(full, onlyCollection: true)
-      featured = Set(mainList.map(\.id))
-      let extras = full.filter { !featured.contains($0.id) }
-      search = ExerciseSearch(
-        items: mainList + extras, history: store.log.history,
-        displayNames: library.byID.mapValues(\.name))
-    } else {
-      featured = []
-      search = ExerciseSearch(items: full, history: store.log.history)
-    }
+    featured = Set(store.collection?.orderedIDs ?? [])
+    search = ExerciseSearch(
+      items: store.library, history: store.log.history,
+      displayNames: store.collection?.byID.mapValues(\.name) ?? [:])
   }
   enum Destination: Identifiable {
     case detail(Exercise)
@@ -101,7 +92,6 @@ struct Library: View {
   private var candidates: [Exercise] {
     search.results(for: filter).filter {
       $0.id != replacing?.exercise.id && (group == "All" || $0.category == group)
-        && (!withVideo || store.forms.clip(for: $0) != nil)
     }
   }
   private func filterButton(_ kind: FilterKind) -> some View {
@@ -136,11 +126,10 @@ struct Library: View {
         active ? palette.accent.opacity(0.18) : palette.raised,
         in: RoundedRectangle(cornerRadius: 12))
   }
-  private var filtered: Bool { withVideo || group != "All" || !filters.isEmpty }
+  private var filtered: Bool { group != "All" || !filters.isEmpty }
   private func clearAll() {
     group = "All"
     filters = ExerciseFilters()
-    withVideo = false
   }
   private func filterBar(count: Int) -> some View {
     VStack(spacing: 6) {
@@ -148,7 +137,7 @@ struct Library: View {
         filterButton(.equipment)
         filterButton(.muscles)
       }
-      if withVideo || group != "All" {
+      if group != "All" {
         Button("Clear filters · \(count) results", action: clearAll)
           .font(.subheadline).frame(minHeight: 44).buttonStyle(.borderless)
       }
@@ -173,7 +162,7 @@ struct Library: View {
           HStack {
             MovementLabel(
               exercise: item, showMuscle: onAdd == nil,
-              displayName: onAdd == nil ? store.libraryName(item) : nil)
+              displayName: store.libraryName(item))
             Spacer()
             if onAdd != nil {
               Image(
@@ -244,7 +233,7 @@ struct Library: View {
           Section {
             rows(extras)
           } header: {
-            sectionTitle("More Exercises")
+            sectionTitle("My Exercises")
           }
         }
       }.listStyle(.insetGrouped).listSectionSpacing(14)
@@ -278,7 +267,6 @@ struct Library: View {
               systemImage: filtered
                 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease"
             ) {
-              Toggle("With video", systemImage: "play.rectangle", isOn: $withVideo)
               Picker("Category", selection: $group) {
                 ForEach(["All"] + Exercise.groups, id: \.self) { Text($0) }
               }.pickerStyle(.menu)

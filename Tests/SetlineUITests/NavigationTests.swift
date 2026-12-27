@@ -40,8 +40,8 @@ final class NavigationTests: XCTestCase {
     XCTAssertTrue(second.waitForExistence(timeout: 10))
     XCTAssertLessThan(first.frame.midY, second.frame.midY)
     let more = app.buttons["pick-45-bench-back-extension"].firstMatch
-    XCTAssertTrue(more.waitForExistence(timeout: 8))
-    XCTAssertLessThan(second.frame.midY, more.frame.midY)
+    XCTAssertFalse(more.exists)
+    XCTAssertFalse(app.staticTexts["More Exercises"].exists)
     first.tap()
     let guide = app.buttons["tab-How To"].firstMatch
     XCTAssertTrue(guide.waitForExistence(timeout: 10))
@@ -78,7 +78,8 @@ final class NavigationTests: XCTestCase {
     app.buttons["exercises"].tap()
     let search = app.searchFields.firstMatch
     XCTAssertTrue(search.waitForExistence(timeout: 10))
-    XCTAssertTrue(app.buttons["pick-45-bench-back-extension"].waitForExistence(timeout: 10))
+    XCTAssertTrue(
+      app.buttons["pick-local-56b4f496-fd9c-5cc2-a4c2-17b6ad0a1e86"].waitForExistence(timeout: 10))
     snapshot("03-Exercises")
     search.tap()
     search.typeText("bench press")
@@ -92,7 +93,7 @@ final class NavigationTests: XCTestCase {
     XCTAssertTrue(picture.waitForExistence(timeout: 8))
     snapshot("04-Details")
     picture.tap()
-    let viewer = app.navigationBars["Flat Barbell Bench Press"].firstMatch
+    let viewer = app.navigationBars["Bench Press (Barbell)"].firstMatch
     XCTAssertTrue(viewer.waitForExistence(timeout: 8))
     snapshot("45-ExercisePicture")
     viewer.buttons["Close"].firstMatch.tap()
@@ -198,9 +199,11 @@ final class NavigationTests: XCTestCase {
     RunLoop.current.run(until: Date().addingTimeInterval(0.55))
     let picture = app.buttons["guide-picture"].firstMatch
     XCTAssertTrue(picture.waitForExistence(timeout: 8))
+    XCTAssertTrue(app.buttons["play-form"].firstMatch.waitForExistence(timeout: 8))
+    XCTAssertFalse(app.buttons["choose-form"].exists)
     snapshot("73-ExerciseGuide")
     picture.tap()
-    let preview = app.navigationBars["Wide-Grip Cable Lat Pulldown"].firstMatch
+    let preview = app.navigationBars["Lat Pulldown (Cable)"].firstMatch
     XCTAssertTrue(preview.waitForExistence(timeout: 8))
     preview.buttons["Close"].firstMatch.tap()
     XCTAssertTrue(picture.waitForExistence(timeout: 8))
@@ -220,7 +223,7 @@ final class NavigationTests: XCTestCase {
     XCTAssertTrue(add.waitForExistence(timeout: 10))
     XCTAssertFalse(app.buttons["finish-workout"].firstMatch.isEnabled)
     add.tap()
-    let first = app.buttons["pick-45-bench-back-extension"]
+    let first = app.buttons["pick-local-56b4f496-fd9c-5cc2-a4c2-17b6ad0a1e86"]
     XCTAssertTrue(first.waitForExistence(timeout: 10))
     first.tap()
     let selected = app.buttons["add-selected"]
@@ -311,14 +314,14 @@ final class NavigationTests: XCTestCase {
     XCTAssertTrue(replace.waitForExistence(timeout: 10))
     snapshot("51-ReplaceMenu")
     replace.tap()
-    let backExtension = app.buttons["pick-45-bench-back-extension"].firstMatch
-    XCTAssertTrue(backExtension.waitForExistence(timeout: 10))
-    backExtension.tap()
+    let scissors = app.buttons["pick-local-56b4f496-fd9c-5cc2-a4c2-17b6ad0a1e86"].firstMatch
+    XCTAssertTrue(scissors.waitForExistence(timeout: 10))
+    scissors.tap()
     let accept = app.buttons["add-selected"].firstMatch
     XCTAssertTrue(accept.waitForExistence(timeout: 8))
     snapshot("52-ReplaceExercise")
     accept.tap()
-    let exercise = app.buttons["45° Bench Back Extension"].firstMatch
+    let exercise = app.buttons["Ab Scissors"].firstMatch
     XCTAssertTrue(exercise.waitForExistence(timeout: 10))
     let reps = app.textFields["set-input-reps"].firstMatch
     reps.tap()
@@ -841,7 +844,7 @@ final class NavigationTests: XCTestCase {
     XCTAssertTrue(exercises.waitForExistence(timeout: 10))
     exercises.tap()
     let recent = app.buttons["recent-pick-flat-barbell-bench-press"].firstMatch
-    let catalog = app.buttons["pick-45-bench-back-extension"].firstMatch
+    let catalog = app.buttons["pick-local-56b4f496-fd9c-5cc2-a4c2-17b6ad0a1e86"].firstMatch
     XCTAssertTrue(recent.waitForExistence(timeout: 10))
     XCTAssertTrue(catalog.waitForExistence(timeout: 10))
     XCTAssertLessThan(recent.frame.midY, catalog.frame.midY)
@@ -949,7 +952,7 @@ final class NavigationTests: XCTestCase {
     let add = app.buttons["routine-add"].firstMatch
     XCTAssertTrue(add.waitForExistence(timeout: 10))
     add.tap()
-    let first = app.buttons["pick-45-bench-back-extension"]
+    let first = app.buttons["pick-local-56b4f496-fd9c-5cc2-a4c2-17b6ad0a1e86"]
     XCTAssertTrue(first.waitForExistence(timeout: 10))
     snapshot("25-Select")
     first.tap()

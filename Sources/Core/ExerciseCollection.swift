@@ -30,6 +30,7 @@ struct ExerciseCollection {
   let orderedIDs: [String]
   let byID: [String: Row]
   let additions: [Exercise]
+  private let retiredIDs: Set<String>
 
   init(data: Data, base: [Exercise], local: [String: Exercise] = [:]) throws {
     guard data.count <= Self.byteLimit,
@@ -37,11 +38,11 @@ struct ExerciseCollection {
       file.version == 1, (1...1000).contains(file.exercises.count)
     else { throw Issue.invalid }
     let builtins = Dictionary(uniqueKeysWithValues: base.map { ($0.id, $0) })
+    // A saved edit to one bundled row must never claim another row by alias.
+    let reserved = Set(file.exercises.map(\.id))
     var personal = [String: [Exercise]]()
-    for item in local.values where builtins[item.id] == nil {
-      for label in Set(([item.name] + item.aliases).map(\.matchKey)) {
-        personal[label, default: []].append(item)
-      }
+    for item in local.values where builtins[item.id] == nil && !reserved.contains(item.id) {
+      personal[item.name, default: []].append(item)
     }
     var names = Set<String>()
     var sourceIDs = Set<String>()
@@ -68,9 +69,9 @@ struct ExerciseCollection {
         guard key.hasPrefix("local-"), UUID(uuidString: String(key.dropFirst(6))) != nil else {
           throw Issue.invalid
         }
-        if local[key] == nil, let existing = personal[row.name.matchKey], existing.count == 1,
+        if local[key] == nil, let existing = personal[row.name], existing.count == 1,
           let candidate = existing.first, candidate.equipment == row.equipment,
-          candidate.metric == row.metric, rows[candidate.id] == nil
+          candidate.metric == row.metric, candidate.target == row.target, rows[candidate.id] == nil
         {
           key = candidate.id
         }
@@ -86,6 +87,24 @@ struct ExerciseCollection {
     orderedIDs = ordered
     byID = rows
     additions = extra
+    retiredIDs = Set(builtins.keys).subtracting(ordered)
+  }
+
+  // Keep historical IDs in the journal. Even an old rest-time override should
+  // never put a retired built-in back into the active exercise picker.
+  func catalog(from base: [Exercise]) -> [Exercise] {
+    filterLibrary(base + additions, onlyCollection: true).map { item in
+      guard let row = byID[item.id], row.target != item.target else { return item }
+      var movement = item
+      movement.target = row.target
+      movement.secondary = item.secondary?.filter { $0 != row.target }
+      return movement
+    }
+  }
+
+  func visibleLibrary(_ items: [Exercise]) -> [Exercise] {
+    let personal = items.filter { byID[$0.id] == nil && !retiredIDs.contains($0.id) }
+    return filterLibrary(items, onlyCollection: true) + personal
   }
 
   func filterLibrary(_ items: [Exercise], onlyCollection: Bool) -> [Exercise] {
@@ -115,7 +134,8 @@ extension FormGuide {
     let row = library?.byID[exercise.id]
     if let original = base.first(where: { $0.id == exercise.id }) {
       guard original.name == exercise.name, original.equipment == exercise.equipment,
-        original.metric == exercise.metric, original.target == exercise.target
+        original.metric == exercise.metric,
+        original.target == exercise.target || row?.target == exercise.target
       else { return [] }
       if let specific = row?.steps, !specific.isEmpty { return specific }
       return steps(for: exercise)

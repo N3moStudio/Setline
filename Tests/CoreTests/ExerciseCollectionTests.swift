@@ -110,6 +110,16 @@ final class ExerciseCollectionTests: XCTestCase {
     }
   }
 
+  func testSavedEditCannotTakeOverAnotherBundledAnimation() throws {
+    let secondID = "local-1F41E154-ABCA-4F91-87C3-7E878A573B6A"
+    let data = try encoded([row(extraID, "First Row"), row(secondID, "Second Row")])
+    var edit = base
+    edit.id = secondID
+    edit.name = "First Row"
+    let collection = try ExerciseCollection(data: data, base: [base], local: [edit.id: edit])
+    XCTAssertEqual(collection.orderedIDs, [extraID, secondID])
+  }
+
   func testInvalidCollectionsFailBeforeAnyRowsAreApplied() throws {
     let first = row(base.id, "Cable Row")
     for rows: [Row] in [
