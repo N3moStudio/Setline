@@ -194,9 +194,16 @@ private struct WorkoutPreferences: View {
     let options = settings.options
     Form {
       Section {
+        Picker("Previous column", selection: options.compareSameRoutine) {
+          Text("Any workout").tag(false)
+          Text("Same routine").tag(true)
+        }
+        .pickerStyle(.menu)
+        .accessibilityIdentifier("previous-column")
+        .accessibilityHint("Changes the comparison in routines. Autofill uses your latest sets.")
         Toggle(isOn: options.autofillPrevious) {
           Text("Autofill previous sets")
-          Text("Weight, reps and RPE")
+          Text("Latest weight, reps and RPE")
         }
         Toggle("Show exercise notes", isOn: settings.showNotes)
         Toggle("Smart superset scrolling", isOn: options.smartScrolling)

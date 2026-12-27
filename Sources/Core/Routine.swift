@@ -188,9 +188,19 @@ extension Journal {
     return true
   }
 
-  func previous(for item: Exercise, before date: Date = .distantFuture) -> PreviousPerformance? {
+  /// Only the comparison changes. Editable values still follow the autofill setting.
+  /// Quick workouts have no routine, so they compare across all workouts.
+  func previousColumn(for item: Exercise, in session: Session) -> PreviousPerformance? {
+    let routineID = settings.options.compareSameRoutine ? session.routineID : nil
+    return previous(for: item, before: session.start, routineID: routineID)
+  }
+
+  func previous(for item: Exercise, before date: Date = .distantFuture, routineID: UUID? = nil)
+    -> PreviousPerformance?
+  {
     var result: PreviousPerformance?
     for session in history where session.start < date {
+      if let routineID, session.routineID != routineID { continue }
       if let result, result.date >= session.start { continue }
       let sets = session.blocks.filter {
         $0.exercise.id == item.id && $0.exercise.metric == item.metric

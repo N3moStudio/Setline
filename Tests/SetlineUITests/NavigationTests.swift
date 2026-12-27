@@ -503,6 +503,54 @@ final class NavigationTests: XCTestCase {
   }
 
   @MainActor
+  func testSameRoutineComparisonKeepsAutofillSeparateAndCopiesOnTap() {
+    let app = launch(
+      importing: """
+        title,start_time,exercise_title,weight_lbs,reps,rpe
+        TEMPLATE - Upper Day - NOT COMPLETED,2026-03-01,Bench Press (Barbell),0,8,
+        Upper Day,2026-03-14,Bench Press (Barbell),100,8,7
+        Other,2026-03-15,Bench Press (Barbell),125,5,8.5
+        """)
+    let settings = app.buttons["open-settings"].firstMatch
+    XCTAssertTrue(settings.waitForExistence(timeout: 25))
+    settings.tap()
+    let workouts = app.descendants(matching: .any).matching(identifier: "workouts-settings")
+      .firstMatch
+    XCTAssertTrue(workouts.waitForExistence(timeout: 10))
+    if !workouts.isHittable { app.swipeUp() }
+    workouts.tap()
+    let source = app.descendants(matching: .any).matching(identifier: "previous-column").firstMatch
+    XCTAssertTrue(source.waitForExistence(timeout: 10))
+    source.tap()
+    let same = app.buttons["Same routine"].firstMatch
+    XCTAssertTrue(same.waitForExistence(timeout: 8))
+    same.tap()
+    snapshot("102-PreviousColumn")
+    app.terminate()
+    app.launch()
+    XCTAssertTrue(app.tabBars.buttons["Routines"].waitForExistence(timeout: 25))
+    app.tabBars.buttons["Routines"].tap()
+    let start = app.buttons["start-Upper Day"].firstMatch
+    XCTAssertTrue(start.waitForExistence(timeout: 10))
+    start.tap()
+    let previous = app.buttons.matching(
+      NSPredicate(format: "label BEGINSWITH %@", "Previous 100 lb")
+    ).firstMatch
+    XCTAssertTrue(previous.waitForExistence(timeout: 10))
+    let weight = app.textFields["set-input-lb"].firstMatch
+    let reps = app.textFields["set-input-reps"].firstMatch
+    let rpe = app.buttons["Select RPE"].firstMatch
+    assertWeight(weight, "125")
+    XCTAssertEqual(reps.value as? String, "5")
+    XCTAssertEqual(rpe.value as? String, "8.5")
+    snapshot("103-SameRoutine")
+    previous.tap()
+    assertWeight(weight, "100")
+    XCTAssertEqual(reps.value as? String, "8")
+    XCTAssertEqual(rpe.value as? String, "7")
+  }
+
+  @MainActor
   func testExerciseUnitOverrideInOneWorkout() {
     let app = launch(
       importing: """

@@ -42,6 +42,97 @@ final class WorkoutPlanTests: XCTestCase {
     let session = try XCTUnwrap(log.current)
     return log.progression(for: session.blocks[0], in: session)
   }
+  func testPreviousColumnMatchesRoutineIDIndependentlyOfAutofill() throws {
+    let routine = plan()
+    let bench = routine.blocks[0].exercise
+    let strength = Entry(kg: 100, reps: 4, done: true, rpe: 8.5)
+    let volume = Entry(kg: 60, reps: 12, done: true, rpe: 7)
+    let older = Session(
+      start: when, name: "Before rename", blocks: [Block(exercise: bench, sets: [strength])],
+      routineID: routine.id)
+    let newer = Session(
+      start: when.addingTimeInterval(60), name: routine.name,
+      blocks: [Block(exercise: bench, sets: [volume])], routineID: UUID())
+    for autofill in [true, false] {
+      var log = Journal(history: [older, newer], savedRoutines: [routine])
+      log.settings.options.autofillPrevious = autofill
+      log.settings.options.compareSameRoutine = true
+      log.setRest(85, for: bench)
+      XCTAssertTrue(log.start(routine, at: when.addingTimeInterval(120)))
+      let active = try XCTUnwrap(log.current)
+      let target = active.blocks[0].sets[1]
+      XCTAssertEqual(target.kg, autofill ? volume.kg : 0)
+      XCTAssertEqual(target.reps, autofill ? 12 : 8)
+      XCTAssertEqual(target.rpe, autofill ? volume.rpe : nil)
+      XCTAssertEqual(target.repRange, goal)
+      XCTAssertEqual(log.previousColumn(for: bench, in: active)?.sets, [strength])
+      log.settings.options.compareSameRoutine = false
+      XCTAssertEqual(log.previousColumn(for: bench, in: active)?.sets, [volume])
+      XCTAssertEqual(log.current, active)
+      XCTAssertEqual(log.history, [older, newer])
+      XCTAssertEqual(log.routines, [routine])
+      XCTAssertEqual(log.rest(for: bench), 85)
+    }
+  }
+
+  func testSameRoutineNeverBorrowsAnotherPlanButQuickWorkoutsStillCompare() {
+    let bench = exercise("bench")
+    let previous = Session(
+      start: when, blocks: [Block(exercise: bench, sets: [Entry(kg: 45, reps: 5, done: true)])],
+      routineID: UUID())
+    var log = Journal(history: [previous])
+    let quick = Session(start: when.addingTimeInterval(60))
+    let routine = plan().session(at: quick.start, overrides: [:])
+    XCTAssertEqual(log.previousColumn(for: bench, in: routine)?.date, when)
+    log.settings.options.compareSameRoutine = true
+    XCTAssertNil(log.previousColumn(for: bench, in: routine))
+    XCTAssertEqual(log.previousColumn(for: bench, in: quick)?.date, when)
+  }
+
+  func testRoutineComparisonSkipsIncompatibleOrIncompleteHistoryAndKeepsBlockOrder() {
+    let bench = exercise("bench")
+    let active = plan().session(at: when.addingTimeInterval(120), overrides: [:])
+    let session = Session(
+      start: when,
+      blocks: [
+        Block(
+          exercise: bench,
+          sets: [
+            Entry(kg: 20, reps: 5, done: true, warmup: true), Entry(kg: 65, reps: 8, done: true),
+          ]),
+        Block(exercise: bench, sets: [Entry(kg: 55, reps: 10, done: true)]),
+      ], routineID: active.routineID)
+    let skipped = Session(
+      start: when.addingTimeInterval(60),
+      blocks: [
+        Block(exercise: bench, sets: [Entry(kg: 50, reps: 8)]),
+        Block(exercise: exercise("bench", metric: .reps), sets: [Entry(reps: 15, done: true)]),
+      ], routineID: active.routineID)
+    let later = Session(
+      start: active.start,
+      blocks: [Block(exercise: bench, sets: [Entry(kg: 100, reps: 3, done: true)])],
+      routineID: active.routineID)
+    var log = Journal(history: [skipped, session, later])
+    log.settings.options.compareSameRoutine = true
+    XCTAssertEqual(log.previousColumn(for: bench, in: active)?.sets.map(\.kg), [65, 55])
+  }
+
+  func testPreviousColumnSettingSurvivesBackupAndDefaultsToAnyForOlderJournals() throws {
+    var log = Journal()
+    log.settings.options.autofillPrevious = false
+    let old = try JSONEncoder().encode(log)
+    XCTAssertFalse(String(decoding: old, as: UTF8.self).contains("sameRoutinePrevious"))
+    var restored = try JSONDecoder().decode(Journal.self, from: old)
+    XCTAssertFalse(restored.settings.options.compareSameRoutine)
+    restored.settings.options.compareSameRoutine = true
+    let backup = try JournalBackup.read(JournalBackup(restored).encoded())
+    let settings = backup.restoring(over: log).settings
+    XCTAssertTrue(settings.options.compareSameRoutine)
+    XCTAssertFalse(settings.options.autofillPrevious)
+    restored.settings.options.compareSameRoutine = false
+    XCTAssertEqual(restored, log)
+  }
+
   func testRangeHintsDoNotChangeThePlanOrPreviousPerformance() throws {
     let (book, routine) = log([13, 12])
     XCTAssertEqual(try cue(book), .increaseLoad)

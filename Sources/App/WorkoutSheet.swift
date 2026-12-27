@@ -264,7 +264,7 @@ struct WorkoutSheet: View {
     return session.blocks.map { store.exercise($0.exercise) }.filter { seen.insert($0.id).inserted }
   }
   private func workoutBlock(_ block: Block, session: Session) -> some View {
-    let last = store.log.previous(for: block.exercise, before: session.start)
+    let last = store.log.previousColumn(for: block.exercise, in: session)
     let previous = last?.sets ?? []
     let offset = store.log.workingOffset(of: block, in: session)
     let commonRange = block.commonRepRange

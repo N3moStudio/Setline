@@ -120,7 +120,12 @@ struct TrainingOptions: Codable, Equatable {
   var stopAtTarget = false
   var showPlates = true
   var previousSetPreference: Bool? = nil
+  var sameRoutinePrevious: Bool?
   var followSuperset: Bool?
+  var compareSameRoutine: Bool {
+    get { sameRoutinePrevious ?? false }
+    set { sameRoutinePrevious = newValue ? true : nil }
+  }
   var smartScrolling: Bool {
     get { followSuperset ?? true }
     set { followSuperset = newValue }
