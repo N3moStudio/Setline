@@ -9,6 +9,8 @@ struct FormClip: Identifiable {
     let id, name, equipment: String
     let metric: Metric
     let duration: Double
+    let rate: Int32
+    let frames: Int
   }
 
   let movie, poster: URL
@@ -177,7 +179,7 @@ struct FormVideo: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: 18))
         }.buttonStyle(.plain).accessibilityLabel("Watch form for " + store.libraryName(exercise))
-          .accessibilityHint("Opens full screen with half-speed playback.")
+          .accessibilityHint("Opens full screen with playback speed and frame controls.")
           .accessibilityIdentifier("play-form")
           .overlay(alignment: .topTrailing) {
             if !reduceMotion {
@@ -275,15 +277,158 @@ private struct FormLoop: UIViewRepresentable {
   static func dismantleUIView(_ uiView: Surface, coordinator: ()) { uiView.reset() }
 }
 
+/// A plain player layer keeps the system transport from covering the illustration
+/// or changing playback speed independently of the controls below it.
+private struct FormCanvas: UIViewRepresentable {
+  let player: AVQueuePlayer
+
+  final class Surface: UIView {
+    override class var layerClass: AnyClass { AVPlayerLayer.self }
+  }
+
+  func makeUIView(context: Context) -> Surface {
+    let surface = Surface()
+    (surface.layer as? AVPlayerLayer)?.player = player
+    return surface
+  }
+
+  func updateUIView(_ uiView: Surface, context: Context) {}
+
+  static func dismantleUIView(_ uiView: Surface, coordinator: ()) {
+    (uiView.layer as? AVPlayerLayer)?.player = nil
+  }
+}
+
+@MainActor @Observable
+private final class FormTransport {
+  let player = AVQueuePlayer()
+  private(set) var ready = false
+  private(set) var unavailable = false
+  private(set) var playing = false
+  private(set) var slow = false
+  private(set) var position = 0.0
+  private(set) var lastPosition = 1.0
+  @ObservationIgnored private var scale: CMTimeScale = 600
+  @ObservationIgnored private var looper: AVPlayerLooper?
+  @ObservationIgnored private var observations = [NSKeyValueObservation]()
+  @ObservationIgnored private var timeObserver: Any?
+  @ObservationIgnored private var seekTask: Task<Void, Never>?
+
+  func load(_ clip: FormClip) async {
+    let asset = AVURLAsset(url: clip.movie)
+    do {
+      let duration = try await asset.load(.duration)
+      guard duration.isNumeric, duration.seconds > 0, try await asset.load(.isPlayable) else {
+        throw CocoaError(.fileReadCorruptFile)
+      }
+      try Task.checkCancellation()
+      // The last frame begins one tick before the loop boundary. Personal
+      // clips can have variable frame rates, so seek by media time instead.
+      scale = clip.credit?.rate ?? 600
+      let count = clip.credit.map { Double($0.frames) } ?? ceil(duration.seconds * Double(scale))
+      lastPosition = max(0, count - 1)
+      player.isMuted = true
+      let loop = AVPlayerLooper(player: player, templateItem: AVPlayerItem(asset: asset))
+      looper = loop
+      observations = [
+        loop.observe(\.status, options: [.initial, .new]) { [weak self] _, _ in
+          Task { @MainActor in self?.checkStatus() }
+        },
+        player.observe(\.status, options: [.initial, .new]) { [weak self] _, _ in
+          Task { @MainActor in self?.checkStatus() }
+        },
+      ]
+      timeObserver = player.addPeriodicTimeObserver(
+        forInterval: CMTime(value: 1, timescale: 24), queue: .main
+      ) { [weak self] time in
+        MainActor.assumeIsolated {
+          guard let self, self.playing, self.seekTask == nil, time.isNumeric else { return }
+          self.position = min(self.lastPosition, max(0, time.seconds * Double(self.scale)))
+        }
+      }
+    } catch {
+      if !Task.isCancelled { unavailable = true }
+    }
+  }
+
+  private func checkStatus() {
+    guard let looper else { return }
+    if looper.status == .failed || player.status == .failed {
+      stop()
+      unavailable = true
+    } else if !ready, looper.status == .ready, player.status == .readyToPlay {
+      ready = true
+    }
+  }
+
+  func play() {
+    guard ready else { return }
+    playing = true
+    if seekTask == nil { player.play() }
+  }
+
+  func pause() {
+    playing = false
+    player.pause()
+  }
+
+  func speed(half: Bool) {
+    slow = half
+    player.defaultRate = half ? 0.5 : 1
+    if playing && seekTask == nil { player.play() }
+  }
+
+  func seek(_ newValue: Double) {
+    guard ready, newValue.isFinite else { return }
+    pause()
+    position = min(lastPosition, max(0, newValue.rounded()))
+    // Keep one precise seek in flight. A faster drag replaces only the next
+    // destination, leaving the decoder time to actually display frames.
+    guard seekTask == nil else { return }
+    seekTask = Task { [weak self] in
+      guard let self else { return }
+      while !Task.isCancelled {
+        let target = position
+        let time = CMTime(value: CMTimeValue(target), timescale: scale)
+        let finished = await player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero)
+        guard !Task.isCancelled else { return }
+        if position == target {
+          if !finished, player.currentTime().isNumeric {
+            position = min(lastPosition, max(0, player.currentTime().seconds * Double(scale)))
+          }
+          break
+        }
+      }
+      guard !Task.isCancelled else { return }
+      seekTask = nil
+      if playing { player.play() }
+    }
+  }
+
+  func stop() {
+    pause()
+    observations.removeAll()
+    if let timeObserver { player.removeTimeObserver(timeObserver) }
+    timeObserver = nil
+    seekTask?.cancel()
+    seekTask = nil
+    player.currentItem?.cancelPendingSeeks()
+    looper?.disableLooping()
+    looper = nil
+    player.removeAllItems()
+    ready = false
+    position = 0
+  }
+}
+
+@MainActor
 private struct FormPlayback: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.scenePhase) private var phase
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   let clip: FormClip
   let name: String
-  @State private var player = AVQueuePlayer()
-  @State private var looper: AVPlayerLooper?
-  @State private var slow = false
-  @State private var unavailable = false
+  @State private var transport = FormTransport()
 
   var body: some View {
     VStack(spacing: 12) {
@@ -297,50 +442,93 @@ private struct FormPlayback: View {
         Text(name).font(.headline).multilineTextAlignment(.center).frame(maxWidth: .infinity)
         Color.clear.frame(width: 44, height: 44).accessibilityHidden(true)
       }.padding(.horizontal)
-      if unavailable {
+      if transport.unavailable {
         ContentUnavailableView("Video unavailable", systemImage: "video.slash")
       } else {
-        VideoPlayer(player: player).accessibilityLabel(name + " form video")
+        FormCanvas(player: transport.player)
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .accessibilityHidden(true)
+          .overlay {
+            if !transport.ready { ProgressView().accessibilityLabel("Loading video") }
+          }
+        controls
+          .padding(.horizontal, 20).padding(.bottom, 8)
+          .disabled(!transport.ready || phase != .active)
       }
-      HStack(spacing: 8) {
-        ForEach([false, true], id: \.self) { half in
-          Button {
-            slow = half
-            player.defaultRate = half ? 0.5 : 1
-            player.rate = player.defaultRate
-          } label: {
-            Text(half ? "0.5×" : "1×").font(.headline).monospacedDigit()
-              .frame(width: 76, height: 44).foregroundStyle(
-                slow == half ? Color.black : Color.white
-              )
-              .background(slow == half ? Color.white : Color.white.opacity(0.14), in: Capsule())
-          }.accessibilityLabel(half ? "Half speed" : "Normal speed")
-            .accessibilityAddTraits(slow == half ? .isSelected : [])
-            .accessibilityIdentifier(half ? "form-slow" : "form-normal")
-        }
-      }.padding(.bottom, 8).disabled(looper == nil)
     }
     .foregroundStyle(.white).background(.black).preferredColorScheme(.dark)
-    .task(id: clip.movie) {
-      guard looper == nil else { return }
-      let asset = AVURLAsset(url: clip.movie)
-      guard let duration = try? await asset.load(.duration), duration.isNumeric,
-        duration.seconds > 0
-      else {
-        unavailable = true
-        return
+    .task(id: clip.movie) { await transport.load(clip) }
+    .onChange(of: transport.ready) { _, ready in
+      if ready && phase == .active && !reduceMotion { transport.play() }
+    }
+    .onChange(of: phase) { _, value in if value != .active { transport.pause() } }
+    .onChange(of: reduceMotion) { _, value in if value { transport.pause() } }
+    .onDisappear { transport.stop() }
+  }
+
+  private var controls: some View {
+    VStack(spacing: 8) {
+      FormScrubber(transport: transport, clip: clip)
+      HStack(spacing: 8) {
+        Button {
+          if transport.playing { transport.pause() } else { transport.play() }
+        } label: {
+          Image(systemName: transport.playing ? "pause.fill" : "play.fill")
+            .font(.title3).frame(width: 44, height: 44)
+        }
+        .accessibilityLabel(transport.playing ? "Pause" : "Play")
+        .accessibilityIdentifier("form-toggle")
+        Spacer(minLength: 4)
+        ForEach([false, true], id: \.self) { half in
+          Button {
+            transport.speed(half: half)
+          } label: {
+            Text(half ? "0.5×" : "1×").font(.headline).monospacedDigit()
+              .frame(minWidth: 70, minHeight: 44).foregroundStyle(
+                transport.slow == half ? Color.black : Color.white
+              )
+              .background(
+                transport.slow == half ? Color.white : Color.white.opacity(0.14), in: Capsule())
+          }.accessibilityLabel(half ? "Half speed" : "Normal speed")
+            .accessibilityAddTraits(transport.slow == half ? .isSelected : [])
+            .accessibilityIdentifier(half ? "form-slow" : "form-normal")
+        }
       }
-      guard !Task.isCancelled else { return }
-      player.isMuted = true
-      looper = AVPlayerLooper(player: player, templateItem: AVPlayerItem(asset: asset))
-      if phase == .active { player.play() }
     }
-    .onChange(of: phase) { _, value in if value != .active { player.pause() } }
-    .onDisappear {
-      player.pause()
-      looper?.disableLooping()
-      player.removeAllItems()
-      looper = nil
+  }
+}
+
+// Keep playback ticks local to the slider. Rounding occurs in seek(_:) so
+// dragging through a long clip never produces thousands of discrete ticks.
+private struct FormScrubber: View {
+  let transport: FormTransport
+  let clip: FormClip
+
+  var body: some View {
+    Slider(
+      value: Binding(get: { transport.position }, set: { transport.seek($0) }),
+      in: 0...max(1, transport.lastPosition),
+      onEditingChanged: { editing in if editing { transport.pause() } }
+    )
+    .tint(.white)
+    .disabled(transport.lastPosition == 0)
+    .accessibilityLabel("Playback position")
+    .accessibilityValue(positionLabel)
+    .accessibilityIdentifier("form-scrubber")
+    .accessibilityAdjustableAction { change in
+      let increment = clip.credit == nil ? 600.0 : 1.0
+      switch change {
+      case .increment: transport.seek(transport.position.rounded(.down) + increment)
+      case .decrement: transport.seek(transport.position.rounded(.down) - increment)
+      @unknown default: break
+      }
     }
+  }
+
+  private var positionLabel: String {
+    if let credit = clip.credit {
+      return "Frame \(Int(transport.position) + 1) of \(credit.frames)"
+    }
+    return clock(Int(transport.position / 600)) + " of " + clock(Int(clip.duration.rounded(.up)))
   }
 }

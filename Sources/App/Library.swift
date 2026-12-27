@@ -69,6 +69,7 @@ struct Library: View {
   @State private var sheet: Destination?
   @State private var search = ExerciseSearch()
   @State private var featured = Set<String>()
+  @State private var alternatives = [String]()
   private var items: [Exercise] { search.items }
   private var title: String {
     if replacing != nil { return "Replace Exercise" }
@@ -80,6 +81,11 @@ struct Library: View {
     search = ExerciseSearch(
       items: store.library, history: store.log.history,
       displayNames: store.collection?.byID.mapValues(\.name) ?? [:])
+    if let replacing {
+      alternatives = ExerciseAlternatives.rankedIDs(
+        for: store.exercise(replacing.exercise), among: items,
+        catalog: store.catalog, collection: store.collection)
+    }
   }
   enum Destination: Identifiable {
     case detail(Exercise)
@@ -93,6 +99,18 @@ struct Library: View {
     search.results(for: filter).filter {
       $0.id != replacing?.exercise.id && (group == "All" || $0.category == group)
     }
+  }
+  private func sections(_ found: [Exercise], browsing: Bool) -> (
+    recent: [Exercise], results: [Exercise]
+  ) {
+    if replacing != nil {
+      return ExerciseFilters.sections(
+        found, recentIDs: browsing && !searching ? alternatives : [], limit: 4, forPicker: true)
+    }
+    let recentIDs = browsing ? search.recentIDs : []
+    return onAdd == nil
+      ? ExerciseFilters.sections(found, recentIDs: recentIDs)
+      : ExerciseFilters.sections(found, recentIDs: recentIDs, limit: 8, forPicker: true)
   }
   private func filterButton(_ kind: FilterKind) -> some View {
     let values = filters[keyPath: kind.key]
@@ -190,11 +208,7 @@ struct Library: View {
     NavigationStack {
       let found = candidates.filter(filters.matches)
       let browsing = Exercise.tokens(filter).isEmpty
-      let recentIDs = browsing ? search.recentIDs : []
-      let lists =
-        onAdd == nil
-        ? ExerciseFilters.sections(found, recentIDs: recentIDs)
-        : ExerciseFilters.sections(found, recentIDs: recentIDs, limit: 8, forPicker: true)
+      let lists = sections(found, browsing: browsing)
       let split = browsing && !featured.isEmpty
       let mainList = split ? lists.results.filter { featured.contains($0.id) } : lists.results
       let extras = split ? lists.results.filter { !featured.contains($0.id) } : []
@@ -210,7 +224,7 @@ struct Library: View {
           Section {
             rows(lists.recent, recent: true)
           } header: {
-            sectionTitle("Recent Exercises")
+            sectionTitle(replacing == nil ? "Recent Exercises" : "Suggested Alternatives")
           }
         }
         Section {
@@ -288,7 +302,10 @@ struct Library: View {
               .background(.bar)
           }
         }
-        .alert("Replace “\(replacing?.exercise.name ?? "")”?", isPresented: $confirmReplace) {
+        .alert(
+          "Replace “\(replacing.map { store.libraryName($0.exercise) } ?? "")”?",
+          isPresented: $confirmReplace
+        ) {
           Button("Cancel", role: .cancel) {}
           Button("Replace Exercise", role: .destructive) { acceptSelection() }
         } message: {

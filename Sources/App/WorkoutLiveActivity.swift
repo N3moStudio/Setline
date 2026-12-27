@@ -18,7 +18,7 @@ private struct NextSet {
 
   init?(_ session: Session, unit: Unit) {
     let timed = session.blocks.first { $0.sets.contains { !$0.done && $0.started != nil } }
-    guard let block = timed ?? session.blocks.first(where: { $0.sets.contains { !$0.done } }),
+    guard let block = timed ?? session.nextBlock,
       let index = block.sets.firstIndex(where: { !$0.done && (timed == nil || $0.started != nil) })
     else { return nil }
     let entry = block.sets[index]

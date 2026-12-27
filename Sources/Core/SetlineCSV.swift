@@ -41,6 +41,7 @@ enum SetlineCSV {
         "Set type", "RPE", "Workout note", "Exercise note", "Pinned cue", "End", "Unit",
         "Workout ID", "Block ID", "Exercise ID", "Track", "Category", "Target", "Equipment",
         "Routine ID", "More exercise notes", "More pinned cues",
+        "Superset ID", "Target reps min", "Target reps max",
       ]
     ]
     for s in history {
@@ -62,6 +63,8 @@ enum SetlineCSV {
             e.metric.title, e.category, e.target, e.equipment, s.routineID?.uuidString ?? "",
             includeNotes ? remainder(block.note) : "",
             includeNotes ? remainder(block.pinnedAtFinish) : "",
+            block.supersetID?.uuidString ?? "",
+            set.repRange.map { String($0.low) } ?? "", set.repRange.map { String($0.high) } ?? "",
           ]
           rows.append(fields)
         }
@@ -157,6 +160,9 @@ enum SetlineCSV {
         throw TransferError("Row \(index+2) · " + error.localizedDescription)
       }
     }
+    for i in builder.pack.workouts.indices {
+      builder.pack.workouts[i].blocks.clearOrphanedLinks()
+    }
     if hevy { builder.pack.extractTemplates() }
     return builder.pack
   }
@@ -168,6 +174,9 @@ struct CSVBuilder {
   var lookup = [String: Exercise]()
   var used = Set<String>()
   var sessions = [String: Int]()
+  private var supersetIDs = [Int: [String: UUID]]()
+  private var explicitBlocks = [Int: [UUID: Int]]()
+  private var hevyRounds = [UUID: [String: Int]]()
   var dates = [String: Date]()
   let dateFormats: [DateFormatter] = [
     "d MMM yyyy, HH:mm", "d MMM yyyy, HH:mm:ss", "MMM d, yyyy, h:mm a", "yyyy-MM-dd HH:mm:ss",
@@ -352,32 +361,62 @@ struct CSVBuilder {
         pack.workouts[index].note = note
       }
     }
+    // Hevy may reuse a group number in each workout. Setline files carry
+    // the original UUID, which can also be shared with a saved routine.
+    var superset: UUID?
+    if let label = field("superset id"), !["null", "none"].contains(label.lowercased()) {
+      if !hevy, let id = UUID(uuidString: label) {
+        superset = id
+      } else {
+        superset = supersetIDs[index]?[label] ?? UUID()
+        supersetIDs[index, default: [:]][label] = superset
+      }
+    }
     let blockID = try uuid("block id")
-    let same = pack.workouts[index].blocks.last
-    let newBlock =
-      blockID.map { $0 != same?.id }
-      ?? (same?.exercise.id != exercise.id || field("set index") == "0" || field("set") == "1")
+    let existing: Int?
+    if let blockID {
+      existing = explicitBlocks[index]?[blockID]
+    } else if field("set index") == "0" || field("set") == "1" {
+      existing = nil
+    } else if hevy, let superset, let setIndex = field("set index").flatMap(Int.init), setIndex > 0
+    {
+      // Keep alternating rounds (A1, B1, A2, B2) in the original two blocks.
+      existing = hevyRounds[superset]?[exercise.id]
+    } else {
+      let blocks = pack.workouts[index].blocks
+      existing = blocks.last?.exercise.id == exercise.id ? blocks.indices.last : nil
+    }
     let local = try notes(
       field("exercise notes", "exercise note", "notes", "note"), extras: "more exercise notes")
     let pinned = try notes(
       field("pinned cue", "pinned note", "pinned notes", "pinned exercise note"),
       extras: "more pinned cues")
-    if newBlock {
-      pack.workouts[index].blocks.append(
-        Block(
-          id: blockID ?? UUID(), exercise: exercise, sets: [],
-          note: local, pinnedAtFinish: pinned))
-    } else if let same {
+    let b: Int
+    if let existing {
+      b = existing
+      let same = pack.workouts[index].blocks[b]
       guard same.exercise.id == exercise.id else {
         throw TransferError("Conflicting exercises in one block.")
       }
-      let last = pack.workouts[index].blocks.count - 1
-      if let local { pack.workouts[index].blocks[last].note = local.appendingTo(same.note) }
-      if let pinned {
-        pack.workouts[index].blocks[last].pinnedAtFinish = pinned.appendingTo(same.pinnedAtFinish)
+      if let superset {
+        guard same.supersetID == nil || same.supersetID == superset else {
+          throw TransferError("Conflicting supersets in one exercise block.")
+        }
+        pack.workouts[index].blocks[b].supersetID = superset
       }
+      if let local { pack.workouts[index].blocks[b].note = local.appendingTo(same.note) }
+      if let pinned {
+        pack.workouts[index].blocks[b].pinnedAtFinish = pinned.appendingTo(same.pinnedAtFinish)
+      }
+    } else {
+      b = pack.workouts[index].blocks.count
+      pack.workouts[index].blocks.append(
+        Block(
+          id: blockID ?? UUID(), exercise: exercise, sets: [],
+          note: local, pinnedAtFinish: pinned, supersetID: superset))
     }
-    let b = pack.workouts[index].blocks.count - 1
+    if let blockID { explicitBlocks[index, default: [:]][blockID] = b }
+    if hevy, let superset { hevyRounds[superset, default: [:]][exercise.id] = b }
     if let note = field("set note", "set notes") {
       let position = pack.workouts[index].blocks[b].sets.count + 1
       let saved = pack.workouts[index].blocks[b].note
@@ -396,6 +435,14 @@ struct CSVBuilder {
       entry.zeroLoad = true
     }
     if let effort = field("rpe") { entry.rpe = try number(effort) }
+    if field("target reps min", "target reps max") != nil {
+      guard exercise.metric.repsRequired,
+        let low = field("target reps min").flatMap(Int.init),
+        let high = field("target reps max").flatMap(Int.init),
+        RepRange(low: low, high: high).isValid
+      else { throw TransferError("Check the minimum and maximum target reps.") }
+      entry.repRange = RepRange(low: low, high: high)
+    }
     entry.type = style
     guard entry.valid(for: exercise.metric) && entry.inRange else {
       throw TransferError("Check the values for “\(title)” and its tracking mode.")

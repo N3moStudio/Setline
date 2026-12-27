@@ -36,9 +36,10 @@ function rack(p, style = 'back', r = 0.15) {
     bag = style === 'bag';
   let center = add(p.c, mul(p.front, front ? 0.103 : -0.083), mul(p.up, 0.042));
   for (let i of SIDES) {
-    let hand = plus(center, 0, 0, i * (front ? 0.245 : bag ? 0.29 : 0.38));
+    let hand = plus(center, 0, 0, i * (front ? 0.34 : bag ? 0.29 : 0.38));
     if (bag) hand = add(hand, mul(p.front, 0.18));
-    p.reach(i, hand, front ? p.front : add(mul(p.up, -1), [0, 0, i * 0.55]));
+    // Keep the front rack parallel to the floor even as the torso inclines.
+    p.reach(i, hand, front ? [1, 0.05, 0] : add(mul(p.up, -1), [0, 0, i * 0.55]));
   }
   if (bag) {
     p.rod(depth(center, -0.305), depth(center, 0.305), 0.104, 'pad');
@@ -290,27 +291,39 @@ function hinge(p) {
     sumo = id === 406,
     trap = id === 91,
     hack = id === 140,
-    rackPull = id === 278;
+    rackPull = id === 278,
+    deadlift = (id >= 87 && id <= 90) || sumo || rackPull;
   const stance = sumo ? 0.369 : 0.122,
-    reach = single ? 0.335 : roman ? 0.389 : sumo ? 0.164 : trap ? 0.247 : hack ? 0.231 : 0.302;
-  const tilt = (single ? 71 : roman ? 65 : sumo ? 46 : trap ? 48 : hack ? 36 : rackPull ? 53 : 61) * u;
-  let bottom = single
-    ? 0.829
-    : roman
-      ? id === 403
+    reach = single ? 0.335 : roman ? 0.389 : trap ? 0.247 : 0.231;
+  const x = hack ? -0.125 : trap ? 0 : roman ? 0.136 : 0.135;
+  const z = sumo ? 0.134 : trap ? 0.314 : id === 89 ? 0.305 : 0.249;
+  const drop = (cx) => Math.sqrt((roman || hack ? 0.607 : 0.61) ** 2 - (cx - x) ** 2 - (z - 0.2) ** 2);
+
+  // On the way down, hinge before bending the knees. Reverse that same
+  // path on the pull so the shaft clears the knees with straight arms.
+  const lift = roman || hack || id === 87 ? u : 1 - u;
+  const range = rackPull ? 0.57 : 1;
+  const phase = lift * range;
+  const hingePhase = deadlift ? 1 - (1 - phase) ** 3 : phase;
+  const hips = (t) =>
+    deadlift ? (sumo ? 0.238 : 0.381) * (1 - (1 - t) ** 4) - (sumo ? 0.026 : 0.05) * t ** 4 : reach * t;
+  const setback = hips(phase);
+  const lean = single ? 71 : roman ? 65 : sumo ? 46 : trap ? 48 : hack ? 36 : 61;
+  const tilt = lean * hingePhase;
+  // Work back from the plate touching the floor to set the starting hip height.
+  const radius = hack ? 0.226 : id === 89 ? 0.088 : 0.213;
+  const handleRise = trap ? 0.08 : 0;
+  const bottom = roman
+    ? single
+      ? 0.829
+      : id === 403
         ? 0.835
         : 0.785
-      : sumo
-        ? 0.449
-        : trap
-          ? 0.484
-          : hack
-            ? 0.39
-            : rackPull
-              ? 0.711
-              : 0.56;
-  let top = sumo ? 0.95 : 0.993;
-  p.body([-reach * u, mix(top, bottom, u), single ? 0.098 : 0], tilt);
+    : hack
+      ? 0.39
+      : radius + handleRise + drop(0.55 * sin(lean) - hips(1)) - 0.55 * cos(lean);
+  const top = sumo ? 0.959 : deadlift ? 0.999 : 0.993;
+  p.body([-setback, mix(top, bottom, phase), single ? 0.098 : 0], tilt);
   p.camera = sumo ? 53 : trap ? 26 : hack ? -22 : 18;
   p.duration = 4.15;
   for (let i of SIDES) {
@@ -332,38 +345,40 @@ function hinge(p) {
     p.camera = -25;
     return;
   }
-  let x = hack ? -0.125 : trap ? 0 : roman ? 0.136 : sumo ? 0.107 : 0.152;
-  let z = sumo ? 0.134 : trap ? 0.314 : id === 89 ? 0.305 : 0.249;
-  let dy = Math.sqrt(0.607 ** 2 - (p.c[0] - x) ** 2 - (z - 0.2) ** 2);
+  const dy = drop(p.c[0]);
   for (let i of SIDES) p.reach(i, [x, p.c[1] - dy, i * z], [-1, -0.17, 0.25 * i]);
   if (id === 87) {
     for (let i of SIDES) p.rod([0.05, 0, i * stance], p.hand(i), 0.014, 'blue');
   } else if ([89, 303, 357].includes(id)) {
     for (let i of SIDES) p.db(p.hand(i), id === 89 ? [1, 0, 0] : [0.5, 0, 1], 1);
   } else if (trap) {
-    const y = p.hand(1)[1];
+    const y = p.hand(1)[1] - handleRise;
     for (let i of SIDES) {
-      let a = [-0.2, y, 0.31 * i],
-        b = [0.2, y, 0.31 * i];
-      p.rod(a, b, 0.019, 'steel');
-      for (let k of [-1, 1]) p.rod([k * 0.2, y, 0.31 * i], [k * 0.2, y, 0], 0.018, 'steel');
-      p.rod([0, y, 0.31 * i], [0, y, 0.66 * i], 0.025, 'steel');
-      p.plate([0, y, 0.53 * i], 0.213);
+      const side = z * i;
+      // The raised grip sits above the frame. Leave room for both knees
+      // to pass between the front and rear crossbars.
+      p.rod([-0.31, y, side], [0.36, y, side], 0.019, 'steel');
+      p.rod([-0.11, y + handleRise, side], [0.11, y + handleRise, side], 0.016, 'steel');
+      for (let k of [-1, 1])
+        p.rod([0.11 * k, y, side], [0.11 * k, y + handleRise, side], 0.016, 'steel');
+      for (let k of [-0.31, 0.36]) p.rod([k, y, side], [k, y, 0], 0.018, 'steel');
+      p.rod([0, y, side], [0, y, 0.66 * i], 0.025, 'steel');
+      p.plate([0, y, 0.53 * i], radius);
     }
   } else {
-    p.bar(p.hand(-1), p.hand(1), roman || rackPull ? 0.164 : hack ? 0.226 : 0.213);
+    p.bar(p.hand(-1), p.hand(1), roman || rackPull ? 0.164 : radius);
     if (id === 90 || id === 304) smith(p, x, 1.18, roman ? 0.38 : 0.19);
-    if (rackPull)
+    if (rackPull) {
+      // Seat the shaft on the pins at the bottom of the shortened lift.
+      const angle = lean * (1 - (1 - range) ** 3);
+      const y =
+        mix(top, bottom, range) + 0.55 * cos(angle) - drop(0.55 * sin(angle) - hips(range)) - 0.042;
       for (let i of SIDES) {
-        let y =
-          0.711 +
-          0.55 * cos(53) -
-          Math.sqrt(0.607 ** 2 - (0.55 * sin(53) - reach - x) ** 2 - 0.049 ** 2) -
-          0.044;
         p.rod([-0.124, y, 0.467 * i], [0.33, y, 0.467 * i], 0.026);
         upright(p, 0.33, 1.03, 0.467 * i);
         upright(p, -0.124, y, 0.467 * i);
       }
+    }
   }
 }
 function lunges(p) {

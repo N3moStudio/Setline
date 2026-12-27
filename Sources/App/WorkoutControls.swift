@@ -204,9 +204,7 @@ struct PreviousSetButton: View {
   var body: some View {
     Button {
       guard let previous else { return }
-      let type = entry.type
-      entry = previous.target(id: entry.id)
-      entry.type = type
+      entry = previous.recalled(id: entry.id, for: entry)
     } label: {
       VStack(spacing: 2) {
         if let previous {

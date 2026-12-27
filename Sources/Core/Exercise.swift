@@ -98,6 +98,11 @@ struct TrainingOptions: Codable, Equatable {
   var stopAtTarget = false
   var showPlates = true
   var previousSetPreference: Bool? = nil
+  var followSuperset: Bool?
+  var smartScrolling: Bool {
+    get { followSuperset ?? true }
+    set { followSuperset = newValue }
+  }
   var autofillPrevious: Bool {
     get { previousSetPreference ?? true }
     set { previousSetPreference = newValue }
@@ -307,5 +312,59 @@ struct ExerciseSearch {
       return a.index < b.index
     }
     return matches.map { items[$0.index] }
+  }
+}
+
+/// Each family lists related movements in preference order. A movement can
+/// appear in several families, starting with its closest variations. No links
+/// are inferred from a shared muscle, word, or piece of equipment alone.
+enum ExerciseAlternatives {
+  static let families: [[String]] = {
+    guard
+      let url = Bundle.main.url(
+        forResource: "Alternatives", withExtension: "json", subdirectory: "Art"),
+      let data = try? Data(contentsOf: url)
+    else { return [] }
+    return (try? JSONDecoder().decode([[String]].self, from: data)) ?? []
+  }()
+
+  /// Return the ordered IDs before filters. Use the full ranking so filtering
+  /// out the top choices can surface other suitable movements.
+  static func rankedIDs(
+    for exercise: Exercise, among items: [Exercise], catalog: [Exercise],
+    collection: ExerciseCollection?, families: [[String]] = ExerciseAlternatives.families
+  ) -> [String] {
+    guard let collection else { return [] }
+    let originals = Dictionary(uniqueKeysWithValues: catalog.map { ($0.id, $0) })
+    func title(_ item: Exercise) -> String? {
+      // A personal photo, rest time or note is harmless. A renamed or
+      // repurposed exercise should not be treated as its former movement.
+      guard let original = originals[item.id], original.name == item.name,
+        original.metric == item.metric, original.equipment == item.equipment,
+        original.target == item.target, original.category == item.category
+      else { return nil }
+      return collection.byID[item.id]?.name
+    }
+    guard let source = title(exercise) else { return [] }
+    var available = [String: Exercise]()
+    for item in items where item.id != exercise.id {
+      if let name = title(item) { available[name] = item }
+    }
+    var result = [String]()
+    for family in families where family.contains(source) {
+      let matches = family.compactMap { available.removeValue(forKey: $0) }
+      // Stable sorting preserves the curated order when the preferences tie.
+      let ranked = matches.sorted { a, b in
+        if (a.target == exercise.target) != (b.target == exercise.target) {
+          return a.target == exercise.target
+        }
+        if (a.equipment == exercise.equipment) != (b.equipment == exercise.equipment) {
+          return a.equipment != exercise.equipment
+        }
+        return a.metric == exercise.metric && b.metric != exercise.metric
+      }
+      result.append(contentsOf: ranked.map(\.id))
+    }
+    return result
   }
 }

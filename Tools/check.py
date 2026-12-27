@@ -24,6 +24,11 @@ assert len(active) == len({row["id"] for row in active}) == 451
 assert len({row["name"].casefold() for row in active}) == len(active)
 assert len({tuple(row["steps"]) for row in active}) == len(active)
 assert all(3 <= len(row["steps"]) <= 6 and all(row["steps"]) for row in active)
+assert all(len(row["mistakes"]) == len(set(row["mistakes"])) == 2 and
+           all(tip.strip() and len(tip) <= 160 for tip in row["mistakes"]) for row in active)
+alternatives = json.loads((assets / "Art" / "Alternatives.json").read_text())
+names = {row["name"] for row in active}
+assert all(len(group) == len(set(group)) >= 2 and set(group) <= names for group in alternatives)
 assert all("picture" not in row for row in active)
 active_ids = {row["id"] for row in active}
 legacy_ids = {e["id"] for e in data}

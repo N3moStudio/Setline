@@ -1,3 +1,4 @@
+const { iconTime, iconTone, iconFrame } = require('./icons');
 const { Pose, add, sub, mul, mix, dot, cos, sin, unit, len, rows } = require('./rig');
 const render = require('./model'),
   fs = require('fs'),
@@ -17,7 +18,13 @@ function draw(id, preview = 0) {
   const frames = [],
     bounds = [1000, 1000, -1000, -1000];
   for (let f = 0; f < n; f++) {
-    let t = thumb ? 0.31 : preview === 2 ? f * 0.5 : preview === 3 ? f * 0.25 : f / n;
+    let t = thumb
+      ? iconTime(id, Math.round(first.duration * rate))
+      : preview === 2
+        ? f * 0.5
+        : preview === 3
+          ? f * 0.25
+          : f / n;
     let p = new Pose(id, t);
     fn(p);
     let angle = p.camera,
@@ -54,7 +61,7 @@ function draw(id, preview = 0) {
           bounds[k] = Math.min(bounds[k], P[k] - r);
           bounds[k + 2] = Math.max(bounds[k + 2], P[k] + r);
         }
-      parts.push([kind, c, P, A, B, D]);
+      parts.push([kind, thumb && kind !== 3 ? iconTone(c) : c, P, A, B, D]);
     }
     frames.push(parts);
   }
@@ -67,6 +74,7 @@ function draw(id, preview = 0) {
     (height * aa - scale * (bounds[3] + bounds[1])) / 2,
     0,
   ];
+  if (thumb) ({ scale, offset } = iconFrame(frames[0], bounds, width * aa));
   let packed = [Buffer.from(Int32Array.of(n, width, height, aa).buffer)];
   for (let frame of frames) {
     let buf = new Float32Array(frame.length * 14);

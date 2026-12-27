@@ -18,6 +18,14 @@ enum SetType: String, Codable, CaseIterable {
   }
 }
 
+/// A planned range is separate from the actual repetitions logged for a set.
+struct RepRange: Codable, Equatable {
+  var low: Int
+  var high: Int
+  var isValid: Bool { low > 0 && high > low && high <= 9_999_999 }
+  var label: String { "\(low)–\(high)" }
+}
+
 struct Entry: Identifiable, Codable, Equatable {
   var id = UUID()
   var kg = 0.0
@@ -30,6 +38,14 @@ struct Entry: Identifiable, Codable, Equatable {
   var rpe: Double?
   var special: SetType?
   var zeroLoad: Bool?
+  var repRange: RepRange?
+  var plannedReps: String { repRange?.label ?? (reps > 0 ? String(reps) : "—") }
+  func recalled(id: UUID, for plan: Entry? = nil) -> Self {
+    var value = target(id: id)
+    value.repRange = plan?.repRange
+    if let plan { value.type = plan.type }
+    return value
+  }
   var type: SetType {
     get { warmup ? .warmup : special ?? .normal }
     set {
@@ -77,6 +93,7 @@ struct Block: Identifiable, Codable, Equatable {
   var sets = [Entry()]
   var note: NoteList?
   var pinnedAtFinish: NoteList?
+  var supersetID: UUID?
   var completedSets: [Entry] { sets.filter { $0.done && $0.valid(for: exercise.metric) } }
   var hasLoggedData: Bool {
     note?.nonBlank != nil || sets.contains { $0.done || $0.started != nil }
@@ -94,6 +111,7 @@ struct Session: Identifiable, Codable, Equatable {
   var routineID: UUID?
   // Active block IDs in their starting order, before any edits or reordering.
   var initialBlockIDs: [UUID]?
+  var initialLinkLayout: [Int?]?
   var displayName: String { name.nonBlank ?? "Quick Workout" }
   var completed: Int { blocks.reduce(0) { $0 + $1.completedSets.count } }
   var unfinished: Int { blocks.reduce(0) { $0 + $1.sets.count } - completed }
@@ -102,9 +120,13 @@ struct Session: Identifiable, Codable, Equatable {
     copy.blocks = blocks.map {
       Block(
         exercise: $0.exercise,
-        sets: $0.sets.map { $0.next(keepingEffort: keepingEffort && $0.done && !$0.warmup) })
+        sets: $0.sets.map { $0.next(keepingEffort: keepingEffort && $0.done && !$0.warmup) },
+        supersetID: $0.supersetID)
     }
-    if routineID != nil { copy.initialBlockIDs = copy.blocks.map(\.id) }
+    if routineID != nil {
+      copy.initialBlockIDs = copy.blocks.map(\.id)
+      copy.initialLinkLayout = copy.blocks.linkLayout
+    }
     return copy
   }
 }
@@ -259,6 +281,7 @@ struct Journal: Codable, Equatable {
       return block.sets.isEmpty ? nil : block
     }
     guard !session.blocks.isEmpty else { return false }
+    session.blocks.clearOrphanedLinks()
     // Build the routine from the unfiltered plan. History gets only completed sets.
     if updatingRoutine {
       guard let update = pendingRoutineUpdate,
@@ -267,6 +290,7 @@ struct Journal: Codable, Equatable {
       routines[index] = update
     }
     session.initialBlockIDs = nil
+    session.initialLinkLayout = nil
     if session.name.nonBlank == nil, let id = session.routineID,
       let routine = routines.first(where: { $0.id == id })
     {
@@ -379,5 +403,88 @@ extension Journal {
       }
     }
     return result
+  }
+}
+
+extension Array where Element == Block {
+  /// Superset membership is scoped to one routine or session. A lone exercise
+  /// has no partner, even when it came from a partially completed superset.
+  mutating func clearOrphanedLinks() {
+    let counts = Dictionary(grouping: compactMap(\.supersetID), by: { $0 })
+    for i in indices {
+      if let key = self[i].supersetID, counts[key]?.count == 1 { self[i].supersetID = nil }
+    }
+  }
+
+  mutating func link(_ first: UUID, with second: UUID) {
+    guard first != second, let i = firstIndex(where: { $0.id == first }),
+      let j = firstIndex(where: { $0.id == second })
+    else { return }
+    let left = self[i].supersetID
+    let right = self[j].supersetID
+    let key = left ?? right ?? UUID()
+    if let right, right != key {
+      for k in indices where self[k].supersetID == right { self[k].supersetID = key }
+    }
+    self[i].supersetID = key
+    self[j].supersetID = key
+  }
+
+  mutating func unlink(_ id: UUID) {
+    guard let i = firstIndex(where: { $0.id == id }) else { return }
+    self[i].supersetID = nil
+    clearOrphanedLinks()
+  }
+
+  var linkLayout: [Int?] {
+    var number = [UUID: Int]()
+    return map { block in
+      guard let key = block.supersetID else { return nil }
+      if number[key] == nil { number[key] = number.count + 1 }
+      return number[key]
+    }
+  }
+
+  func groupLabel(for block: Block) -> String? {
+    guard let key = block.supersetID,
+      let index = firstIndex(where: { $0.id == block.id }),
+      let group = linkLayout[index]
+    else { return nil }
+    let members = filter { $0.supersetID == key }
+    guard members.count > 1, let position = members.firstIndex(where: { $0.id == block.id }) else {
+      return nil
+    }
+    return "Superset \(group) · \(position+1) of \(members.count)"
+  }
+}
+
+extension Session {
+  /// In a superset the next set is the earliest unfinished round, in workout order.
+  var nextBlock: Block? {
+    // A group keeps the position of its first exercise even if the last
+    // outstanding set is separated from it by an unrelated exercise.
+    var pending = [UUID: (round: Int, block: Block)]()
+    for block in blocks {
+      guard let group = block.supersetID, let round = block.sets.firstIndex(where: { !$0.done })
+      else { continue }
+      if round < (pending[group]?.round ?? Int.max) { pending[group] = (round, block) }
+    }
+    for block in blocks {
+      if let group = block.supersetID {
+        if let next = pending[group] { return next.block }
+      } else if block.sets.contains(where: { !$0.done }) {
+        return block
+      }
+    }
+    return nil
+  }
+
+  func nextSupersetBlock(after id: UUID) -> UUID? {
+    guard let index = blocks.firstIndex(where: { $0.id == id }),
+      let group = blocks[index].supersetID
+    else { return nil }
+    return (blocks.suffix(from: index + 1) + blocks.prefix(index)).first {
+      $0.supersetID == group && $0.sets.contains { !$0.done }
+    }?.id
   }
 }

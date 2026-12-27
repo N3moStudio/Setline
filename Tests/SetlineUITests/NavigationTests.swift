@@ -107,7 +107,20 @@ final class NavigationTests: XCTestCase {
     XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed)
     half.tap()
     XCTAssertTrue(half.isSelected)
+    let toggle = app.buttons["form-toggle"].firstMatch
+    let scrubber = app.sliders["form-scrubber"].firstMatch
+    XCTAssertTrue(scrubber.waitForExistence(timeout: 8))
+    if toggle.label == "Pause" { toggle.tap() }
+    let beforeScrub = scrubber.value as? String
+    let destination = (beforeScrub?.hasPrefix("Frame 4") == true) ? 0.77 : 0.43
+    scrubber.adjust(toNormalizedSliderPosition: destination)
+    XCTAssertNotEqual(scrubber.value as? String, beforeScrub)
+    XCTAssertEqual(toggle.label, "Play")
     snapshot("40-FormVideo")
+    toggle.tap()
+    XCTAssertEqual(toggle.label, "Pause")
+    app.buttons["form-normal"].firstMatch.tap()
+    XCTAssertFalse(half.isSelected)
     app.buttons["close-form"].firstMatch.tap()
     XCTAssertTrue(app.navigationBars["Exercise Details"].waitForExistence(timeout: 10))
     app.buttons["edit-exercise"].firstMatch.tap()
@@ -208,6 +221,12 @@ final class NavigationTests: XCTestCase {
     preview.buttons["Close"].firstMatch.tap()
     XCTAssertTrue(picture.waitForExistence(timeout: 8))
     XCTAssertTrue(app.buttons["tab-How To"].firstMatch.isSelected)
+    let tips = app.buttons["guide-mistakes"].firstMatch
+    if !tips.isHittable { app.swipeUp() }
+    XCTAssertTrue(tips.waitForExistence(timeout: 8))
+    tips.tap()
+    XCTAssertTrue(app.staticTexts["guide-mistake-1"].firstMatch.waitForExistence(timeout: 8))
+    snapshot("95-CommonMistakes")
     tap("add-from-details")
     XCTAssertTrue(app.buttons["exercise-rest"].firstMatch.waitForExistence(timeout: 15))
     XCTAssertTrue(app.buttons["Complete set"].firstMatch.exists)
@@ -314,8 +333,12 @@ final class NavigationTests: XCTestCase {
     XCTAssertTrue(replace.waitForExistence(timeout: 10))
     snapshot("51-ReplaceMenu")
     replace.tap()
+    let suggestion = app.buttons["pick-flat-dumbbell-bench-press"].firstMatch
+    XCTAssertTrue(suggestion.waitForExistence(timeout: 10))
+    snapshot("96-Alternatives")
     let scissors = app.buttons["pick-local-56b4f496-fd9c-5cc2-a4c2-17b6ad0a1e86"].firstMatch
     XCTAssertTrue(scissors.waitForExistence(timeout: 10))
+    if !scissors.isHittable { app.swipeUp() }
     scissors.tap()
     let accept = app.buttons["add-selected"].firstMatch
     XCTAssertTrue(accept.waitForExistence(timeout: 8))
@@ -472,6 +495,45 @@ final class NavigationTests: XCTestCase {
     XCTAssertTrue(live.waitForExistence(timeout: 8))
     XCTAssertEqual(live.value as? String, "0")
   }
+  @MainActor
+  func testRepRangeAndSupersetInRoutineEditor() {
+    let app = launch()
+    XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 25))
+    app.tabBars.buttons["Routines"].tap()
+    func tap(_ name: String) {
+      let button = app.buttons[name].firstMatch
+      XCTAssertTrue(button.waitForExistence(timeout: 10), name)
+      button.tap()
+    }
+    tap("edit-routine-Upper Day")
+    tap("detail-edit")
+    tap("routine-set-target")
+    let picker = app.segmentedControls["target-mode"].firstMatch
+    XCTAssertTrue(picker.waitForExistence(timeout: 8))
+    picker.buttons.element(boundBy: 1).tap()
+    let modal = app.navigationBars["Set Target"].firstMatch
+    XCTAssertTrue(modal.waitForExistence(timeout: 8))
+    snapshot("97-RepRange")
+    modal.buttons["Done"].firstMatch.tap()
+    tap("superset-menu")
+    let rowChoice = app.buttons["superset-with-chest-supported-dumbbell-row"].firstMatch
+    if rowChoice.waitForExistence(timeout: 4) {
+      rowChoice.tap()
+    } else {
+      tap("Chest-Supported Dumbbell Row")
+    }
+    let order = app.descendants(matching: .any).matching(identifier: "superset-order").firstMatch
+    XCTAssertTrue(order.waitForExistence(timeout: 8))
+    snapshot("98-Superset")
+    tap("save-routine")
+    XCTAssertTrue(app.buttons["detail-start"].firstMatch.waitForExistence(timeout: 10))
+    tap("detail-start")
+    XCTAssertTrue(order.waitForExistence(timeout: 8))
+    XCTAssertTrue(
+      app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "8–12")).firstMatch
+        .waitForExistence(timeout: 8))
+  }
+
   @MainActor
   func testRoutineDetailsAndChart() {
     let app = launch(
@@ -668,9 +730,13 @@ final class NavigationTests: XCTestCase {
     let settings = app.buttons["open-settings"]
     XCTAssertTrue(settings.waitForExistence(timeout: 12))
     snapshot("19-Porcelain")
+    let accessible = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "hittable == true"), object: settings)
+    XCTAssertEqual(XCTWaiter.wait(for: [accessible], timeout: 12), .completed)
     settings.tap()
     let appearance = app.descendants(matching: .any).matching(identifier: "appearance").firstMatch
-    XCTAssertTrue(appearance.waitForExistence(timeout: 10))
+    if !appearance.waitForExistence(timeout: 8), settings.isHittable { settings.tap() }
+    XCTAssertTrue(appearance.waitForExistence(timeout: 12))
     appearance.tap()
     let increase = app.buttons["appearance.increase"].firstMatch
     XCTAssertTrue(increase.waitForExistence(timeout: 10))

@@ -38,6 +38,7 @@ function olympic(p) {
     hang = [147, 148, 182].includes(id),
     power = id === 262 || id === 263;
   const pressing = [267, 274, 378, 414, 415].includes(id);
+  const frontSquat = [73, 74, 75, 147, 262, 414].includes(id);
   const jerk = id === 74 || id === 378,
     stick = id === 267,
     bells = id === 415;
@@ -45,12 +46,23 @@ function olympic(p) {
   p.elevation = 8;
   // hip, trunk, bar centre, elbow rotation, heel rise, jump, feet, shrug.
   const seq = [];
-  let time = 0;
+  let time = 0,
+    recovery = Infinity;
   const pose = (dt, x, y, t, b, h, e = 0, r = 0, j = 0, f = 0, l = 0, s = 0) =>
     seq.push([(time += dt), x, y, t, b, h, e, r, j, f, l, s]);
-  const floor = (dt) => pose(dt, -0.245, wide ? 0.46 : 0.514, wide ? 60 : 56, 0.12, 0.216);
-  const knee = (dt) => pose(dt, -0.235, wide ? 0.716 : 0.755, 45, 0.122, 0.555);
-  const high = (dt) => pose(dt, -0.108, 0.89, 19, 0.125, wide ? 0.927 : 0.81);
+  // Keep the arms extended on the first pull. The knees move back before
+  // the hips come through so the shaft travels close past the shins.
+  const grip = wide ? 0.554 : bells ? 0.237 : frontSquat ? 0.34 : 0.287;
+  const armDrop = (dx) => Math.sqrt(0.61 ** 2 - dx ** 2 - (grip - 0.2) ** 2);
+  const floor = (dt) => {
+    const tilt = wide ? 60 : 56;
+    const back = -0.317;
+    const height = 0.216 + armDrop(0.14 - back - 0.55 * sin(tilt)) - 0.55 * cos(tilt);
+    pose(dt, back, height, tilt, 0.14, 0.216);
+  };
+  const knee = (dt) =>
+    pose(dt, wide ? -0.375 : -0.35, wide ? 0.733 : 0.825, wide ? 56 : 54, 0.14, 0.545);
+  const high = (dt) => pose(dt, -0.163, 0.92, 27, 0.14, wide ? 0.917 : 0.809);
   const hip = (dt) => pose(dt, 0, 0.99, 0, 0.145, wide ? 1.067 : 0.956);
   const rack = (dt) => pose(dt, -0.016, 0.99, 0, 0.096, 1.581, 2);
   const over = (dt) => pose(dt, 0, 0.99, 0, 0.009, wide ? 2.039 : 2.157, 3);
@@ -100,8 +112,8 @@ function olympic(p) {
           pose(0.192, -0.09, power ? 0.935 : 0.812, 8, 0.204, power ? 1.671 : 1.483, 0.79);
           pose(0.134, -0.119, power ? 0.857 : 0.675, 10, 0.14, power ? 1.876 : 1.656, 2.56);
         } else {
-          pose(0.268, -0.067, power ? 0.927 : 0.88, 5, 0.201, power ? 1.485 : 1.414, 1.28);
-          pose(0.271, -0.101, power ? 0.874 : 0.786, 7, 0.091, power ? 1.46 : 1.37, 2);
+          pose(0.32, -0.067, power ? 0.927 : 0.88, 5, 0.201, power ? 1.485 : 1.414, 1.28);
+          pose(0.35, -0.101, power ? 0.874 : 0.786, 7, 0.091, power ? 1.46 : 1.37, 2);
         }
         catchBar(0.23, power ? 0.41 : 1);
         catchBar(0.155, power ? 0.41 : 1);
@@ -150,6 +162,7 @@ function olympic(p) {
     );
     if (jerk) {
       for (let dt of [0.301, 0.3]) pose(dt, 0.014, 0.748, 3, 0.036, 1.904, 3, 0, 0, 0.465, 0.533);
+      recovery = time;
       pose(0.205, -0.06, 0.819, 2, -0.023, 1.976, 3, 0, 0, 0.337, 0.533);
       pose(0.2, -0.098, 0.856, 1, -0.09, 2.013, 3, 0, 0, 0.184, 0.533);
       pose(0.25, 0.024, 0.934, 0, 0.024, 2.09, 3, 0, 0, 0.184, 0.249);
@@ -165,7 +178,7 @@ function olympic(p) {
     }
     if (!pressing) {
       if (!wide) rack(0.19);
-      pose(0.384, -0.045, 0.935, 2, 0.23, 1.365, 1.19);
+      pose(frontSquat ? 0.49 : 0.384, -0.045, 0.935, 2, 0.23, 1.365, 1.19);
       pose(0.29, -0.036, 0.918, 6, 0.197, wide ? 1.078 : 0.963, 0.2);
       if (hang) {
         hip(0.29);
@@ -183,9 +196,13 @@ function olympic(p) {
   stand(p, x, y, t, wide ? 0.199 : 0.164, r, j);
   if (jerk && (f > 0 || l > 0)) {
     let rear = clamp(l / 0.53);
+    // Plant the front foot between recovery steps, while the rear foot
+    // comes forward, instead of leaving both feet suspended.
+    const step =
+      p.t * p.duration < recovery ? f / 0.465 : f > 0.184 ? (f - 0.184) / (0.465 - 0.184) : f / 0.184;
     p.plant(
       1,
-      [f - (0.06 * r) / 45, 0.095 + 0.0019 * r + 0.034 * sin(clamp(f / 0.465) * 180), 0.164],
+      [f - (0.06 * r) / 45, 0.095 + 0.0019 * r + 0.034 * sin(clamp(step) * 180), 0.164],
       [1, 0, 0.05],
       -r,
     );
@@ -196,7 +213,6 @@ function olympic(p) {
       -52 * rear - r,
     );
   }
-  let grip = wide ? 0.554 : bells ? 0.237 : 0.287;
   for (let i of sides) {
     // Roll the elbows around the shaft for the front rack. For a snatch the
     // hands travel past the face, with the elbows continuing out to the sides.
@@ -208,7 +224,8 @@ function olympic(p) {
             [0.66, -0.36, 0.35, 1],
             [1.21, 0.16, -0.46, 0.92],
             [1.6, 0.84, -1, 0.45],
-            [2, 1, -0.27, 0.05],
+            // Keep the upper arms level as the front squat descends.
+            frontSquat ? [2, 1, 0.07, 0] : [2, 1, -0.27, 0.05],
             [2.26, 0.66, -0.94, 0.25],
             [2.66, -0.22, -1, 0.81],
             [3, -0.19, 0, 0.99],
@@ -216,6 +233,13 @@ function olympic(p) {
           e,
         );
     let bh = wide ? h : mix(h, p.c[1] + 0.051, smooth(1 - Math.abs(e - 2) / 0.275));
+    if (!pressing && e < 0.28) {
+      // The shoulder and hand move together until the elbows turn over.
+      // Solve bar height from a constant grip and the extended arm span.
+      const shoulder = p.shoulder(i);
+      const pull = shoulder[1] - armDrop(b - shoulder[0]);
+      bh = mix(pull, bh, smooth(e / 0.28));
+    }
     let w = p.reach(i, [b, bh, i * grip], [elbow[0], elbow[1], wide ? i : elbow[2] * i]);
     if (bells) p.kb(w, [-0.43, -1, i * 0.85], 0.9);
   }
@@ -424,7 +448,8 @@ function getup(p) {
       [1.58, 0, 0.153, -0.026, -23, -21, -18],
       [2.18, 0.04, 0.416, -0.015, -40, -27, -39],
       [2.67, 0.035, 0.486, -0.027, -32, -22, -48],
-      [3.04, 0.033, 0.532, -0.031, -19, -17, -52],
+      [3.04, 0.033, 0.532, -0.031, -19, -17, -56.5],
+      [3.35, 0.026, 0.55, -0.01, -8, -7, -29],
       [3.66, 0.023, 0.52, 0, 0, 0, 0],
       [3.91, 0.023, 0.52, 0, 0, 0, 0],
       [4.31, 0.199, 0.759, 0.038, 10, 0, 0],

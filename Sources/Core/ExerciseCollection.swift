@@ -13,6 +13,7 @@ struct ExerciseCollection {
     let metric: Metric
     let picture: Data?
     let steps: [String]?
+    var mistakes: [String]? = nil
   }
   struct Document: Codable {
     let version: Int
@@ -55,6 +56,10 @@ struct ExerciseCollection {
         Exercise.groups.contains(row.category), Exercise.muscles.contains(row.target),
         !row.equipment.matchKey.isEmpty, row.equipment.count <= 60,
         (row.picture?.count ?? 0) <= 256 * 1024,
+        (row.mistakes?.count ?? 0) <= 3,
+        row.mistakes?.allSatisfy({
+          !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.count <= 160
+        }) ?? true,
         (row.steps?.count ?? 0) <= 30,
         row.steps?.allSatisfy({
           !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.count <= 1000

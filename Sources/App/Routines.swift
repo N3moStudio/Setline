@@ -189,6 +189,7 @@ private struct RoutineDetail: View {
               .accessibilityIdentifier("detail-edit")
           }
           ForEach(routine.blocks) { block in
+            SupersetLabel(block: block, blocks: routine.blocks)
             RoutineTargets(block: block)
           }
         }.padding().padding(.bottom, 68)
@@ -347,7 +348,7 @@ private struct RoutineTargets: View {
             ?? (unit == .lb ? "LBS" : "KG"))
       }
       if metric.distance { cell(set.map { $0.meters > 0 ? display($0.meters) : "—" } ?? "METERS") }
-      if metric.repsRequired { cell(set.map { $0.reps > 0 ? String($0.reps) : "—" } ?? "REPS") }
+      if metric.repsRequired { cell(set.map(\.plannedReps) ?? "REPS") }
       if metric.timeRequired {
         cell(set.map { $0.seconds > 0 ? clock($0.seconds) : "—" } ?? "TIME")
       }
@@ -477,8 +478,11 @@ struct RoutineEditor: View {
         }.listRowBackground(palette.surface)
         Section {
           ForEach($draft.blocks) { $block in
-            RoutineBlock(block: $block) { replacing = block }
-          }.onDelete { draft.blocks.remove(atOffsets: $0) }.onMove {
+            RoutineBlock(block: $block, blocks: $draft.blocks) { replacing = block }
+          }.onDelete { offsets in
+            draft.blocks.remove(atOffsets: offsets)
+            draft.blocks.clearOrphanedLinks()
+          }.onMove {
             draft.blocks.move(fromOffsets: $0, toOffset: $1)
           }
         } header: {
@@ -534,7 +538,9 @@ struct RoutineEditor: View {
             else { return }
             let next = store.log.replacement(
               for: old, with: item, in: Session(blocks: draft.blocks))
-            draft.blocks[index] = Block(exercise: next.exercise, sets: next.sets.map { $0.next() })
+            draft.blocks[index] = Block(
+              exercise: next.exercise, sets: next.sets.map { $0.next() },
+              supersetID: next.supersetID)
           }
         }
         .sheet(isPresented: $adding) {
@@ -543,7 +549,12 @@ struct RoutineEditor: View {
               let previous =
                 store.log.settings.options.autofillPrevious
                 ? store.log.previous(for: e, before: .now)?.sets : nil
-              let targets = previous?.map { $0.next() } ?? (0..<3).map { _ in Entry() }
+              let targets =
+                previous?.map {
+                  var target = $0.next()
+                  target.repRange = nil
+                  return target
+                } ?? (0..<3).map { _ in Entry() }
               draft.blocks.append(Block(exercise: e, sets: targets))
             }
           }
@@ -563,13 +574,19 @@ private struct RoutineBlock: View {
   @Environment(\.palette) private var palette
   @Environment(Store.self) var store
   @Binding var block: Block
+  @Binding var blocks: [Block]
   let replace: () -> Void
   @State private var target: Entry?
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
+      SupersetLabel(block: block, blocks: blocks)
       HStack {
         MovementLabel(exercise: store.exercise(block.exercise))
         Spacer(minLength: 4)
+        if blocks.count > 1 {
+          SupersetMenu(block: block, blocks: $blocks)
+            .labelStyle(.iconOnly).buttonStyle(.borderless).frame(minWidth: 44, minHeight: 44)
+        }
         Button("Replace Exercise", systemImage: "arrow.triangle.2.circlepath", action: replace)
           .labelStyle(.iconOnly).buttonStyle(.borderless).frame(minWidth: 44, minHeight: 44)
       }
@@ -591,7 +608,7 @@ private struct RoutineBlock: View {
             Text(text.isEmpty ? "Set target" : text)
             Image(systemName: "chevron.right").font(.caption)
           }.font(.subheadline)
-        }.buttonStyle(.borderless)
+        }.buttonStyle(.borderless).accessibilityIdentifier("routine-set-target")
       }
       Stepper(
         setCountLabel(block.sets.count),
@@ -605,7 +622,7 @@ private struct RoutineBlock: View {
             get: { block.sets.first { $0.id == entry.id } ?? entry },
             set: { new in
               if let i = block.sets.firstIndex(where: { $0.id == entry.id }) { block.sets[i] = new }
-            }), metric: block.exercise.metric)
+            }), metric: block.exercise.metric, planning: true)
       }
   }
 }

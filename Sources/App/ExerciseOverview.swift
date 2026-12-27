@@ -1,6 +1,38 @@
 import Charts
 import SwiftUI
 
+private struct CommonMistakes: View {
+  @Environment(\.palette) private var palette
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var expanded = false
+  let tips: [String]
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      Button {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) { expanded.toggle() }
+      } label: {
+        HStack {
+          Text("Common mistakes").font(.headline)
+          Spacer()
+          Image(systemName: "chevron.down").font(.subheadline.weight(.semibold))
+            .rotationEffect(.degrees(expanded ? 180 : 0)).foregroundStyle(palette.muted)
+        }.frame(minHeight: 44).contentShape(Rectangle())
+      }.buttonStyle(.plain).accessibilityValue(expanded ? "Expanded" : "Collapsed")
+        .accessibilityIdentifier("guide-mistakes")
+      if expanded {
+        ForEach(Array(tips.enumerated()), id: \.offset) { index, tip in
+          HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text("•").foregroundStyle(palette.muted).accessibilityHidden(true)
+            Text(tip).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+              .accessibilityIdentifier("guide-mistake-\(index)")
+          }
+        }
+      }
+    }
+  }
+}
+
 struct ExerciseDetails: View {
   @Environment(\.palette) private var palette
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -70,6 +102,9 @@ struct ExerciseDetails: View {
                       .foregroundStyle(palette.muted).frame(minWidth: 18)
                     Text(step).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
                   }.accessibilityElement(children: .combine)
+                }
+                if let tips = store.collection?.byID[ex.id]?.mistakes, !tips.isEmpty {
+                  CommonMistakes(tips: tips).id(ex.id)
                 }
               }
               if store.forms.clip(for: ex) == nil {

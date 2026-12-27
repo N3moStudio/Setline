@@ -68,7 +68,7 @@ struct WorkoutSheet: View {
             }
             ForEach(session.blocks) { block in
               if block.id != session.blocks.first?.id { Divider() }
-              workoutBlock(block, session: session)
+              workoutBlock(block, session: session).id(block.id)
             }
             Button {
               editing = false
@@ -86,7 +86,8 @@ struct WorkoutSheet: View {
             }.font(.subheadline)
               .foregroundStyle(.red).frame(maxWidth: .infinity, minHeight: 44)
           }.padding(.horizontal, 16).padding(.vertical, 12)
-        }.pageSurface().scrollDismissesKeyboard(.interactively)
+        }.modifier(FollowSuperset(session: session))
+          .pageSurface().scrollDismissesKeyboard(.interactively)
           .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 2) {
               WorkoutMetrics(session: session).padding(.horizontal, 16)
@@ -212,7 +213,7 @@ struct WorkoutSheet: View {
       let count = workout.unfinished
       if updateName != nil {
         Text(
-          "Use the new exercise list next time? Both options save only today’s completed sets to history."
+          "Keep these changes for next time? Only completed sets go into history."
         )
       } else if count == 0 {
         Text("Save \(setCountLabel(workout.completed)) to your history?")
@@ -229,7 +230,7 @@ struct WorkoutSheet: View {
     ) { block in
       Button("Cancel", role: .cancel) {}
       Button("Remove Exercise", role: .destructive) {
-        store.log.current?.blocks.removeAll { $0.id == block.id }
+        removeBlock(block.id)
       }
     } message: { block in
       Text(
@@ -264,7 +265,9 @@ struct WorkoutSheet: View {
     let last = store.log.previous(for: block.exercise, before: session.start)
     let previous = last?.sets ?? []
     let offset = store.log.workingOffset(of: block, in: session)
+    let commonRange = block.commonRepRange
     return VStack(alignment: .leading, spacing: 4) {
+      SupersetLabel(block: block, blocks: session.blocks)
       HStack(spacing: 12) {
         Button {
           route = .details(block.exercise)
@@ -291,17 +294,24 @@ struct WorkoutSheet: View {
               route = .previous(block.exercise, last)
             }
           }
-          Button("Plate Calculator", systemImage: "dumbbell.fill") {
-            let next = block.sets.first { !$0.done && $0.kg > 0 }
-            route = .calculator(next?.kg ?? block.sets.last?.kg ?? 0)
+          if session.blocks.count > 1 {
+            SupersetMenu(block: block, blocks: blocksBinding(session))
+          }
+          if block.exercise.equipment == "Barbell" {
+            Button("Plate Calculator", systemImage: "dumbbell.fill") {
+              let next = block.sets.first { !$0.done && $0.kg > 0 }
+              route = .calculator(next?.kg ?? block.sets.last?.kg ?? 0)
+            }
           }
           Button("Move up", systemImage: "arrow.up") { move(block.id, by: -1) }
+            .disabled(block.id == session.blocks.first?.id)
           Button("Move down", systemImage: "arrow.down") { move(block.id, by: 1) }
+            .disabled(block.id == session.blocks.last?.id)
           Button("Remove", systemImage: "trash", role: .destructive) {
             if block.hasLoggedData {
               removing = block
             } else {
-              store.log.current?.blocks.removeAll { $0.id == block.id }
+              removeBlock(block.id)
             }
           }
         }.labelStyle(.iconOnly).tint(palette.text).frame(minWidth: 44, minHeight: 44)
@@ -310,9 +320,16 @@ struct WorkoutSheet: View {
       ExerciseNotes(session: session.id, block: block, focus: $noteFocus) {
         route = .rest(block.exercise)
       }
+      if let commonRange {
+        WorkoutRangeLabel(range: commonRange, cue: store.log.progression(for: block, in: session))
+      }
       if !type.isAccessibilitySize { SetHeading(metric: block.exercise.metric).padding(.top, 7) }
       ForEach(block.sets) { entry in
         let index = block.sets.prefix { $0.id != entry.id }.filter { !$0.warmup }.count
+        if commonRange == nil, !entry.warmup, let goal = entry.repRange {
+          Text("Set \(index + 1) · \(goal.label) reps")
+            .font(.caption).foregroundStyle(palette.muted)
+        }
         SetRow(
           entry: entryBinding(entry, block: block.id, session: session.id), block: block.id,
           metric: block.exercise.metric,
@@ -349,6 +366,17 @@ struct WorkoutSheet: View {
         current.blocks[i].sets[j] = updated
         store.log.current = current
       })
+  }
+  private func blocksBinding(_ session: Session) -> Binding<[Block]> {
+    Binding(
+      get: { store.log.current?.blocks ?? session.blocks },
+      set: { if store.log.current?.id == session.id { store.log.current?.blocks = $0 } })
+  }
+  private func removeBlock(_ id: UUID) {
+    guard var session = store.log.current else { return }
+    session.blocks.removeAll { $0.id == id }
+    session.blocks.clearOrphanedLinks()
+    store.log.current = session
   }
   private func move(_ id: UUID, by offset: Int) {
     guard var session = store.log.current,
@@ -597,6 +625,7 @@ struct AdjustSet: View {
   @Environment(\.dismiss) var dismiss
   @Binding var entry: Entry
   let metric: Metric
+  var planning = false
   var body: some View {
     let unit = store.unit
     let options = store.log.settings.options
@@ -623,7 +652,11 @@ struct AdjustSet: View {
             value: weight, in: 0...9_999_999, step: options.weightStep)
         }
         if metric.repsRequired {
-          Stepper("Reps   \(entry.reps)", value: $entry.reps, in: 0...9_999_999)
+          if planning {
+            RepTargetFields(entry: $entry)
+          } else {
+            Stepper("Reps   \(entry.reps)", value: $entry.reps, in: 0...9_999_999)
+          }
         }
         if metric.timeRequired {
           Stepper(
@@ -635,9 +668,70 @@ struct AdjustSet: View {
             "Distance   " + display(entry.meters) + " m", value: $entry.meters, in: 0...9_999_999,
             step: 1)
         }
-      }.pageSurface().navigationTitle("Adjust Values").navigationBarTitleDisplayMode(.inline)
+      }.pageSurface().navigationTitle(planning ? "Set Target" : "Adjust Values")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-    }.presentationDetents([.medium])
+    }.presentationDetents(planning ? [.large] : [.medium, .large])
+  }
+}
+
+private struct RepTargetFields: View {
+  @Binding var entry: Entry
+  private var rangeMode: Binding<Bool> {
+    Binding(
+      get: { entry.repRange != nil },
+      set: { enabled in
+        let start = min(9_999_998, max(1, entry.reps == 0 ? 8 : entry.reps))
+        entry.repRange = enabled ? RepRange(low: start, high: min(start + 4, 9_999_999)) : nil
+        if enabled { entry.reps = start }
+      })
+  }
+  var body: some View {
+    Section {
+      Picker("Reps", selection: rangeMode) {
+        Text("Exact reps").tag(false)
+        Text("Rep range").tag(true)
+      }.pickerStyle(.segmented).accessibilityIdentifier("target-mode")
+      if let goal = entry.repRange {
+        Stepper(
+          "Minimum   \(goal.low)",
+          value: Binding(
+            get: { entry.repRange?.low ?? goal.low },
+            set: { value in
+              entry.repRange?.low = value
+              entry.reps = value
+            }
+          ), in: 1...max(1, goal.high - 1))
+        Stepper(
+          "Maximum   \(goal.high)",
+          value: Binding(
+            get: { entry.repRange?.high ?? goal.high },
+            set: { entry.repRange?.high = $0 }
+          ), in: min(goal.low + 1, 9_999_999)...9_999_999)
+      } else {
+        Stepper("Reps   \(entry.reps)", value: $entry.reps, in: 0...9_999_999)
+      }
+    }
+  }
+}
+
+private struct WorkoutRangeLabel: View {
+  @Environment(\.palette) private var palette
+  let range: RepRange
+  let cue: ProgressionCue?
+  var body: some View {
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: 10) { labels }
+      VStack(alignment: .leading, spacing: 4) { labels }
+    }.font(.subheadline).padding(.vertical, 4)
+  }
+  @ViewBuilder private var labels: some View {
+    Text("Target · \(range.label) reps").foregroundStyle(palette.muted)
+    if let cue {
+      Label(cue.title, systemImage: cue.increase ? "arrow.up" : "arrow.down")
+        .fontWeight(.medium).foregroundStyle(palette.accent)
+        .accessibilityIdentifier("progression-hint")
+    }
   }
 }
 
@@ -690,5 +784,79 @@ private struct LogCell: ViewModifier {
 extension View {
   fileprivate func logCell(filled: Bool, selected: Bool = false) -> some View {
     modifier(LogCell(filled: filled, selected: selected))
+  }
+}
+
+struct SupersetLabel: View {
+  @Environment(\.palette) private var palette
+  let block: Block
+  let blocks: [Block]
+
+  var body: some View {
+    if let text = blocks.groupLabel(for: block) {
+      Label(text, systemImage: "link")
+        .font(.caption.weight(.semibold)).foregroundStyle(palette.accent)
+        .accessibilityIdentifier("superset-order")
+    }
+  }
+}
+
+struct SupersetMenu: View {
+  @Environment(Store.self) private var store
+  let block: Block
+  @Binding var blocks: [Block]
+
+  private var choices: [Block] {
+    var groups = Set<UUID>()
+    return blocks.filter { candidate in
+      guard candidate.id != block.id else { return false }
+      guard let group = candidate.supersetID else { return true }
+      return group != block.supersetID && groups.insert(group).inserted
+    }
+  }
+  var body: some View {
+    Menu(block.supersetID == nil ? "Add to Superset" : "Edit Superset", systemImage: "link") {
+      ForEach(choices) { item in
+        Button {
+          blocks.link(block.id, with: item.id)
+        } label: {
+          if let group = item.supersetID {
+            Text(
+              blocks.filter { $0.supersetID == group }.map { store.exercise($0.exercise).name }
+                .joined(separator: " + "))
+          } else {
+            Text(store.exercise(item.exercise).name)
+          }
+        }.accessibilityIdentifier("superset-with-" + item.exercise.id)
+      }
+      if block.supersetID != nil {
+        Button("Remove from Superset", role: .destructive) { blocks.unlink(block.id) }
+      }
+    }.accessibilityIdentifier("superset-menu")
+  }
+}
+
+private struct FollowSuperset: ViewModifier {
+  @Environment(Store.self) private var store
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  let session: Session
+
+  private var completed: [UUID] {
+    session.blocks.flatMap { $0.sets.filter(\.done).map(\.id) }
+  }
+
+  func body(content: Content) -> some View {
+    ScrollViewReader { proxy in
+      content.onChange(of: completed) { old, new in
+        guard store.log.settings.options.smartScrolling,
+          new.count == old.count + 1, let id = new.first(where: { !old.contains($0) }),
+          let block = session.blocks.first(where: { $0.sets.contains { $0.id == id } }),
+          let next = session.nextSupersetBlock(after: block.id)
+        else { return }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.28)) {
+          proxy.scrollTo(next, anchor: .top)
+        }
+      }
+    }
   }
 }

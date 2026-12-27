@@ -53,10 +53,11 @@ struct Routine: Identifiable, Codable, Equatable {
       let targets = block.sets.map { entry in
         item.metric == block.exercise.metric ? entry.next() : Entry(warmup: entry.warmup)
       }
-      return Block(exercise: item, sets: targets)
+      return Block(exercise: item, sets: targets, supersetID: block.supersetID)
     }
     return Session(
-      start: date, name: name, blocks: fresh, routineID: id, initialBlockIDs: fresh.map(\.id))
+      start: date, name: name, blocks: fresh, routineID: id, initialBlockIDs: fresh.map(\.id),
+      initialLinkLayout: fresh.linkLayout)
   }
 
   var valid: Bool {
@@ -66,7 +67,10 @@ struct Routine: Identifiable, Codable, Equatable {
     return blocks.allSatisfy { b in
       b.exercise.isPortable && !b.sets.isEmpty && b.note == nil && b.pinnedAtFinish == nil
         && Set(b.sets.map(\.id)).count == b.sets.count
-        && b.sets.allSatisfy { !$0.done && $0.started == nil && $0.inRange }
+        && b.sets.allSatisfy {
+          !$0.done && $0.started == nil && $0.inRange
+            && ($0.repRange == nil || b.exercise.metric.repsRequired)
+        }
     }
   }
 }
@@ -77,7 +81,8 @@ extension Entry {
     return (1...10).contains(rpe) && (rpe * 2).rounded() == rpe * 2
   }
   var inRange: Bool {
-    validEffort && (0...9_999_999).contains(seconds) && (0...9_999_999).contains(reps)
+    validEffort && (repRange?.isValid ?? true) && (0...9_999_999).contains(seconds)
+      && (0...9_999_999).contains(reps)
       && (0...9_999_999).contains(kg) && (0...9_999_999).contains(meters)
   }
   func summary(_ unit: Unit) -> String {
@@ -86,7 +91,11 @@ extension Entry {
     }
     var parts = [String]()
     if kg > 0 || zeroLoad == true { parts.append(value(unit.display(kg)) + " " + unit.rawValue) }
-    if reps > 0 { parts.append("\(reps) reps") }
+    if !done, let repRange {
+      parts.append(repRange.label + " reps")
+    } else if reps > 0 {
+      parts.append(reps == 1 ? "1 rep" : "\(reps) reps")
+    }
     if meters > 0 { parts.append(value(meters) + " m") }
     if seconds > 0 { parts.append(String(format: "%d:%02d", seconds / 60, seconds % 60)) }
     let effort = rpe.map { " @ " + value($0) + " RPE" } ?? ""
@@ -116,23 +125,32 @@ extension Journal {
   var pendingRoutineUpdate: Routine? {
     guard let session = current, let id = session.routineID,
       var routine = routines.first(where: { $0.id == id }),
-      !session.blocks.isEmpty,
-      session.initialBlockIDs != session.blocks.map(\.id),
-      session.blocks.map(\.exercise.id) != routine.blocks.map(\.exercise.id)
+      !session.blocks.isEmpty, let initial = session.initialBlockIDs
     else { return nil }
     let originals = routine.blocks
+    let listChanged =
+      initial != session.blocks.map(\.id)
+      && session.blocks.map(\.exercise.id) != originals.map(\.exercise.id)
+    let linksChanged =
+      session.blocks.map(\.exercise.id) == originals.map(\.exercise.id)
+      && session.blocks.linkLayout != session.initialLinkLayout
+      && session.blocks.linkLayout != originals.linkLayout
+    guard listChanged || linksChanged else { return nil }
     routine.blocks = session.blocks.map { block in
       if let index = session.initialBlockIDs?.firstIndex(of: block.id),
         originals.indices.contains(index), originals[index].exercise.id == block.exercise.id,
         originals[index].exercise.metric == block.exercise.metric
       {
-        return originals[index]
+        var plan = originals[index]
+        plan.supersetID = block.supersetID
+        return plan
       }
       let targets = block.sets.map { $0.next() }
       return Block(
         exercise: overrides[block.exercise.id] ?? block.exercise,
-        sets: targets.isEmpty ? [Entry()] : targets)
+        sets: targets.isEmpty ? [Entry()] : targets, supersetID: block.supersetID)
     }
+    routine.blocks.clearOrphanedLinks()
     return routine.valid ? routine : nil
   }
 
@@ -140,7 +158,8 @@ extension Journal {
   func replacement(for old: Block, with exercise: Exercise, in session: Session) -> Block {
     let item = overrides[exercise.id] ?? exercise
     let blanks = old.sets.map { Entry(warmup: $0.warmup) }
-    var next = Block(exercise: item, sets: blanks.isEmpty ? [Entry()] : blanks)
+    var next = Block(
+      exercise: item, sets: blanks.isEmpty ? [Entry()] : blanks, supersetID: old.supersetID)
     guard let index = session.blocks.firstIndex(where: { $0.id == old.id }) else { return next }
     var plan = session
     plan.blocks[index] = next
@@ -267,9 +286,7 @@ extension Journal {
         guard prior.indices.contains(index) else { break }
         defer { index += 1 }
         guard !target.done, target.started == nil else { continue }
-        var value = prior[index].target(id: target.id)
-        value.type = target.type
-        result.blocks[i].sets[j] = value
+        result.blocks[i].sets[j] = prior[index].recalled(id: target.id, for: target)
       }
     }
     return result
@@ -281,7 +298,7 @@ extension Journal {
       let prior = previous(for: exercise, before: current?.start ?? .now)?.sets
     else { return block }
     let offset = current.map { workingOffset(of: block, in: $0) } ?? 0
-    let targets = prior.dropFirst(offset).prefix(3).map { $0.next(keepingEffort: true) }
+    let targets = prior.dropFirst(offset).prefix(3).map { $0.recalled(id: UUID()) }
     return targets.isEmpty ? block : Block(exercise: exercise, sets: targets)
   }
   mutating func addSet(to id: UUID) {
@@ -294,8 +311,63 @@ extension Journal {
     var entry =
       settings.options.autofillPrevious && prior.indices.contains(number)
       ? prior[number].next(keepingEffort: true) : block.sets.last?.next() ?? Entry()
+    entry.repRange = block.sets.last?.repRange
     if entry.warmup { entry.type = .normal }
     active.blocks[index].sets.append(entry)
     current = active
+  }
+}
+
+extension Block {
+  var commonRepRange: RepRange? {
+    let planned = sets.filter { !$0.warmup }
+    guard let first = planned.first?.repRange, first.isValid,
+      planned.allSatisfy({ $0.repRange == first })
+    else { return nil }
+    return first
+  }
+}
+
+enum ProgressionCue: Equatable {
+  case increaseLoad, reduceLoad, increaseReps, reduceReps
+  var increase: Bool { self == .increaseLoad || self == .increaseReps }
+  var title: String {
+    switch self {
+    case .increaseLoad: "Try more weight"
+    case .reduceLoad: "Try less weight"
+    case .increaseReps: "Try more reps"
+    case .reduceReps: "Try fewer reps"
+    }
+  }
+}
+
+extension Journal {
+  /// Only compare complete, matching work from this same routine. This is
+  /// advisory. Never rewrite logged performance, equipment loads or targets.
+  func progression(for block: Block, in session: Session) -> ProgressionCue? {
+    let item = block.exercise
+    guard let routineID = session.routineID, let goal = block.commonRepRange,
+      item.metric.repsRequired, !item.name.localizedCaseInsensitiveContains("assisted"),
+      !item.equipment.localizedCaseInsensitiveContains("assisted"),
+      session.blocks.filter({ $0.exercise.id == item.id }).count == 1,
+      let prior = history.filter({ $0.routineID == routineID && $0.start < session.start })
+        .max(by: { $0.start < $1.start })
+    else { return nil }
+    let records = prior.blocks.filter { $0.exercise.id == item.id }
+    let planned = block.sets.filter { !$0.warmup }
+    guard records.count == 1, let old = records.first,
+      old.exercise.metric == item.metric, old.exercise.equipment == item.equipment,
+      old.work.count == planned.count, old.work.count == old.sets.filter({ !$0.warmup }).count,
+      old.work.allSatisfy({ $0.type == .normal && $0.repRange == goal }),
+      planned.allSatisfy({ $0.type == .normal && !$0.done }),
+      !item.metric.weight || old.work.allSatisfy({ $0.kg > 0 })
+    else { return nil }
+    if old.work.allSatisfy({ $0.reps >= goal.high && ($0.rpe ?? 0) < 10 }) {
+      return item.metric.weight ? .increaseLoad : .increaseReps
+    }
+    if old.work.allSatisfy({ $0.reps < goal.low }) {
+      return item.metric.weight ? .reduceLoad : .reduceReps
+    }
+    return nil
   }
 }

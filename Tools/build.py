@@ -9,6 +9,8 @@ from illustrate import draw
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "Resources"
+# Active icons come from the same articulated model as the exercise demo.
+ACTIVE = {r["id"] for r in json.loads((OUT / "Art/Exercises.json").read_text())["exercises"]}
 EQUIP = dict(
     bb="Barbell",
     db="Dumbbells",
@@ -61,13 +63,14 @@ def compile_one(line):
     spec, display, *rest = line.split("|")
     category, muscle, kit, mode, pose = spec.split()
     key = re.sub("[^a-z0-9]+", "-", display.lower().replace("’", "")).strip("-")
-    vector = draw(category, kit, pose, display.lower())
-    cairosvg.svg2png(
-        bytestring=vector.encode(),
-        output_width=160,
-        output_height=160,
-        write_to=str(OUT / "Art" / (key + ".png")),
-    )
+    if key not in ACTIVE:
+        vector = draw(category, kit, pose, display.lower())
+        cairosvg.svg2png(
+            bytestring=vector.encode(),
+            output_width=160,
+            output_height=160,
+            write_to=str(OUT / "Art" / (key + ".png")),
+        )
     aliases = [term.strip() for group in rest for term in group.split(",")]
     item = dict(
         id=key,

@@ -199,6 +199,7 @@ private struct WorkoutPreferences: View {
           Text("Weight, reps and RPE")
         }
         Toggle("Show exercise notes", isOn: settings.showNotes)
+        Toggle("Smart superset scrolling", isOn: options.smartScrolling)
       } header: {
         SettingsHeading("During workouts")
       }.listRowBackground(palette.surface)

@@ -28,6 +28,10 @@ final class AnimatedGuideTests: XCTestCase {
       XCTAssertEqual(instructions, row.steps, row.name)
       XCTAssertGreaterThanOrEqual(instructions.count, 3, row.name)
       XCTAssertTrue(guides.insert(instructions).inserted, row.name)
+      let tips = try XCTUnwrap(row.mistakes, row.name)
+      XCTAssertEqual(tips.count, 2, row.name)
+      XCTAssertEqual(Set(tips).count, 2, row.name)
+      XCTAssertTrue(Set(tips).isDisjoint(with: instructions), row.name)
     }
     for query in ["Flat Barbell Bench Press", "Bench Press", "Bench Press (Barbell)"] {
       XCTAssertEqual(search.results(for: query).first?.id, "flat-barbell-bench-press", query)

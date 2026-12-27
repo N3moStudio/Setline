@@ -1231,14 +1231,14 @@
     "metric": "weightReps",
     "author": "N3mo Studio",
     "kind": "illustration",
-    "duration": 5.375,
-    "frames": 129,
+    "duration": 5.625,
+    "frames": 135,
     "rate": 24,
     "width": 640,
     "height": 416,
     "frame": 0,
-    "videoSHA256": "e5f611e87378605176f9974c80ae7c21f27ad0521262175096cae77254429583",
-    "posterSHA256": "661f224a4039c4ceb3d03268dd69f3e5e55c8c7383b34ccc70f55bb380dcbc6a"
+    "videoSHA256": "85d1b38cc42c18bb2e0520f1b9545822e9c65128177a8a4981a8517c1c3867c3",
+    "posterSHA256": "aa0f6469ef0aa382ce6abd4e2830e77ac68098edb1aec58d85640e87844043bd"
   },
   {
     "id": "barbell-clean-and-jerk",
@@ -1248,14 +1248,14 @@
     "metric": "weightReps",
     "author": "N3mo Studio",
     "kind": "illustration",
-    "duration": 9.583333333333334,
-    "frames": 230,
+    "duration": 9.833333333333334,
+    "frames": 236,
     "rate": 24,
     "width": 640,
     "height": 416,
     "frame": 0,
-    "videoSHA256": "be097c33e17a1c06fbb3393d1acc24b67ba06d0e8303962d74899e146db061ef",
-    "posterSHA256": "2652665f7452756a47aef2abafcd184fd467c4177a0fb8e8a2ade65217243b11"
+    "videoSHA256": "ff64468bc15c6eb707e012ed3521d7d53c5b56555249ffda4b05dea3b7efff24",
+    "posterSHA256": "776731542f27eb67cdadce8ebb890ef014acf2714599738f1a5cfdb20363b7b1"
   },
   {
     "id": "local-2eb752af-81cc-56e3-a86c-18d763a112e4",
@@ -1265,14 +1265,14 @@
     "metric": "weightReps",
     "author": "N3mo Studio",
     "kind": "illustration",
-    "duration": 7.625,
-    "frames": 183,
+    "duration": 7.875,
+    "frames": 189,
     "rate": 24,
     "width": 640,
     "height": 416,
     "frame": 0,
-    "videoSHA256": "88f7417f1d387705c4d74ccea2e1b820f770e5d98e6e4bf2d255a30fc1243f4e",
-    "posterSHA256": "94fa3e608c7fa215311ac0983f40fbe88062011fe0be4b325a27bdb627aeb989"
+    "videoSHA256": "e2eb847bbed3c2da61030e8ecdd619783bb14c69f88505c94a841de90608af58",
+    "posterSHA256": "17c7593b86642a5b005dd95609d767a62cd54771d8fadf2459cb0cf9c57f22d4"
   },
   {
     "id": "local-e8d162ad-1a6c-5076-be9c-33d4f4394a43",
@@ -1288,8 +1288,8 @@
     "width": 640,
     "height": 416,
     "frame": 0,
-    "videoSHA256": "895735dc1bfbfb0431d089a3afa377548d41d5d893252f53f9e21ded164bd6d3",
-    "posterSHA256": "92c409f1a7bca82c3854a0337fe3696cc8bd96de80795d9159b91be7f86f75d8"
+    "videoSHA256": "993030254724418faa7775e2b7b94d5759ef19a1161ad56ceccd0183c5c24ecb",
+    "posterSHA256": "fdfa82ae36b767d705f3541f4f857c2b3b68533090ee504360f4116825a935f6"
   },
   {
     "id": "local-703e5814-539f-5d84-ad2c-00d73baff7a9",
@@ -1475,8 +1475,8 @@
     "width": 640,
     "height": 416,
     "frame": 0,
-    "videoSHA256": "cb6b1c5f2abd20715aed18ea8578e8dcf5200b173afae69b84effc4eff73a0c4",
-    "posterSHA256": "28cdd6159da57015389caf49d13e5c8c30de6a6ec1864a990b05c1cc349ecb64"
+    "videoSHA256": "0595c6f91b381fe06d05128436dbf48f7bc151abec4a1e18b8a8893862c2567c",
+    "posterSHA256": "b3a5eeedd12ea53189a8206a09732e26c519fd3d350c94c9c4baa3e4c4d6a628"
   },
   {
     "id": "conventional-barbell-deadlift",
@@ -1492,8 +1492,8 @@
     "width": 640,
     "height": 416,
     "frame": 0,
-    "videoSHA256": "4a031a878b3cc8e1dd625939afa8ccdb52528898f4330fa5ebe0edc5b72e73d4",
-    "posterSHA256": "3dd7e974d6a63a396d7ea870fcaad725871dd3dfcad3b47c8a82ace01cb4d16a"
+    "videoSHA256": "1d58d39e0f96ecbf6a406cb5a0ccfbbd28dbbbec67802dfaa1d1d62d3123994b",
+    "posterSHA256": "043aedf900c1da3d89365739c91d2c78b09f4a2ac87d2f3c709c80022fa724db"
   },
   {
     "id": "two-dumbbell-deadlift",
@@ -1509,8 +1509,8 @@
     "width": 640,
     "height": 416,
     "frame": 0,
-    "videoSHA256": "85074531e2485a7242f84634259caac47e3fe3643e10ef8bbb069e1ff3522aa8",
-    "posterSHA256": "842c1effd5f87b47475cb73800ecb861ebd698f3b68f550ac96aff401966a501"
+    "videoSHA256": "d9bf869d08b63d9d0f9e3f5be41d7266da9753596ae475d2c99fd3c27d79e890",
+    "posterSHA256": "4f7765b80f754a338fe56722b670fd70a785330991c64d9c4b5124795724b5b8"
   },
   {
     "id": "local-cfce56f6-5d5e-5cb1-ae1f-28ffa59fe0b7",
@@ -1526,8 +1526,8 @@
     "width": 640,
     "height": 416,
     "frame": 0,
-    "videoSHA256": "1b8873b4639473960db3ad24f81b3c82155e47d6c0701b90f17c14ca5008ecd5",
-    "posterSHA256": "0b7d8546dc501de92d4a29b259c417f3d6539fd41d2748a69b816636c4cb0ee1"
+    "videoSHA256": "c070b2ac35edd4268e7d5455be0c8cda454161f76f52b568d2aadfa3c2b4ce49",
+    "posterSHA256": "9a700edca8b2a7d801d4af502a8f42d86f19f89ecebbd299c416ca3a8664ca5e"
   },
   {
     "id": "high-handle-trap-bar-deadlift",
@@ -1543,8 +1543,8 @@
     "width": 640,
     "height": 416,
     "frame": 0,
-    "videoSHA256": "b1b5a37355017abfa2376d58898cd9e216b0443397e009b5b16f991ee25b96cf",
-    "posterSHA256": "ceb097658cdb75ba86e130af1fc392b00479ac2b135e6dd64ece7ee300255588"
+    "videoSHA256": "72b2c05725c748d331ebe42011dc470c2f0d134897c1875f3d76c39e7223dfb8",
+    "posterSHA256": "923ca0659859d288d9aa51a3979591ba12a590bad0fc1a5a31c80a9918c008e0"
   },
   {
     "id": "local-15d9c3cd-f101-59ea-870c-3e894533b295",
@@ -1560,8 +1560,8 @@
     "width": 640,
     "height": 416,
     "frame": 0,
-    "videoSHA256": "718a3ceb3b7d77422bf0849a00c1eaa2e183e3a715f0687da66131737fbd5a99",
-    "posterSHA256": "3da3a940776b1136eabc714aa42560862d8cef83f1c228716e49a2dc3209eeec"
+    "videoSHA256": "51ae59ef691b6f10a4bbe023df3bc3a92de867ac2f448a937c88c3bfa94ede5d",
+    "posterSHA256": "49129bb438716eef2adcd70578aec465a2224d580e32a527eff781810dd07e6a"
   },
   {
     "id": "decline-barbell-bench-press",
@@ -2206,8 +2206,8 @@
     "width": 640,
     "height": 416,
     "frame": 0,
-    "videoSHA256": "76a7b2a454f44cc015c1289afcab5495b4c11b99d4a9d74b102bec5fcf8d5fc7",
-    "posterSHA256": "488a0f186c84a2caae14e1d99fa66cdd58887c5c931189b38cbd06110188f95d"
+    "videoSHA256": "5f7f122f406140d82a052b1dcec1584d176b1d76dea391900b922ba2d19e8f6c",
+    "posterSHA256": "88ff003a1b3b9aefd5c031d50d01ac01f6d191cc6d1dfb150d55d24363303bae"
   },
   {
     "id": "local-23acd396-c2bb-5d29-90c5-1aab7d984219",
@@ -2489,14 +2489,14 @@
     "metric": "weightReps",
     "author": "N3mo Studio",
     "kind": "illustration",
-    "duration": 4.583333333333333,
-    "frames": 110,
+    "duration": 4.791666666666667,
+    "frames": 115,
     "rate": 24,
     "width": 640,
     "height": 416,
     "frame": 0,
-    "videoSHA256": "3c0338ac0da7d3bfb5e10921e2d19f64442a252cc1b718a2852a56fa7299ec56",
-    "posterSHA256": "bb49027515832b72031b1020e839c0b42f9b490cbc4e834dc662cce8e2918979"
+    "videoSHA256": "95c5a793604a910da34f8033c023daabca61e88b4ef64976b43be9972fae2ec6",
+    "posterSHA256": "9a215cde84e5e1917417f5073dad19dff8df44bae19cd431312da0b02357bddf"
   },
   {
     "id": "barbell-hang-snatch",
@@ -2512,8 +2512,8 @@
     "width": 640,
     "height": 416,
     "frame": 0,
-    "videoSHA256": "d55705ee3680f671abe9b620e01f0e0a6c8d8f00983c2566a6389153ba5f27a5",
-    "posterSHA256": "c26c971a89ed607139d0aa0135675a4e37bd8e23760b620db78116b2be26e3a5"
+    "videoSHA256": "32ba98c314fc94d53123bd7a7af9726a41dc20ced3919898d17c9b6d2c3823b0",
+    "posterSHA256": "7e4eef82d48f0eed60a27f8782cc0c8abc8adfe88ede7a20014ccfc587e97214"
   },
   {
     "id": "hanging-bent-knee-raise",
@@ -3090,8 +3090,8 @@
     "width": 640,
     "height": 416,
     "frame": 0,
-    "videoSHA256": "6b1fbb045c1b997b1d2747187b6da4e9aa3d87611b1cde48a69b91492a7ba64f",
-    "posterSHA256": "92e0dcc5d74524c2b0f3cca29b75a7449e1737d9c12c658c04ffdca9145d5a0d"
+    "videoSHA256": "a7a8a5ad4d502b8b1a598eca869f44d8d58c0a8805482d0efc38360c277c02f4",
+    "posterSHA256": "02751e0bb00717f4085602c5f27cbacaa40421bb32c2e35388b698513a7c975c"
   },
   {
     "id": "bodyweight-jump-squat",
@@ -3311,7 +3311,7 @@
     "width": 640,
     "height": 416,
     "frame": 0,
-    "videoSHA256": "f4a3b94fb8d3d3ba1e84fcaabcefa03d2659129510e89fd4206d9714effe05ba",
+    "videoSHA256": "f971f6edbc4ab1ec5ac6b94389dbfd06c172b525662af217564973d87f09f6a9",
     "posterSHA256": "52e2ae791cf214d0d762790206e555117727b3daf071fc24a03afb5eea55c58c"
   },
   {
@@ -4444,14 +4444,14 @@
     "metric": "weightReps",
     "author": "N3mo Studio",
     "kind": "illustration",
-    "duration": 5.125,
-    "frames": 123,
+    "duration": 5.333333333333333,
+    "frames": 128,
     "rate": 24,
     "width": 640,
     "height": 416,
     "frame": 0,
-    "videoSHA256": "34b5844c500d1210b99298e47ca4a4bcab97270f6b5f52ba807239f01718b09f",
-    "posterSHA256": "4da7f6bb1df12353cb12be6d666518acc4186dbf7f8bb8c5f6cadc271374973f"
+    "videoSHA256": "5679a2e0fb2797e6dc4d95fab66da1048d9ee4a5e4cef06c57e7ade5674d51cf",
+    "posterSHA256": "5eceb51bc89ae2925ef74037b81fccf0a4862d877e85e9a95b71f4122cd1fd50"
   },
   {
     "id": "barbell-power-snatch",
@@ -4467,8 +4467,8 @@
     "width": 640,
     "height": 416,
     "frame": 0,
-    "videoSHA256": "0323ca287aa00157b5e605aebdb0b53346eb3153bc8c39c60baf3c753acaef14",
-    "posterSHA256": "c7344a4e6fa54860ef88023a22d611df2d1880c91b5a106c5d5ed9fb4f91dcd9"
+    "videoSHA256": "e933cd64cb4014e9f9c74e8b376370a3d7cadc7b434beb799c9fb834e143a451",
+    "posterSHA256": "adef6ed6ce7d444b29fd4922cdc7c91689b84a2ed704a7e8efa6e037b8c8b240"
   },
   {
     "id": "local-5269795b-853b-598e-9153-c1600956c7b8",
@@ -4722,8 +4722,8 @@
     "width": 640,
     "height": 416,
     "frame": 0,
-    "videoSHA256": "6b2b1c3f7e7da13c533b67df44d71b5a87b1e2e0a393e89084527f6bb66fc29d",
-    "posterSHA256": "57920355a283371adf92ca23294022c8ab4996952c95a40f65ebb28c28b2588b"
+    "videoSHA256": "89c789ab7c566df815d2b01cabb39681010a5bbccb577bde736d677dc562d2a0",
+    "posterSHA256": "25f81f6fe3e9a130432b1a7761cf41865d1b89c4b5fd1afdfaed7e5810487313"
   },
   {
     "id": "standing-cable-reverse-fly",
@@ -6320,8 +6320,8 @@
     "width": 640,
     "height": 416,
     "frame": 0,
-    "videoSHA256": "1f6937aa8eb072f1897ef14009fbc8d6e374defed6f6167a7a73e77cfadcb3eb",
-    "posterSHA256": "42548ec0c95d486627f63e2dc0dd57d60ad7fe25e1d1b64bee3c9b0d97e52dc8"
+    "videoSHA256": "af5f0cbcf5c9886fbc2c40a9df2ba35e6444e6e3159133d90b8eca7b91809c22",
+    "posterSHA256": "ecf3572fe6c9c008b9120fc5d663dea83adca1b6c145f1536e3116fc43677f32"
   },
   {
     "id": "local-8e6fbf8c-f5cd-5f54-9a2a-bca3013d4215",
@@ -6422,7 +6422,7 @@
     "width": 640,
     "height": 416,
     "frame": 0,
-    "videoSHA256": "81d09fe4ddcd2424e14cb641a80065685acc2527412b59fe30a1ed225cb1e8d0",
+    "videoSHA256": "74f82d3a2424cf573348bcfa111dd1f04d2aa32719321ac67ebe604d5a35a6c7",
     "posterSHA256": "cec9d5f508b0ebae3926374489a0fdd804e8c77ae6c047f0ef3ac70437a5369c"
   },
   {
@@ -6898,8 +6898,8 @@
     "width": 640,
     "height": 416,
     "frame": 0,
-    "videoSHA256": "d915ba27d49a5e5a5cf45f68625dd99b4a12514e1c282aa397c8945c62e58720",
-    "posterSHA256": "1e8f0532f6894723163eea3c08312aea92afd80ba79b992f3ccca8d1ad6501ad"
+    "videoSHA256": "166697b70620949afc60af891d5936018d8e09ea68e6bd666efdfe0abe2fa1ee",
+    "posterSHA256": "cd3cc65352bcaf3b8656ba415a3be80040e33438ee5dc2d4615129e19eee5c45"
   },
   {
     "id": "bodyweight-sumo-squat",
@@ -7034,8 +7034,8 @@
     "width": 640,
     "height": 416,
     "frame": 0,
-    "videoSHA256": "4c52b2fe1d4430763fc8a1663f4c9e3596ced7ee7b9e356beb961bdc2b9cac13",
-    "posterSHA256": "08d1a7ae412aa424b41dce9b98318fd846e9c4469b110edaf4b9e33fae33d618"
+    "videoSHA256": "92d7a8746e8a9e3f6bd24dc55064d8081a81685516cf0b54daf22d7c51bfb74e",
+    "posterSHA256": "b069738c0d6b15ab018a68458e8df24de5b13e380d8dbfdd70980bf0cb4ef0fb"
   },
   {
     "id": "local-11162df7-e285-5653-b110-b666d9385e58",

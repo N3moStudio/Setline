@@ -383,6 +383,7 @@ struct SessionSummary: View {
         ).card()
         ForEach(session.blocks) { b in
           VStack(alignment: .leading, spacing: 10) {
+            SupersetLabel(block: b, blocks: session.blocks)
             MovementLabel(exercise: b.exercise)
             ForEach(b.pinnedAtFinish?.items ?? []) { item in
               Label(item.text, systemImage: "pin").font(.footnote).foregroundStyle(palette.muted)
