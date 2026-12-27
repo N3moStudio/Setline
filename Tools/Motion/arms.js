@@ -37,6 +37,7 @@ function lying(p) {
     } else if (id === 180) {
       p.limb(i, 179 - 37 * u, 180 + 78 * u);
     } else {
+      p.j[i].bicepsForward = [-1, 0, 0];
       let w = p.limb(i, 183, 184 + (id === 369 ? 105 : 83) * u);
       if (id === 369) p.db(w, dir(94 + 105 * u), 0.86);
     }
@@ -55,6 +56,7 @@ function overhead(p) {
       p.reach(i, [0.31, 0.71, i * 0.15]);
       continue;
     }
+    if (!both) p.j[i].bicepsForward = [-1, 0, 0];
     let elbow = add(p.shoulder(i), [-0.015, 0.316, (both || rope ? -0.054 : 0) * i]);
     const theta = 185 + (both ? 104 : 111) * u;
     let w = p.arm(

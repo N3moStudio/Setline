@@ -249,6 +249,9 @@ function render(p) {
       fit = perp(thigh, away);
     let ham = unit(sub(K, T));
     if (len(sub(thigh, shank)) > 0.22 && dot(thigh, shank) < 0.98) quadDir = perp(thigh, ham);
+    // Some movements have a known bend plane even when the limb is fully
+    // extended. Its direction cannot be inferred from collinear joints.
+    if (p.j[i].quadForward) quadDir = perp(thigh, p.j[i].quadForward);
     // Sartorius, quadriceps and hamstrings emerge below the hem.
     mass(A, K, 0.084, 'soft', 0.077, 0.04, fit);
     mass(
@@ -303,7 +306,7 @@ function render(p) {
       tone('Glutes', 'short'),
     );
     sphere(K, 0.063, 'body');
-    let shinFront = perp(shank, p.shinForward ?? quadDir);
+    let shinFront = perp(shank, p.j[i].shinForward ?? quadDir);
     mass(add(K, mul(shank, 0.028)), add(T, mul(shank, -0.02)), 0.054, 'medium', 0.048, 0.05, away);
     beam(1, mix(K, T, 0.52), T, 0.036, 'medium');
     mass(
@@ -336,7 +339,8 @@ function render(p) {
     // Deltoids, biceps, triceps, forearm.
     let ax = perp(arm, outside),
       bi = perp(arm, F);
-    if (Math.abs(dot(arm, fore)) < 0.985) bi = perp(arm, fore);
+    if (p.j[i].bicepsForward) bi = perp(arm, p.j[i].bicepsForward);
+    else if (Math.abs(dot(arm, fore)) < 0.985) bi = perp(arm, fore);
     mass(S, E, 0.057, 'soft', 0.053, 0.033, ax);
     mass(
       add(mix(S, E, 0.21), mul(bi, 0.033)),

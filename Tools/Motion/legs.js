@@ -122,9 +122,12 @@ function squats(p) {
   for (let i of SIDES) {
     if (pistol && i === 1) {
       p.stride(i, 55 + 38 * drop, 51 + 39 * drop, 57 + 30 * drop);
+      // The free knee points up even as the torso leans past the thigh.
+      p.j[i].quadForward = [0, 1, 0];
       continue;
     }
     let z = pistol ? 0 : stance * i;
+    if (pistol) p.j[i].shinForward = [1, 0, 0];
     p.plant(i, [0, 0.095, z], [1, 0, i * (wide ? 0.94 : pistol ? 0.06 : 0.19)]);
   }
   if ([39, 131, 249, 382, 386, 408].includes(id)) {
@@ -204,7 +207,10 @@ function squats(p) {
     p.box([-0.57, 0.012, 0], [-0.57, 1.765, 0], 0.087, 0.65, 'rail');
     crossed(p);
   } else {
-    for (let i of SIDES) p.limb(i, 77 + 13 * drop, 83 + 9 * drop);
+    for (let i of SIDES) {
+      p.limb(i, 77 + 13 * drop, 83 + 9 * drop);
+      if (pistol) p.j[i].bicepsForward = [0, 1, 0];
+    }
   }
 }
 function sledSquat(p) {
@@ -721,15 +727,17 @@ function abduction(p) {
 function calfSeat(p) {
   let { u } = p;
   p.body([0, 0.689, 0], 4);
-  // A seated knee crosses 90° during the raise. Keep the calf behind the shin.
-  p.shinForward = [1, 0, 0];
   p.camera = 16;
   seat(p, 0, 0.569, false);
   // Pivot about the forefoot and keep the shoe sole tangent to the footplate.
   const angle = -37 * u, s = sin(angle), c = cos(angle);
   const x = 0.595 - 0.138 * c - 0.076 * s;
   const y = 0.116 - 0.057 * s + 0.076 * c + Math.hypot(0.124 * s, 0.017 * c);
-  for (let i of SIDES) p.plant(i, [x, y, i * 0.127], [1, 1, 0], angle);
+  for (let i of SIDES) {
+    p.plant(i, [x, y, i * 0.127], [1, 1, 0], angle);
+    // A seated knee crosses 90° during the raise. Keep the calf behind the shin.
+    p.j[i].shinForward = [1, 0, 0];
+  }
   let top = depth(plus(mix(p.knee(1), p.hip(1), 0.16), 0, 0.108), 0);
   axisRoll(p, top, 0.071);
   for (let i of SIDES) p.reach(i, plus(top, -0.103, 0.033, i * 0.187), [-1, -0.84, 0.194 * i]);

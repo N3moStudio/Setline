@@ -132,8 +132,8 @@
     "width": 640,
     "height": 416,
     "frame": 0,
-    "videoSHA256": "bca4e8275e618d13434bb05b8a2e9d07dacc858677499b0248cca9bd3973079c",
-    "posterSHA256": "9f7f46ad5e073b0af8e53be2a880a4bbc813a0ffb0a1e0ec8e083be372a7d9e7"
+    "videoSHA256": "aaad5309c3aac54cda715512889f4110b414fc01e4f6e01931171403f1b2a4a1",
+    "posterSHA256": "c926056a4107b6d3903cf3fef4cb2c530e7df96413e5b330bcbc40374a4d7671"
   },
   {
     "id": "45-bench-back-extension",
@@ -4195,8 +4195,8 @@
     "width": 640,
     "height": 416,
     "frame": 0,
-    "videoSHA256": "febb8734241a3006f7c8cbc9fc97bfb0b3313c46ea5a045996be9d3fd091b323",
-    "posterSHA256": "383246795e72956b1d951035ebc3cb014bcd1f9f3d88d10651ff21778ec6c59c"
+    "videoSHA256": "6fb7de4a1f46faada6bb374614d5acb6b2d1583ba8522265bef5cbcdb1879116",
+    "posterSHA256": "c370bb00d4c6fa243c4a18134d8796401addc6425cab221b2dacdd30cb156710"
   },
   {
     "id": "local-c34580c3-9521-5da1-bcc1-2e792046e76e",
@@ -4331,8 +4331,8 @@
     "width": 640,
     "height": 416,
     "frame": 0,
-    "videoSHA256": "5872093161e38304f5494dd1775d3aad88b07723959d8a24ca004fb11d9bd288",
-    "posterSHA256": "0c235dbfbc893310a9b362447b6bc6965c3d6381829484933e63dc6c63900bbd"
+    "videoSHA256": "aafcdc1252472726606442a59f6856c6f9fc71636d4c07309a4fb94376365929",
+    "posterSHA256": "91087d412af23d4338695fbe084342d740211bae8dc5dda811e51e27253f4b90"
   },
   {
     "id": "forearm-front-plank",
@@ -5929,8 +5929,8 @@
     "width": 640,
     "height": 416,
     "frame": 0,
-    "videoSHA256": "44deae6042c3cbc456a46b32af2c8b34c74a14f94aaa8932409d5b512ef4f54b",
-    "posterSHA256": "0a4e6bc0f42a1b02d5c463360b78311bb3067356476e5c86e05b916073e3f679"
+    "videoSHA256": "9d2eda35e9ed3a086982d8d2fa2f6841b0da8fb6a2d087765e85a4e67bd2ac09",
+    "posterSHA256": "86cb6588f9f294b6c1199c777a0b461abec633d713c05759ba5e4b39b5528f4f"
   },
   {
     "id": "single-arm-cable-triceps-pushdown",
@@ -6252,8 +6252,8 @@
     "width": 640,
     "height": 416,
     "frame": 0,
-    "videoSHA256": "30df77ee9c72dbfab7716feaf448dcbfb695ac48ba423e6f9764509af1c46c4a",
-    "posterSHA256": "06fb30d93ba401b1f7f26d957f097a9675a0559aa1843955dea9f2f9f27a7ff0"
+    "videoSHA256": "39a18384fed43f55dba01c608311d7cffc4737da461f08bbf23acd78873ea2e4",
+    "posterSHA256": "1d342452381b5043d96be2e3497487a85621d981dfa0267ccf2babe914158c77"
   },
   {
     "id": "lying-dumbbell-triceps-extension",
@@ -6269,8 +6269,8 @@
     "width": 640,
     "height": 416,
     "frame": 0,
-    "videoSHA256": "470cb26a272726c043ab9b8f4ab3c323ba8b84c9b7b69745d9618503fa2efa14",
-    "posterSHA256": "a07267b8f89f701da2d4c4866aaa2804790fe4b7679689f57439e073f595b7e9"
+    "videoSHA256": "fe5a1078bfb32131668f210210b4d9f1d7b3e7e1cc84cb8ecdfdc6bf4f03dd6c",
+    "posterSHA256": "3da2643af40e0e819e7b8a81c3def270627f9294cdbc4bc65f29b70067a832d1"
   },
   {
     "id": "local-fe15930f-a03a-5c1b-b7e3-c01e9f0e659a",
@@ -7187,8 +7187,8 @@
     "width": 640,
     "height": 416,
     "frame": 0,
-    "videoSHA256": "6591177ef2aef8f41264846ccbfabbcf0afdae89940ae809dd286d825d8de684",
-    "posterSHA256": "3496ae7b817ac557fc54e621206e1ed037de9a394b5c6043591cd5707f3e6c3c"
+    "videoSHA256": "2a845bf07e0ce372f199fd50b1ddf6db197718aa3604dfa68a36a77bb207739a",
+    "posterSHA256": "e7894d3710f163be9a870eb4ab5ee3847114681f268ccf6eea5f941aa23c7ca3"
   },
   {
     "id": "local-9b848ffd-2030-593f-a07f-53b282cfcde3",

@@ -10,7 +10,7 @@ for (let n = 1; n <= rows.length; n++) {
   if (subset.length && !subset.includes(group)) continue;
   const animate = require('./' + group);
   const poses = new Set();
-  let first, props;
+  let first, props, previousHighlights;
   const name = n + ' ' + rows[n - 1].name;
   for (let f = 0; f <= 80; f++) {
     const p = new Pose(n, f / 80);
@@ -21,6 +21,18 @@ for (let n = 1; n <= rows.length; n++) {
       for (let j = 0; j < band.length; j++) {
         assert.deepEqual(band[j][2], band[(j + 1) % band.length][1], name + ' open band');
       }
+    }
+    // A nearly straight joint can flip its bend plane. Catch red muscle
+    // overlays that teleport through a limb between otherwise smooth poses.
+    if ([8, 247, 255, 349, 368, 369, 423].includes(n)) {
+      const marks = render(p).filter(([, color]) => color === 0xf3645d).map((part) => part[2]);
+      assert(marks.length > 0, name + ' missing highlights');
+      if (previousHighlights) {
+        marks.forEach((center, i) =>
+          assert(len(sub(center, previousHighlights[i])) < 0.05, name + ' highlight jump at ' + f),
+        );
+      }
+      previousHighlights = marks;
     }
     if (p.row.id === 'seated-machine-calf-raise') {
       const calves = render(p).filter(([, color]) => color === 0xf3645d);
