@@ -722,19 +722,30 @@ struct AdjustSet: View {
 private struct SetWeightControl: View {
   @Environment(\.palette) private var palette
   @Environment(\.dynamicTypeSize) private var type
+  @Environment(\.locale) private var locale
   @Binding var entry: Entry
   @Environment(Store.self) private var store
   let exercise: Exercise
   let step: Double
   @FocusState private var editing: Bool
+  @State private var draft: WeightDraft?
   private var unit: Unit { store.log.settings.weightUnit(for: exercise) }
 
   private var amount: Double { unit.display(entry.kg) }
   private var unitName: String { unit == .kg ? "kilograms" : "pounds" }
-  private var input: Binding<Double?> {
+  private var input: Binding<String> {
     Binding(
-      get: { amount == 0 && entry.zeroLoad != true ? nil : amount },
-      set: { entry.setWeight($0 ?? 0, in: unit) })
+      get: {
+        if let draft { return draft.text }
+        if amount == 0 && entry.zeroLoad != true { return "" }
+        return amount.formatted(
+          .number.locale(locale).grouping(.never).precision(.fractionLength(0...2)))
+      },
+      set: { text in
+        guard let edit = WeightDraft(text, locale: locale) else { return }
+        draft = edit
+        entry.setWeight(edit.value, in: unit)
+      })
   }
 
   var body: some View {
@@ -751,16 +762,20 @@ private struct SetWeightControl: View {
       Text("Weight").accessibilityHidden(true)
       controlLayout {
         HStack(spacing: 5) {
-          TextField(
-            "0", value: input, format: .number.grouping(.never).precision(.fractionLength(0...2))
-          )
-          .textFieldStyle(.plain).keyboardType(.decimalPad).focused($editing)
-          .font(.body.monospacedDigit()).multilineTextAlignment(.trailing)
-          .frame(minWidth: 44, minHeight: 44)
-          .accessibilityLabel("Weight in " + unitName).accessibilityIdentifier("adjust-weight")
-          .id(unit)
-          ExerciseUnitMenu(exercise: exercise) { editing = false }
-            .font(.subheadline.weight(.medium)).buttonStyle(.borderless)
+          TextField("0", text: input)
+            .textFieldStyle(.plain).keyboardType(.decimalPad).focused($editing)
+            .onChange(of: editing) { _, focused in
+              if !focused { draft = nil }
+            }
+            .font(.body.monospacedDigit()).multilineTextAlignment(.trailing)
+            .frame(minWidth: 44, minHeight: 44)
+            .accessibilityLabel("Weight in " + unitName).accessibilityIdentifier("adjust-weight")
+            .id(unit)
+          ExerciseUnitMenu(exercise: exercise) {
+            draft = nil
+            editing = false
+          }
+          .font(.subheadline.weight(.medium)).buttonStyle(.borderless)
         }
         .padding(.leading, 10).padding(.trailing, 4)
         .background(palette.text.opacity(0.055), in: RoundedRectangle(cornerRadius: 10))
@@ -783,8 +798,12 @@ private struct SetWeightControl: View {
       (increase ? "Increase" : "Decrease") + " weight by "
       + display(step) + " " + unitName
     return Button {
+      var updated = entry
+      if let draft { updated.setWeight(draft.value, in: unit) }
+      updated.stepWeight(by: increase ? step : -step, in: unit)
+      entry = updated
+      draft = nil
       editing = false
-      entry.stepWeight(by: increase ? step : -step, in: unit)
     } label: {
       Image(systemName: increase ? "plus" : "minus")
         .font(.body.weight(.medium)).frame(minWidth: 44, minHeight: 44)

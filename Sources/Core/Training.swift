@@ -26,6 +26,38 @@ struct RepRange: Codable, Equatable {
   var label: String { "\(low)–\(high)" }
 }
 
+/// Keep intermediate input such as "12." intact until the user leaves the field.
+/// Only the numeric value is written to a workout or routine.
+struct WeightDraft {
+  let text: String
+  let value: Double
+
+  init?(_ text: String, locale: Locale) {
+    let separator = locale.decimalSeparator ?? "."
+    var digits = ""
+    var fraction: Int?
+    for character in text {
+      if character == "." || String(character) == separator {
+        guard fraction == nil else { return nil }
+        fraction = 0
+        digits.append(".")
+      } else {
+        guard character.isNumber, let digit = character.wholeNumberValue, digit < 10 else {
+          return nil
+        }
+        if let count = fraction {
+          guard count < 2 else { return nil }
+          fraction = count + 1
+        }
+        digits += String(digit)
+      }
+    }
+    guard let amount = Double("0" + digits), amount <= 9_999_999 else { return nil }
+    self.text = text
+    value = amount
+  }
+}
+
 struct Entry: Identifiable, Codable, Equatable {
   var id = UUID()
   var kg = 0.0

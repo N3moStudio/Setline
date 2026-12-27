@@ -3,6 +3,36 @@ import XCTest
 @testable import SetlineCore
 
 final class WeightControlTests: XCTestCase {
+  func testSteppingFromFractionalInputRetainsTheTypedDigits() throws {
+    for (id, separator) in [("en_US", "."), ("fr_FR", ",")] {
+      let locale = Locale(identifier: id)
+      for unit in SetlineCore.Unit.allCases {
+        var set = Entry(reps: 8, rpe: 7.5)
+        for text in ["1", "12", "12" + separator, "12" + separator + "2", "12" + separator + "25"] {
+          let edit = try XCTUnwrap(WeightDraft(text, locale: locale))
+          set.setWeight(edit.value, in: unit)
+          XCTAssertEqual(edit.text, text)
+        }
+        set.stepWeight(by: 2.5, in: unit)
+        XCTAssertEqual(unit.display(set.kg), 14.75, accuracy: 1e-10)
+        XCTAssertEqual(set.reps, 8)
+        XCTAssertEqual(set.rpe, 7.5)
+      }
+    }
+  }
+
+  func testWeightDraftAcceptsPartialEditsButRejectsAmbiguousPastes() {
+    let locale = Locale(identifier: "fr_FR")
+    XCTAssertEqual(WeightDraft("", locale: locale)?.value, 0)
+    XCTAssertEqual(WeightDraft(",", locale: locale)?.value, 0)
+    XCTAssertEqual(WeightDraft(",25", locale: locale)?.value, 0.25)
+    XCTAssertEqual(WeightDraft("12.00", locale: locale)?.text, "12.00")
+    XCTAssertEqual(WeightDraft("١٢٫٢٥", locale: Locale(identifier: "ar_EG"))?.value, 12.25)
+    for text in ["-1", "1,000", "1.2,5", "2..5", "3e4", "5 kg", "NaN", "9999999.01"] {
+      XCTAssertNil(WeightDraft(text, locale: locale), text)
+    }
+  }
+
   func testPoundIncrementsReturnToTrueZero() {
     var set = Entry(reps: 8)
     set.setWeight(92.5, in: .lb)
