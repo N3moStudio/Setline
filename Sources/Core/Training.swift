@@ -164,9 +164,18 @@ struct Session: Identifiable, Codable, Equatable {
   // Active block IDs in their starting order, before any edits or reordering.
   var initialBlockIDs: [UUID]?
   var initialLinkLayout: [Int?]?
+  // The IDs of the live rows before editing, keyed by the live exercise block.
+  // These stay stable through autofill, tapping Previous and reordering blocks.
+  var initialSetIDs: [UUID: [UUID]]?
   var displayName: String { name.nonBlank ?? "Quick Workout" }
   var completed: Int { blocks.reduce(0) { $0 + $1.completedSets.count } }
   var unfinished: Int { blocks.reduce(0) { $0 + $1.sets.count } - completed }
+
+  mutating func rememberRoutineSets() {
+    guard routineID != nil, initialSetIDs == nil else { return }
+    initialSetIDs = blocks.reduce(into: [:]) { $0[$1.id] = $1.sets.map(\.id) }
+  }
+
   func repeated(at date: Date, keepingEffort: Bool = false) -> Self {
     var copy = Session(start: date, name: name, routineID: routineID)
     copy.blocks = blocks.map {
@@ -178,6 +187,7 @@ struct Session: Identifiable, Codable, Equatable {
     if routineID != nil {
       copy.initialBlockIDs = copy.blocks.map(\.id)
       copy.initialLinkLayout = copy.blocks.linkLayout
+      copy.rememberRoutineSets()
     }
     return copy
   }
@@ -344,6 +354,7 @@ struct Journal: Codable, Equatable {
     }
     session.initialBlockIDs = nil
     session.initialLinkLayout = nil
+    session.initialSetIDs = nil
     if session.name.nonBlank == nil, let id = session.routineID,
       let routine = routines.first(where: { $0.id == id })
     {

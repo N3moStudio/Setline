@@ -277,4 +277,108 @@ final class WorkoutPlanTests: XCTestCase {
     XCTAssertNil(book.current?.blocks.first?.commonRepRange)
     XCTAssertEqual(book.pendingRoutineUpdate?.blocks.linkLayout, [1, 1, nil])
   }
+
+  func testAddedSetCanUpdateThePlanWithoutSavingUnfinishedSetsToHistory() throws {
+    let routine = plan(.reps)
+    var book = Journal(savedRoutines: [routine])
+    book.setRest(95, for: routine.blocks[0].exercise)
+    XCTAssertTrue(book.start(routine, at: when))
+    let block = try XCTUnwrap(book.current?.blocks.first)
+    book.current?.blocks[0].sets[1].reps = 11
+    book.current?.blocks[0].sets[1].rpe = 8
+    book.mark(block.id, block.sets[1].id, now: when)
+    XCTAssertNil(book.pendingRoutineUpdate)
+    book.addSet(to: block.id)
+    book.current?.blocks[0].sets[3].type = .dropset
+    book.current?.blocks[0].sets[3].rpe = 9
+    book.current?.blocks[0].note = "Only today"
+    book = try JournalBackup.read(JournalBackup(book).encoded()).restoring(over: book)
+    XCTAssertEqual(book.restUntil, when.addingTimeInterval(95))
+    XCTAssertEqual(book.pendingRoutineUpdate?.setCount, routine.setCount + 1)
+    var keep = book
+    let end = when.addingTimeInterval(200)
+    XCTAssertTrue(keep.finish(at: end))
+    XCTAssertEqual(keep.routines, [routine])
+    XCTAssertTrue(book.finish(at: end, updatingRoutine: true))
+    XCTAssertEqual(book.history, keep.history)
+    XCTAssertEqual(book.history.first?.completed, 1)
+    XCTAssertNil(book.history.first?.initialSetIDs)
+    XCTAssertEqual(book.history.first?.blocks.first?.sets.first?.reps, 11)
+    XCTAssertEqual(book.history.first?.blocks.first?.sets.first?.rpe, 8)
+    let saved = book.routines[0].blocks[0]
+    XCTAssertEqual(Array(saved.sets.prefix(3)), routine.blocks[0].sets)
+    XCTAssertEqual(saved.sets.last?.type, .dropset)
+    XCTAssertEqual(saved.sets.last?.repRange, goal)
+    XCTAssertNil(saved.sets.last?.rpe)
+    XCTAssertNil(saved.note)
+    XCTAssertEqual(book.rest(for: block.exercise), 95)
+    XCTAssertTrue(book.start(book.routines[0], at: end.addingTimeInterval(60)))
+    XCTAssertEqual(book.current?.blocks[0].sets.count, 4)
+    XCTAssertNil(book.pendingRoutineUpdate)
+  }
+
+  func testRemovingAMiddleSetPreservesDistinctTargetsAcrossReorderAndRepeatedLifts() throws {
+    var routine = plan()
+    routine.blocks[0].sets = [
+      Entry(kg: 20, reps: 5, warmup: true), Entry(kg: 85, reps: 5),
+      Entry(kg: 70, reps: 8, repRange: goal), Entry(kg: 60, reps: 14),
+    ]
+    routine.blocks[2].exercise = routine.blocks[0].exercise
+    let ids = routine.blocks.map(\.id)
+    routine.blocks.link(ids[0], with: ids[1])
+    var book = Journal(savedRoutines: [routine])
+    XCTAssertTrue(book.start(routine, at: when))
+    let block = try XCTUnwrap(book.current?.blocks.first)
+    book.current?.blocks[0].sets[1].kg = 87.5
+    book.mark(block.id, block.sets[1].id, now: when)
+    book.removeSet(block.sets[2].id, from: block.id)
+    var expected = routine
+    expected.blocks[0].sets.remove(at: 2)
+    XCTAssertEqual(book.pendingRoutineUpdate, expected)
+    book.current?.blocks.swapAt(0, 1)
+    expected.blocks.swapAt(0, 1)
+    XCTAssertTrue(book.finish(at: when.addingTimeInterval(100), updatingRoutine: true))
+    XCTAssertEqual(book.routines, [expected])
+    XCTAssertEqual(book.history[0].blocks[0].sets[0].kg, 87.5)
+  }
+
+  func testNoUpdateForRevertedCountsOlderRepeatsAndQuickWorkouts() throws {
+    let routine = plan(.reps)
+    var book = Journal(savedRoutines: [routine])
+    XCTAssertTrue(book.start(routine, at: when))
+    let block = try XCTUnwrap(book.current?.blocks.first)
+    book.addSet(to: block.id)
+    let added = try XCTUnwrap(book.current?.blocks.first?.sets.last?.id)
+    book.removeSet(added, from: block.id)
+    XCTAssertNil(book.pendingRoutineUpdate)
+    book.mark(block.id, block.sets[1].id)
+    XCTAssertTrue(book.finish())
+    book.current = book.history[0].repeated(at: when.addingTimeInterval(3600))
+    XCTAssertNil(book.pendingRoutineUpdate)
+    book.addSet(to: try XCTUnwrap(book.current?.blocks.first?.id))
+    XCTAssertNil(book.pendingRoutineUpdate)
+    book.current = Session(blocks: [block])
+    book.addSet(to: block.id)
+    XCTAssertNil(book.current?.initialSetIDs)
+    XCTAssertNil(book.pendingRoutineUpdate)
+  }
+
+  func testLastSetRemovalInLegacyDraftClearsOnlyTheEmptyExerciseOnUpdate() throws {
+    var routine = plan(.reps)
+    routine.blocks[0].sets = [Entry(reps: 6)]
+    let ids = routine.blocks.map(\.id)
+    routine.blocks.link(ids[0], with: ids[1])
+    var book = Journal(savedRoutines: [routine])
+    XCTAssertTrue(book.start(routine, at: when))
+    book.current?.initialSetIDs = nil
+    let blocks = try XCTUnwrap(book.current?.blocks)
+    book.removeSet(blocks[0].sets[0].id, from: blocks[0].id)
+    book.mark(blocks[1].id, blocks[1].sets[1].id)
+    let update = try XCTUnwrap(book.pendingRoutineUpdate)
+    XCTAssertTrue(update.valid)
+    XCTAssertEqual(update.blocks.map(\.id), Array(ids.dropFirst()))
+    XCTAssertEqual(update.blocks.linkLayout, [nil, nil])
+    XCTAssertTrue(book.finish())
+    XCTAssertEqual(book.routines, [routine])
+  }
 }

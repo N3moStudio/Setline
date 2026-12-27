@@ -319,6 +319,46 @@ final class NavigationTests: XCTestCase {
     snapshot("07-Logged")
   }
   @MainActor
+  func testAddedSetUpdatesRoutineAfterRelaunch() {
+    let app = launch(
+      importing: """
+        Date,Workout,Exercise,Weight,Unit,Reps
+        2025-02-04,Other day,Bench Press,115,lb,6
+        """)
+    let routines = app.tabBars.buttons["Routines"].firstMatch
+    XCTAssertTrue(routines.waitForExistence(timeout: 25))
+    routines.tap()
+    let start = app.buttons["start-Upper Day"].firstMatch
+    XCTAssertTrue(start.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["6 exercises · 16 sets"].firstMatch.exists)
+    start.tap()
+    let complete = app.buttons["Complete set"].firstMatch
+    XCTAssertTrue(complete.waitForExistence(timeout: 12))
+    XCTAssertTrue(complete.isEnabled)
+    complete.tap()
+    XCTAssertTrue(app.buttons["Undo set"].firstMatch.waitForExistence(timeout: 10))
+    let add = app.buttons["Add Set"].firstMatch
+    XCTAssertTrue(add.waitForExistence(timeout: 10))
+    add.tap()
+    app.buttons["finish-workout"].firstMatch.tap()
+    let update = app.alerts.buttons["Update Routine & Save"].firstMatch
+    XCTAssertTrue(update.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.alerts.buttons["Keep Routine & Save"].firstMatch.exists)
+    snapshot("104-UpdateSets")
+    update.tap()
+    let updated = app.staticTexts["6 exercises · 17 sets"].firstMatch
+    XCTAssertTrue(updated.waitForExistence(timeout: 12))
+    app.terminate()
+    app.launch()
+    XCTAssertTrue(routines.waitForExistence(timeout: 25))
+    routines.tap()
+    XCTAssertTrue(updated.waitForExistence(timeout: 10))
+    // The extra planned set belongs in the routine. Only the checked set counts in history.
+    app.buttons["edit-routine-Upper Day"].firstMatch.tap()
+    XCTAssertTrue(app.staticTexts["690 lb"].firstMatch.waitForExistence(timeout: 10))
+  }
+
+  @MainActor
   func testReplaceExerciseAndUpdateRoutine() {
     let app = launch()
     XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 25))

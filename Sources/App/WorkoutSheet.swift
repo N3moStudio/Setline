@@ -24,7 +24,7 @@ struct WorkoutSheet: View {
   @State private var route: EditorRoute?
   @State private var focusSearchOnOpen = false
   @State private var end = false
-  @State private var updateName: String?
+  @State private var routineUpdate: Routine?
   @State private var removing: Block?
   @State private var saveFailed = false
   @State private var discard = false
@@ -140,7 +140,7 @@ struct WorkoutSheet: View {
               Button("Finish") {
                 editing = false
                 noteFocus = nil
-                updateName = store.log.pendingRoutineUpdate?.name
+                routineUpdate = store.log.pendingRoutineUpdate
                 end = true
               }.disabled(session.completed == 0).accessibilityIdentifier(
                 "finish-workout")
@@ -201,11 +201,11 @@ struct WorkoutSheet: View {
       }
     }
     .alert(
-      updateName.map { "Update “\($0)”?" } ?? "Finish workout?", isPresented: $end,
+      routineUpdate.map { "Update “\($0.name)”?" } ?? "Finish workout?", isPresented: $end,
       presenting: store.log.current
     ) { _ in
       Button("Cancel", role: .cancel) {}
-      if updateName != nil {
+      if routineUpdate != nil {
         Button("Update Routine & Save") { save(updatingRoutine: true) }
         Button("Keep Routine & Save") { save() }
       } else {
@@ -213,10 +213,11 @@ struct WorkoutSheet: View {
       }
     } message: { workout in
       let count = workout.unfinished
-      if updateName != nil {
-        Text(
-          "Keep these changes for next time? Only completed sets go into history."
-        )
+      if let routineUpdate {
+        let warning =
+          workout.blocks.contains { $0.sets.isEmpty }
+          ? "Exercises with no sets will be removed.\n" : ""
+        Text("\(routineUpdate.countSummary)\n\(warning)Only completed sets go into history.")
       } else if count == 0 {
         Text("Save \(setCountLabel(workout.completed)) to your history?")
       } else {
@@ -578,10 +579,7 @@ private struct SetRow: View {
           }
         }
         Button("Remove set", role: .destructive) {
-          let id = entry.id
-          if let i = store.log.current?.blocks.firstIndex(where: { $0.id == block }) {
-            store.log.current?.blocks[i].sets.removeAll { $0.id == id }
-          }
+          store.log.removeSet(entry.id, from: block)
         }
       } label: {
         Text(

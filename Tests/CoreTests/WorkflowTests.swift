@@ -136,7 +136,7 @@ final class WorkflowTests: XCTestCase {
     XCTAssertEqual(book.current?.blocks[0].exercise.id, replacement.id)
   }
 
-  func testRoutinePromptFollowsListEditsOnlyAndNeverRecreatesADeletedRoutine() throws {
+  func testRoutinePromptFollowsListEditsAndNeverRecreatesADeletedRoutine() throws {
     let routine = try XCTUnwrap(Routine.examples(try catalog).first)
     var book = Journal(savedRoutines: [routine])
     XCTAssertTrue(book.start(routine, at: now))

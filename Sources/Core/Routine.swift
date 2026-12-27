@@ -55,9 +55,11 @@ struct Routine: Identifiable, Codable, Equatable {
       }
       return Block(exercise: item, sets: targets, supersetID: block.supersetID)
     }
-    return Session(
+    var session = Session(
       start: date, name: name, blocks: fresh, routineID: id, initialBlockIDs: fresh.map(\.id),
       initialLinkLayout: fresh.linkLayout)
+    session.rememberRoutineSets()
+    return session
   }
 
   var valid: Bool {
@@ -128,7 +130,7 @@ extension Journal {
       var routine = routines.first(where: { $0.id == id }),
       !session.blocks.isEmpty, let initial = session.initialBlockIDs
     else { return nil }
-    let originals = routine.blocks
+    var originals = routine.blocks
     let listChanged =
       initial != session.blocks.map(\.id)
       && session.blocks.map(\.exercise.id) != originals.map(\.exercise.id)
@@ -136,21 +138,44 @@ extension Journal {
       session.blocks.map(\.exercise.id) == originals.map(\.exercise.id)
       && session.blocks.linkLayout != session.initialLinkLayout
       && session.blocks.linkLayout != originals.linkLayout
-    guard listChanged || linksChanged else { return nil }
-    routine.blocks = session.blocks.map { block in
-      if let index = session.initialBlockIDs?.firstIndex(of: block.id),
-        originals.indices.contains(index), originals[index].exercise.id == block.exercise.id,
+    func originalIndex(_ block: Block) -> Int? {
+      guard let index = initial.firstIndex(of: block.id), originals.indices.contains(index),
+        originals[index].exercise.id == block.exercise.id,
         originals[index].exercise.metric == block.exercise.metric
-      {
-        var plan = originals[index]
-        plan.supersetID = block.supersetID
-        return plan
-      }
-      let targets = block.sets.map { $0.next() }
-      return Block(
-        exercise: overrides[block.exercise.id] ?? block.exercise,
-        sets: targets.isEmpty ? [Entry()] : targets, supersetID: block.supersetID)
+      else { return nil }
+      return index
     }
+    var setsChanged = false
+    for block in session.blocks {
+      // An older repeat, a partial workout or a plan edited separately may
+      // have a different set count. Don't infer a deletion from that mismatch.
+      guard let ids = session.initialSetIDs?[block.id], ids.count != block.sets.count,
+        let index = originalIndex(block), originals[index].sets.count == ids.count
+      else { continue }
+      let targets = originals[index].sets
+      originals[index].sets = block.sets.map { entry in
+        // Deleting a middle row must keep the later row's own target.
+        if let position = ids.firstIndex(of: entry.id) { return targets[position] }
+        return entry.next()
+      }
+      setsChanged = true
+    }
+    guard listChanged || linksChanged || setsChanged else { return nil }
+    if listChanged || linksChanged {
+      routine.blocks = session.blocks.map { block in
+        if let index = originalIndex(block) {
+          var plan = originals[index]
+          plan.supersetID = block.supersetID
+          return plan
+        }
+        return Block(
+          exercise: overrides[block.exercise.id] ?? block.exercise,
+          sets: block.sets.map { $0.next() }, supersetID: block.supersetID)
+      }
+    } else {
+      routine.blocks = originals
+    }
+    routine.blocks.removeAll { $0.sets.isEmpty }
     routine.blocks.clearOrphanedLinks()
     return routine.valid ? routine : nil
   }
@@ -318,6 +343,8 @@ extension Journal {
       return
     }
     let block = active.blocks[index]
+    // A workout restored from an older version may predate the set snapshot.
+    active.rememberRoutineSets()
     let number = workingOffset(of: block, in: active) + block.sets.filter { !$0.warmup }.count
     let prior = previous(for: block.exercise, before: active.start)?.sets ?? []
     var entry =
@@ -326,6 +353,14 @@ extension Journal {
     entry.repRange = block.sets.last?.repRange
     if entry.warmup { entry.type = .normal }
     active.blocks[index].sets.append(entry)
+    current = active
+  }
+  mutating func removeSet(_ setID: UUID, from blockID: UUID) {
+    guard var active = current, let index = active.blocks.firstIndex(where: { $0.id == blockID }),
+      let row = active.blocks[index].sets.firstIndex(where: { $0.id == setID })
+    else { return }
+    active.rememberRoutineSets()
+    active.blocks[index].sets.remove(at: row)
     current = active
   }
 }
