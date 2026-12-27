@@ -1,9 +1,93 @@
 import Foundation
 
+extension Exercise {
+  enum Resistance {
+    case external, bodyweight, weighted, assisted
+
+    /// Keep the logged number untouched. Only volume uses the weight moved.
+    func volume(_ entry: Entry, bodyweight: Double?) -> Double {
+      let body = bodyweight ?? 0
+      let kg: Double
+      switch self {
+      case .external: kg = entry.kg
+      case .bodyweight: kg = body
+      case .weighted: kg = body + entry.kg
+      case .assisted: kg = max(0, body - entry.kg)
+      }
+      return kg * Double(entry.reps)
+    }
+  }
+
+  // Only known full-body movements qualify. An exercise's title, aliases,
+  // artwork and equipment can all change without changing its identity.
+  var resistance: Resistance {
+    switch metric {
+    case .weightReps:
+      switch id {
+      case "machine-assisted-chest-dip", "machine-assisted-chin-up", "machine-assisted-pull-up",
+        "local-4ec0e564-ab39-5c88-8789-3c9f1bca1854":  // Triceps Dip (Assisted)
+        return .assisted
+      case "weighted-chest-dip", "weighted-underhand-chin-up", "weighted-overhand-pull-up",
+        "local-d2513ad9-e123-5363-ae98-8d844f0ec524":  // Triceps Dip (Weighted)
+        return .weighted
+      default: return .external
+      }
+    case .reps:
+      switch id {
+      case "overhand-bodyweight-pull-up", "underhand-bodyweight-chin-up",
+        "bodyweight-parallel-bar-dip", "forward-leaning-chest-dip", "gymnastic-ring-dip",
+        "gymnastic-ring-pull-up", "wide-grip-bodyweight-pull-up", "neutral-grip-bodyweight-pull-up",
+        "close-grip-bodyweight-pull-up", "chest-to-bar-pull-up", "eccentric-pull-up",
+        "scapular-pull-up", "wall-supported-handstand-push-up",
+        "local-73da4710-5174-5afd-9ace-bdcffb0090d4",  // Handstand Push Up
+        "local-d45c966a-cde7-56d0-afa5-c590222ee922",  // Kipping Pull Up
+        "local-1579bacf-28e7-5277-977e-40a883634bf4":  // Sternum Pull Up
+        return .bodyweight
+      default: return .external
+      }
+    default: return .external
+    }
+  }
+
+  var estimatesMax: Bool { metric == .weightReps && resistance == .external }
+  var tracksWeightRecords: Bool { metric.weight && resistance != .assisted }
+}
+
+/// Look up the most recent measurement available when each workout finished.
+/// Measurements are stored in kg. Never backfill older workouts with today's weight.
+struct BodyweightHistory {
+  private let entries: [Measurement]
+  init(_ measurements: [Measurement]) {
+    entries = measurements.filter { $0.isBodyweight }.sorted { $0.when > $1.when }
+  }
+
+  func weight(for session: Session) -> Double? {
+    let date = session.end ?? session.start
+    var low = 0
+    var high = entries.count
+    while low < high {
+      let mid = (low + high) / 2
+      if entries[mid].when > date { low = mid + 1 } else { high = mid }
+    }
+    return low < entries.count ? entries[low].value : nil
+  }
+}
+
+extension Measurement {
+  fileprivate var isBodyweight: Bool { kind == "Body Weight" && value.isFinite && value > 0 }
+}
+
 extension Session {
   var duration: TimeInterval { max(0, (end ?? start).timeIntervalSince(start)) }
   var working: [Entry] { blocks.flatMap(\.work) }
-  var load: Double { working.reduce(0) { $0 + $1.kg * Double($1.reps) } }
+  var load: Double { load(bodyweight: nil) }
+  func load(bodyweight: Double?) -> Double {
+    blocks.reduce(0.0) { total, block in
+      guard block.exercise.metric.repsRequired else { return total }
+      let resistance = block.exercise.resistance
+      return block.work.reduce(total) { $0 + resistance.volume($1, bodyweight: bodyweight) }
+    }
+  }
   var totalReps: Int { working.reduce(0) { $0 + $1.reps } }
   var muscles: Set<String> {
     Set(
@@ -18,10 +102,10 @@ enum GraphValue: String, CaseIterable {
   case load = "Volume"
   case reps = "Reps"
   case sets = "Sets"
-  func value(_ session: Session, _ unit: Unit) -> Double {
+  func value(_ session: Session, _ unit: Unit, bodyweight: Double? = nil) -> Double {
     switch self {
     case .duration: session.duration / 3600
-    case .load: unit.display(session.load)
+    case .load: unit.display(session.load(bodyweight: bodyweight))
     case .reps: Double(session.totalReps)
     case .sets: Double(session.working.count)
     }
@@ -34,6 +118,16 @@ enum GraphRange: String, CaseIterable {
 }
 
 extension Journal {
+  func bodyweight(for session: Session) -> Double? {
+    let date = session.end ?? (current?.id == session.id ? Date.now : session.start)
+    return measurements.lazy.filter { $0.isBodyweight && $0.when <= date }
+      .max { $0.when < $1.when }?.value
+  }
+
+  func load(for session: Session) -> Double {
+    session.load(bodyweight: bodyweight(for: session))
+  }
+
   func graph(_ type: GraphValue, range: GraphRange, calendar: Calendar, now: Date = .now) -> [Point]
   {
     let period: Period = range == .quarter ? .week : .month
@@ -46,10 +140,11 @@ extension Journal {
     case .year: start = calendar.date(byAdding: .month, value: -11, to: this) ?? this
     case .all: start = period.start(min(first, now), calendar: calendar)
     }
+    let weights = BodyweightHistory(type == .load ? measurements : [])
     var values = [Date: Double]()
     for session in history where session.start >= start && session.start <= now {
       values[period.start(session.start, calendar: calendar), default: 0] += type.value(
-        session, settings.unit)
+        session, settings.unit, bodyweight: weights.weight(for: session))
     }
     var points = [Point]()
     var date = start

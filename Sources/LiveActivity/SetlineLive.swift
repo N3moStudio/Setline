@@ -14,7 +14,7 @@ struct SetlineLive: Widget {
         HStack {
           WorkoutTitle(state: context.state)
           Spacer(minLength: 8)
-          WorkoutDuration(start: context.state.start)
+          WorkoutDuration(start: context.state.start, pausedAt: context.state.pausedAt)
         }
         WorkoutSummary(context: context)
       }
@@ -29,7 +29,8 @@ struct SetlineLive: Widget {
           WorkoutTitle(state: context.state).padding(.leading, 5)
         }
         DynamicIslandExpandedRegion(.trailing) {
-          WorkoutDuration(start: context.state.start).padding(.trailing, 5)
+          WorkoutDuration(start: context.state.start, pausedAt: context.state.pausedAt).padding(
+            .trailing, 5)
         }
         DynamicIslandExpandedRegion(.bottom) {
           WorkoutSummary(context: context)
@@ -39,7 +40,9 @@ struct SetlineLive: Widget {
       } compactLeading: {
         WorkoutSymbol(resting: context.restEnd != nil)
       } compactTrailing: {
-        if context.restEnd == nil, let next = context.state.next {
+        if context.state.pausedAt != nil {
+          Image(systemName: "pause.fill").accessibilityLabel("Paused")
+        } else if context.restEnd == nil, let next = context.state.next {
           Text("\(next.number)/\(next.total)")
             .font(.caption.bold().monospacedDigit())
             .lineLimit(1).minimumScaleFactor(0.75)
@@ -92,11 +95,19 @@ private struct WorkoutTitle: View {
 
 private struct WorkoutDuration: View {
   let start: Date
+  let pausedAt: Date?
   var body: some View {
-    WorkoutClock(start: start)
-      .font(.caption)
-      .frame(width: 78)
-      .accessibilityLabel("Workout duration")
+    Group {
+      if let pausedAt {
+        let seconds = max(0, Int(pausedAt.timeIntervalSince(start)))
+        Text(String(format: "%d:%02d", seconds / 60, seconds % 60)).monospacedDigit()
+      } else {
+        WorkoutClock(start: start)
+      }
+    }
+    .font(.caption)
+    .frame(width: 78)
+    .accessibilityLabel("Workout duration")
   }
 }
 
@@ -128,7 +139,9 @@ private struct WorkoutSummary: View {
     let state = context.state
     let end = context.restEnd
     VStack(spacing: 6) {
-      if let next = state.next {
+      if state.pausedAt != nil {
+        Label("Workout paused", systemImage: "pause.fill").frame(minHeight: 44)
+      } else if let next = state.next {
         HStack(spacing: 9) {
           ExerciseArt(key: next.artwork)
           VStack(alignment: .leading, spacing: 2) {

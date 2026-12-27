@@ -156,6 +156,8 @@ struct Session: Identifiable, Codable, Equatable {
   var id = UUID()
   var start = Date()
   var end: Date?
+  var pausedAt: Date?
+  var pausedSeconds: TimeInterval?
   var name = "Quick Workout"
   var blocks = [Block]()
   var loggedUnit: Unit?
@@ -270,6 +272,7 @@ struct Journal: Codable, Equatable {
   // Absent in journals written before routines shipped. An empty array means
   // the user intentionally removed all routines.
   var savedRoutines: [Routine]?
+  var routineFolderNames: [String]?
   var profileName: String?
   var profilePhotoID: UUID?
   var routines: [Routine] {
@@ -287,7 +290,8 @@ struct Journal: Codable, Equatable {
     overrides[exercise.id] = exercise
   }
   mutating func mark(_ block: UUID, _ id: UUID, now: Date = .now) {
-    guard var session = current, let i = session.blocks.firstIndex(where: { $0.id == block }),
+    guard var session = current, session.pausedAt == nil,
+      let i = session.blocks.firstIndex(where: { $0.id == block }),
       let j = session.blocks[i].sets.firstIndex(where: { $0.id == id })
     else { return }
     let entry = session.blocks[i].sets[j]
@@ -361,7 +365,7 @@ struct Journal: Codable, Equatable {
       session.name = routine.name
     }
     session.name = session.displayName
-    session.end = end
+    session.finalizeTime(at: end)
     session.note = session.note?.nonBlank
     session.loggedUnit = settings.unit
     history.insert(session, at: 0)
@@ -391,7 +395,9 @@ struct Journal: Codable, Equatable {
   func bests(_ id: String) -> [Int: Double] {
     var best = [Int: Double]()
     for item in history.flatMap(\.blocks)
-    where item.exercise.id == id && item.exercise.metric == .weightReps {
+    where item.exercise.id == id && item.exercise.metric == .weightReps
+      && item.exercise.tracksWeightRecords
+    {
       for s in item.work where s.kg > 0 { best[s.reps] = max(best[s.reps, default: 0], s.kg) }
     }
     return best
@@ -399,9 +405,10 @@ struct Journal: Codable, Equatable {
   func weightStats(_ id: String) -> (estimated: Double, top: Double, count: Int) {
     let sessions = history.filter { $0.blocks.contains { $0.exercise.id == id } }
     let entries = sessions.flatMap(\.blocks).filter {
-      $0.exercise.id == id && $0.exercise.metric == .weightReps
-    }.flatMap(\.work)
-    return (entries.map(\.estimatedMax).max() ?? 0, entries.map(\.kg).max() ?? 0, sessions.count)
+      $0.exercise.id == id && $0.exercise.metric == .weightReps && $0.exercise.tracksWeightRecords
+    }
+    let estimates = entries.filter { $0.exercise.estimatesMax }.flatMap(\.work).map(\.estimatedMax)
+    return (estimates.max() ?? 0, entries.flatMap(\.work).map(\.kg).max() ?? 0, sessions.count)
   }
   var csv: String { SetlineCSV.workouts(history, includeNotes: true) }
 }

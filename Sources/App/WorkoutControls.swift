@@ -171,10 +171,23 @@ struct WorkoutMetrics: View {
   var body: some View {
     HStack {
       TimelineView(.periodic(from: .now, by: 1)) { t in
-        value(
-          "Duration", clock(max(0, Int((session.end ?? t.date).timeIntervalSince(session.start)))))
+        let elapsed = clock(Int(session.activeSeconds(at: t.date)))
+        if session.end == nil && store.log.current?.id == session.id {
+          Button {
+            store.log.current?.togglePause()
+          } label: {
+            value(session.pausedAt == nil ? "Duration" : "Resume", elapsed)
+              .frame(minHeight: 44).contentShape(Rectangle())
+          }.buttonStyle(.plain)
+            .accessibilityLabel(session.pausedAt == nil ? "Pause workout" : "Resume workout")
+            .accessibilityValue(elapsed).accessibilityIdentifier("pause-workout")
+        } else {
+          value("Duration", elapsed)
+        }
       }
-      value("Volume", display(store.unit.display(session.load)) + " " + store.unit.rawValue)
+      value(
+        "Volume",
+        display(store.unit.display(store.log.load(for: session))) + " " + store.unit.rawValue)
       value("Sets", String(session.completed))
       Button {
         showMap = true
@@ -188,9 +201,14 @@ struct WorkoutMetrics: View {
   }
   private func value(_ label: String, _ amount: String) -> some View {
     VStack(alignment: .leading, spacing: 5) {
-      Text(label).font(.caption).foregroundStyle(palette.muted)
+      HStack(spacing: 3) {
+        Text(label)
+        if session.end == nil && label == "Duration" {
+          Image(systemName: "pause.fill").imageScale(.small)
+        }
+      }.font(.caption).foregroundStyle(palette.muted)
       Text(amount).font(.body.weight(.medium).monospacedDigit()).foregroundStyle(
-        label == "Duration" ? palette.accent : palette.text
+        ["Duration", "Resume"].contains(label) ? palette.accent : palette.text
       ).lineLimit(1).minimumScaleFactor(0.6)
     }.frame(maxWidth: .infinity, alignment: .leading)
   }

@@ -18,6 +18,7 @@ struct WorkoutAttributes: ActivityAttributes {
   struct ContentState: Codable, Hashable {
     let title: String
     let start: Date
+    let pausedAt: Date?
     let sets: Int
     let volume: String
     let restUntil: Date?

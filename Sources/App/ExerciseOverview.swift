@@ -53,7 +53,8 @@ struct ExerciseDetails: View {
   var body: some View {
     let ex = store.exercise(item)
     let unit = store.log.settings.weightUnit(for: ex)
-    let progress = ExerciseProgress(exercise: ex, history: store.log.history)
+    let progress = ExerciseProgress(
+      exercise: ex, history: store.log.history, measurements: store.log.measurements)
     NavigationStack {
       VStack(spacing: 0) {
         HStack(spacing: 0) {
@@ -185,7 +186,7 @@ struct ExerciseDetails: View {
   @ViewBuilder private func defaults(_ ex: Exercise) -> some View {
     Text("Defaults").font(.headline)
     VStack(spacing: 0) {
-      detailRow("Track", ex.metric.title)
+      detailRow("Track", ex.resistance == .assisted ? "Assistance + Reps" : ex.metric.title)
       Divider()
       if ex.metric.weight {
         LabeledContent {
@@ -260,7 +261,7 @@ private struct ExerciseChart: View {
       HStack {
         if let point {
           VStack(alignment: .leading, spacing: 3) {
-            Text(current.formatted(current.value(point.entries), unit: unit)).font(
+            Text(current.formatted(point.value(current), unit: unit)).font(
               .headline.monospacedDigit())
             Text(point.date.formatted(date: .abbreviated, time: .omitted)).font(.caption)
               .foregroundStyle(palette.muted)
@@ -328,7 +329,7 @@ private struct ExerciseChart: View {
   private func plot(_ data: [ExerciseProgress.Result]) -> some View {
     Chart {
       ForEach(data) { point in
-        let value = current.displayValue(current.value(point.entries), unit: unit)
+        let value = current.displayValue(point.value(current), unit: unit)
         LineMark(x: .value("Date", point.date), y: .value(current.rawValue, value)).foregroundStyle(
           palette.accent)
         PointMark(x: .value("Date", point.date), y: .value(current.rawValue, value))
@@ -404,13 +405,26 @@ private struct ExerciseRecords: View {
     }.alert("Personal Records", isPresented: $help) {
       Button("OK") {}
     } message: {
-      Text(
-        "Records use completed working sets. Each year has its own card. Set Records shows the heaviest weight for each rep count across all years. A one-rep max is an estimate."
-      )
+      switch progress.resistance {
+      case .assisted:
+        Text(
+          "Records count reps. Volume uses your body weight minus assistance. Add your weight in Profile → Measures to include this exercise in workout volume."
+        )
+      case .bodyweight:
+        Text("Records count reps. Volume uses your body weight from Profile → Measures.")
+      case .weighted:
+        Text(
+          "Enter only the added weight. Volume includes your body weight from Profile → Measures. Heaviest Weight tracks the added weight alone."
+        )
+      case .external:
+        Text(
+          "Records use completed working sets. Set Records shows the heaviest weight for each rep count. A one-rep max is an estimate."
+        )
+      }
     }
   }
   private func recordValue(_ key: ExerciseMeasure, _ record: ExerciseProgress.Records) -> String {
-    if key == .setVolume, let entry = record.bestVolumeSet {
+    if key == .setVolume, progress.resistance == .external, let entry = record.bestVolumeSet {
       return ExerciseMeasure.heaviest.formatted(entry.kg, unit: unit) + " × \(entry.reps)"
     }
     return key.formatted(record.values[key] ?? 0, unit: unit)

@@ -26,7 +26,7 @@ private enum Insight: String, CaseIterable {
     case .chart: "Compare muscle groups across two weeks."
     case .body: "See a weekly heat map of the muscles you trained."
     case .main: "Find the exercises you do most often."
-    case .records: "See your heaviest set for each exercise."
+    case .records: "See your heaviest lifts and best rep counts."
     case .month: "Review your workouts and totals for the month."
     }
   }
@@ -211,7 +211,7 @@ private struct InsightDetail: View {
   @ViewBuilder
   private func monthlyReport(_ sessions: [Session]) -> some View {
     let hours = sessions.reduce(0) { $0 + $1.duration } / 3600
-    let load = sessions.reduce(0) { $0 + $1.load }
+    let load = sessions.reduce(0) { $0 + store.log.load(for: $1) }
     let sets = sessions.reduce(0) { $0 + $1.working.count }
     let reps = sessions.reduce(0) { $0 + $1.totalReps }
     let days = Set(sessions.map { store.calendar.startOfDay(for: $0.start) }).count
@@ -234,7 +234,9 @@ private struct InsightDetail: View {
   }
 
   private var ranking: some View {
-    let visible = store.log.exerciseRanks.filter { kind == .main || $0.heaviest > 0 }
+    let visible = store.log.exerciseRanks.filter {
+      kind == .main || $0.heaviest > 0 || $0.mostReps > 0
+    }
     return LazyVStack(alignment: .leading, spacing: 0) {
       if visible.isEmpty {
         ContentUnavailableView(
@@ -245,6 +247,10 @@ private struct InsightDetail: View {
           item = rank.exercise
         } label: {
           let unit = store.log.settings.weightUnit(for: rank.exercise)
+          let record =
+            rank.mostReps > 0
+            ? (rank.mostReps == 1 ? "1 rep" : "\(rank.mostReps) reps")
+            : display(unit.display(rank.heaviest)) + " " + unit.rawValue
           let layout =
             type.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
@@ -254,7 +260,7 @@ private struct InsightDetail: View {
             Text(
               kind == .main
                 ? (rank.count == 1 ? "1 workout" : "\(rank.count) workouts")
-                : display(unit.display(rank.heaviest)) + " " + unit.rawValue
+                : record
             )
             .font(.subheadline).monospacedDigit().foregroundStyle(palette.accent)
             .fixedSize(horizontal: true, vertical: false)

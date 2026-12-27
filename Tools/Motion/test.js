@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const { Pose, sub, len, rows } = require('./rig');
 const groups = require('./assignment.json');
+const render = require('./model');
 const subset = process.argv.slice(2);
 let count = 0;
 for (let n = 1; n <= rows.length; n++) {
@@ -14,6 +15,21 @@ for (let n = 1; n <= rows.length; n++) {
   for (let f = 0; f <= 80; f++) {
     const p = new Pose(n, f / 80);
     animate(p);
+    if (p.row.id === 'mini-band-clamshell') {
+      const band = p.props.filter(([kind, , , , color]) => kind === 'rod' && color === 'blue');
+      assert(band.length > 0, name + ' missing band');
+      for (let j = 0; j < band.length; j++) {
+        assert.deepEqual(band[j][2], band[(j + 1) % band.length][1], name + ' open band');
+      }
+    }
+    if (p.row.id === 'seated-machine-calf-raise') {
+      const calves = render(p).filter(([, color]) => color === 0xf3645d);
+      assert.equal(calves.length, 2, name + ' highlights');
+      for (const [, , center] of calves) {
+        const side = Math.sign(center[2]);
+        assert(center[0] < p.knee(side)[0], name + ' calf flipped to the front at ' + f);
+      }
+    }
     const points = [p.h, p.c];
     for (const i of [-1, 1]) {
       points.push(p.shoulder(i), p.elbow(i), p.hand(i), p.hip(i), p.knee(i), p.ankle(i));

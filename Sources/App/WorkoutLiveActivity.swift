@@ -66,12 +66,13 @@ private struct Snapshot: Equatable {
     guard let session = journal.current else { return nil }
     let rest = journal.settings.timer ? journal.restUntil.flatMap { $0 > now ? $0 : nil } : nil
     let unit = journal.settings.unit
-    let volume = display(unit.display(session.load)) + " " + unit.rawValue
+    let volume = display(unit.display(journal.load(for: session))) + " " + unit.rawValue
     self.foreground = foreground
     sessionID = session.id
     state = .init(
       title: String(session.displayName.unicodeScalars.prefix(80)),
-      start: session.start, sets: session.completed, volume: volume,
+      start: session.activeStart, pausedAt: session.pausedAt, sets: session.completed,
+      volume: volume,
       restUntil: rest, restStartedAt: rest == nil ? nil : journal.restStartedAt,
       next: NextSet(session, settings: journal.settings)?.card)
   }
@@ -139,7 +140,7 @@ enum WorkoutActivityActions {
     else { return false }
     switch action {
     case .complete:
-      guard snapshot.state.restUntil == nil,
+      guard session.pausedAt == nil, snapshot.state.restUntil == nil,
         let next = NextSet(session, settings: journal.settings),
         next.card.completionKey == target
       else { return false }

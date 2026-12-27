@@ -253,7 +253,9 @@ struct Root: View {
                 Text("Rest " + clock(Int(ceil(until.timeIntervalSince(time.date)))))
                   .foregroundStyle(palette.accent)
               } else {
-                Text(clock(max(0, Int(time.date.timeIntervalSince(workout.start)))))
+                Text(
+                  workout.pausedAt == nil
+                    ? clock(Int(workout.activeSeconds(at: time.date))) : "Paused")
               }
             }.font(.subheadline.monospacedDigit())
           }.contentShape(Rectangle())
@@ -274,8 +276,10 @@ final class Store {
   private(set) var collection: ExerciseCollection?
   private(set) var catalog = [Exercise]()
   let directory: URL
+  let health: HealthSharing
+  let automaticBackup: AutomaticBackup
   let forms: FormLibrary
-  private var canSave: Bool
+  private(set) var canSave: Bool
   var log = Journal() {
     didSet {
       guard canSave else { return }
@@ -288,6 +292,7 @@ final class Store {
     try JSONEncoder().encode(value).write(
       to: directory.appendingPathComponent("journal.json"),
       options: [.atomic, .completeFileProtection])
+    automaticBackup.schedule(value)
   }
   func restore(_ backup: JournalBackup) throws {
     guard canSave else { throw CocoaError(.fileWriteNoPermission) }
@@ -312,6 +317,8 @@ final class Store {
       }
     #endif
     directory = URL.applicationSupportDirectory.appendingPathComponent(folder, isDirectory: true)
+    health = HealthSharing(directory: directory)
+    automaticBackup = AutomaticBackup(directory: directory)
     forms = FormLibrary(
       directory: directory.appendingPathComponent("FormVideos", isDirectory: true))
     canSave = !preview
@@ -393,7 +400,10 @@ final class Store {
         "Could not open your library. Saving has been disabled to protect existing data. "
         + error.localizedDescription
     }
-    if !preview && canSave { WorkoutActivityActions.register(store: self) }
+    if !preview && canSave {
+      WorkoutActivityActions.register(store: self)
+      automaticBackup.schedule(log)
+    }
   }
   private let thumbnails = NSCache<NSUUID, UIImage>()
   func artworkID(_ exercise: Exercise) -> String {

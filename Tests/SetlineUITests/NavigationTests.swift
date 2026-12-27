@@ -2,6 +2,15 @@ import XCTest
 
 final class NavigationTests: XCTestCase {
   @MainActor
+  private func closeRecap(_ app: XCUIApplication) {
+    let done = app.buttons["close-recap"].firstMatch
+    XCTAssertTrue(done.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.descendants(matching: .any)["workout-saved"].firstMatch.exists)
+    snapshot("105-WorkoutRecap")
+    done.tap()
+  }
+
+  @MainActor
   private func launch(
     onboarding: Bool = false, importing: String? = nil, photo: Bool = false,
     collection: String? = nil
@@ -313,6 +322,7 @@ final class NavigationTests: XCTestCase {
     finish.tap()
     XCTAssertTrue(save.waitForExistence(timeout: 10))
     save.tap()
+    closeRecap(app)
     XCTAssertTrue(start.waitForExistence(timeout: 10))
     app.tabBars.buttons["Profile"].tap()
     XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 10))
@@ -346,6 +356,7 @@ final class NavigationTests: XCTestCase {
     XCTAssertTrue(app.alerts.buttons["Keep Routine & Save"].firstMatch.exists)
     snapshot("104-UpdateSets")
     update.tap()
+    closeRecap(app)
     let updated = app.staticTexts["6 exercises · 17 sets"].firstMatch
     XCTAssertTrue(updated.waitForExistence(timeout: 12))
     app.terminate()
@@ -401,6 +412,7 @@ final class NavigationTests: XCTestCase {
     XCTAssertTrue(app.alerts.buttons["Cancel"].firstMatch.exists)
     snapshot("53-UpdateRoutine")
     update.tap()
+    closeRecap(app)
     XCTAssertTrue(start.waitForExistence(timeout: 10))
     start.tap()
     XCTAssertTrue(exercise.waitForExistence(timeout: 10))
@@ -767,6 +779,7 @@ final class NavigationTests: XCTestCase {
     let save = app.alerts.buttons["Save Workout"].firstMatch
     XCTAssertTrue(save.waitForExistence(timeout: 10))
     save.tap()
+    closeRecap(app)
     XCTAssertTrue(start.waitForExistence(timeout: 12))
     XCTAssertTrue(app.staticTexts["690 lb"].firstMatch.waitForExistence(timeout: 10))
     XCTAssertFalse(app.staticTexts["No data yet"].exists)
@@ -1242,5 +1255,115 @@ final class NavigationTests: XCTestCase {
     capture.name = title
     capture.lifetime = .keepAlways
     add(capture)
+  }
+}
+
+extension NavigationTests {
+  @MainActor
+  func testEditSavedWorkoutKeepsExistingValuesAndAddsCompletedSet() {
+    let app = launch(
+      importing: """
+        Date,Time,Duration minutes,Workout,Exercise,Weight,Unit,Reps,RPE
+        2025-01-05,17:00,34,Chest Day,Flat Barbell Bench Press,115,lb,8,8.5
+        """)
+    XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 25))
+    app.tabBars.buttons["Profile"].tap()
+    let saved = app.descendants(matching: .any).matching(identifier: "session-Chest Day")
+    XCTAssertTrue(saved.firstMatch.waitForExistence(timeout: 10))
+    saved.firstMatch.tap()
+    let edit = app.buttons["edit-workout"].firstMatch
+    XCTAssertTrue(edit.waitForExistence(timeout: 10))
+    edit.tap()
+    let add = app.buttons["history-add-set"].firstMatch
+    XCTAssertTrue(add.waitForExistence(timeout: 10))
+    XCTAssertEqual(app.textFields["history-input-Minutes"].firstMatch.value as? String, "34")
+    XCTAssertEqual(app.textFields["history-input-lb"].firstMatch.value as? String, "115")
+    add.tap()
+    let reps = app.textFields.matching(identifier: "history-input-Reps")
+    XCTAssertTrue(reps.element(boundBy: 1).waitForExistence(timeout: 10))
+    snapshot("111-EditHistory")
+    app.buttons["history-save"].firstMatch.tap()
+    XCTAssertTrue(edit.waitForExistence(timeout: 10))
+    edit.tap()
+    XCTAssertTrue(reps.element(boundBy: 1).waitForExistence(timeout: 10))
+    XCTAssertEqual(reps.element(boundBy: 1).value as? String, "8")
+  }
+}
+
+extension NavigationTests {
+  @MainActor
+  func testPauseWarmUpsAndUndo() {
+    let app = launch(importing: """
+      Date,Workout,Exercise,Weight,Unit,Reps
+      2025-02-04,Previous,Bench Press,225,lb,6
+      """)
+    let routines = app.tabBars.buttons["Routines"].firstMatch
+    XCTAssertTrue(routines.waitForExistence(timeout: 25))
+    routines.tap()
+    let start = app.buttons["start-Upper Day"].firstMatch
+    XCTAssertTrue(start.waitForExistence(timeout: 12))
+    if !start.isHittable { app.swipeUp() }
+    start.tap()
+    let pause = app.buttons["pause-workout"].firstMatch
+    XCTAssertTrue(pause.waitForExistence(timeout: 12))
+    pause.tap()
+    XCTAssertEqual(pause.label, "Resume workout")
+    XCTAssertFalse(app.buttons["Complete set"].firstMatch.isEnabled)
+    pause.tap()
+    let menu = app.buttons["exercise-options"].firstMatch
+    XCTAssertTrue(menu.waitForExistence(timeout: 10))
+    menu.tap()
+    let warmup = app.buttons["Add Warm-up Sets"].firstMatch
+    XCTAssertTrue(warmup.waitForExistence(timeout: 10))
+    warmup.tap()
+    let insert = app.buttons["insert-warmups"].firstMatch
+    XCTAssertTrue(insert.waitForExistence(timeout: 10))
+    XCTAssertTrue(insert.isEnabled)
+    snapshot("106-WarmUps")
+    if !insert.isHittable { app.swipeUp() }
+    insert.tap()
+    let first = app.buttons["set-options"].firstMatch
+    XCTAssertTrue(first.waitForExistence(timeout: 10))
+    XCTAssertEqual(first.label, "W")
+    first.tap()
+    let remove = app.buttons["Remove set"].firstMatch
+    XCTAssertTrue(remove.waitForExistence(timeout: 10))
+    remove.tap()
+    let undo = app.buttons["undo-remove-set"].firstMatch
+    XCTAssertTrue(undo.waitForExistence(timeout: 6))
+    undo.tap()
+    XCTAssertEqual(first.label, "W")
+    XCTAssertFalse(app.buttons["Skip"].exists)
+    snapshot("107-WarmUpRows")
+  }
+}
+
+extension NavigationTests {
+  @MainActor
+  func testGroupRoutinesAndExpandFolder() {
+    let app = launch()
+    XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 25))
+    app.tabBars.buttons["Routines"].tap()
+    let title = app.buttons["edit-routine-Upper Day"].firstMatch
+    XCTAssertTrue(title.waitForExistence(timeout: 10))
+    title.press(forDuration: 1.1)
+    let move = app.buttons["Move to Folder"].firstMatch
+    XCTAssertTrue(move.waitForExistence(timeout: 10))
+    move.tap()
+    let field = app.textFields["folder-name"].firstMatch
+    XCTAssertTrue(field.waitForExistence(timeout: 10))
+    field.tap()
+    field.typeText("Gym")
+    app.buttons["save-folder"].firstMatch.tap()
+    let folder = app.buttons["folder-Gym"].firstMatch
+    XCTAssertTrue(folder.waitForExistence(timeout: 10))
+    folder.tap()
+    let collapsed = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "exists == false"), object: title)
+    XCTAssertEqual(XCTWaiter.wait(for: [collapsed], timeout: 5), .completed)
+    XCTAssertTrue(app.buttons["edit-routine-Full Body A"].firstMatch.waitForExistence(timeout: 5))
+    folder.tap()
+    XCTAssertTrue(title.waitForExistence(timeout: 5))
+    snapshot("112-RoutineFolders")
   }
 }

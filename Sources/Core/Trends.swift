@@ -63,7 +63,9 @@ extension Journal {
   ) -> [Point] {
     let unit = seriesUnit(grouping: grouping, target: target)
     var totals = [Date: Double]()
+    let weights = BodyweightHistory(measure == .load ? measurements : [])
     for s in history {
+      let bodyweight = weights.weight(for: s)
       let periodStart = period.start(s.start, calendar: calendar)
       for block in s.blocks {
         let e = block.exercise
@@ -72,15 +74,14 @@ extension Journal {
         for entry in block.work {
           switch measure {
           case .load:
-            if e.metric == .weightReps && entry.kg > 0 {
-              totals[periodStart, default: 0] +=
-                unit.display(entry.kg) * Double(entry.reps)
-            }
+            guard e.metric.repsRequired else { continue }
+            let volume = e.resistance.volume(entry, bodyweight: bodyweight)
+            if volume > 0 { totals[periodStart, default: 0] += unit.display(volume) }
           case .reps:
             if e.metric.repsRequired { totals[periodStart, default: 0] += Double(entry.reps) }
           case .sets: totals[periodStart, default: 0] += 1
           case nil:
-            if e.metric == .weightReps && entry.kg > 0 {
+            if e.estimatesMax && entry.kg > 0 {
               totals[periodStart] = max(
                 totals[periodStart, default: 0], unit.display(entry.estimatedMax))
             }
@@ -161,6 +162,7 @@ struct ExerciseRank: Identifiable {
   var id: String { exercise.id }
   var count = 0
   var heaviest = 0.0
+  var mostReps = 0
 }
 
 extension Journal {
@@ -175,8 +177,12 @@ extension Journal {
         let id = block.exercise.id
         var rank = ranks[id] ?? ExerciseRank(exercise: overrides[id] ?? block.exercise)
         if seen.insert(id).inserted { rank.count += 1 }
-        if rank.exercise.metric.weight && rank.exercise.metric == block.exercise.metric {
-          rank.heaviest = max(rank.heaviest, entries.map(\.kg).max() ?? 0)
+        if rank.exercise.metric == block.exercise.metric {
+          if rank.exercise.tracksWeightRecords {
+            rank.heaviest = max(rank.heaviest, entries.map(\.kg).max() ?? 0)
+          } else if rank.exercise.metric.repsRequired {
+            rank.mostReps = max(rank.mostReps, entries.map(\.reps).max() ?? 0)
+          }
         }
         ranks[id] = rank
       }

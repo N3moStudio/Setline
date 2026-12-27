@@ -303,7 +303,7 @@ function render(p) {
       tone('Glutes', 'short'),
     );
     sphere(K, 0.063, 'body');
-    let shinFront = perp(shank, quadDir);
+    let shinFront = perp(shank, p.shinForward ?? quadDir);
     mass(add(K, mul(shank, 0.028)), add(T, mul(shank, -0.02)), 0.054, 'medium', 0.048, 0.05, away);
     beam(1, mix(K, T, 0.52), T, 0.036, 'medium');
     mass(

@@ -254,7 +254,7 @@ struct MeasurementForm: View {
     NavigationStack {
       ScrollView {
         VStack(alignment: .leading, spacing: 0) {
-          DatePicker("Date", selection: $when, in: ...Date.now, displayedComponents: [.date])
+          DatePicker("Date", selection: $when, in: ...Date.now, displayedComponents: [.date, .hourAndMinute])
             .frame(minHeight: 52)
           Divider()
           Text("Progress Picture").font(.headline).padding(.top, 22).padding(.bottom, 12)
@@ -376,6 +376,7 @@ struct MeasurementForm: View {
         if let file { try? FileManager.default.removeItem(at: file) }
         throw error
       }
+      for entry in batch { store.health.send(HealthExport(entry)) }
       saved?(batch.map(\.kind))
       dismiss()
     } catch let error as Measurement.InputError {

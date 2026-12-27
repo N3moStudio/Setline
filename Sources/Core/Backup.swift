@@ -54,13 +54,15 @@ extension Journal {
     func distinct<T: Hashable>(_ array: [T]) -> Bool { Set(array).count == array.count }
     let options = settings.options
     let sessions = history + scheduled + [current].compactMap { $0 }
-    guard distinct(routines.map(\.id)), routines.allSatisfy(\.valid), photos.isEmpty,
+    guard RoutineFolder.valid(routineFolderNames ?? []),
+      distinct(routines.map(\.id)), routines.allSatisfy(\.valid), photos.isEmpty,
       exercisePhotos == nil, profilePhotoID == nil,
       distinct(sessions.map(\.id)), distinct(measurements.map(\.id)),
       measurements.allSatisfy({
         $0.progressPhotoID == nil && $0.value > 0 && $0.value.isFinite
           && ($0.kind != "Body Fat %" || $0.value <= 100)
       }),
+      options.warmUpPlan?.valid != false,
       distinct(options.gyms.map(\.id)), distinct(settings.sections),
       Set(settings.sections) == Set(SectionKind.allCases),
       (0...7).contains(options.firstDay), (1...60).contains(options.timeStep),
@@ -74,7 +76,12 @@ extension Journal {
       else { return false }
     }
     for session in sessions {
-      guard distinct(session.blocks.map(\.id)) else { return false }
+      guard (session.pausedSeconds ?? 0) >= 0,
+        (session.pausedSeconds ?? 0) < 253_402_300_800,
+        session.pausedAt.map({ $0 >= session.start }) ?? true,
+        session.id == current?.id || (session.pausedAt == nil && session.pausedSeconds == nil),
+        distinct(session.blocks.map(\.id))
+      else { return false }
       for block in session.blocks {
         guard distinct(block.sets.map(\.id)), block.exercise.isPortable,
           block.loggedWeightUnit == nil || block.exercise.metric.weight

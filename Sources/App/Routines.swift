@@ -9,6 +9,9 @@ struct RoutineHome: View {
   @State private var removing: Routine?
   @State private var workout = false
   @State private var sharing: Routine?
+  @State private var grouping: FolderRequest?
+  @State private var collapsed = Set<String>()
+  @State private var deletingFolder: String?
   var body: some View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 16) {
@@ -38,52 +41,65 @@ struct RoutineHome: View {
           HStack {
             Text("My Routines").font(.headline).fixedSize()
             Spacer(minLength: 12)
-            transfers.fixedSize()
+            organize.fixedSize()
           }
           VStack(alignment: .leading, spacing: 2) {
             Text("My Routines").font(.headline)
-            transfers
+            organize
           }
         }
-        if store.log.routines.isEmpty {
+        let groups = store.log.routineGroups
+        if groups.count == 1 && store.log.routines.isEmpty {
           ContentUnavailableView(
             "No Routines Yet", systemImage: "list.clipboard",
             description: Text("Create a routine, explore examples or import a file."))
         }
-        ForEach(store.log.routines) { r in
-          VStack(alignment: .leading, spacing: 12) {
-            Button {
-              selectedID = r.id
-            } label: {
-              SectionLink(label: r.name)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .multilineTextAlignment(.leading).contentShape(Rectangle())
-            }.buttonStyle(.plain)
-              .accessibilityIdentifier("edit-routine-" + r.name)
-              .accessibilityHint("Opens routine details. Touch and hold for more actions.")
-              .accessibilityActions { routineActions(r) }
-            RoutineSummary(routine: r)
-            ViewThatFits(in: .horizontal) {
-              HStack {
-                counts(r).fixedSize()
-                Spacer(minLength: 8)
-                startButton(r).fixedSize()
-              }
-              VStack(alignment: .leading, spacing: 10) {
-                counts(r)
-                startButton(r)
-              }
+        ForEach(groups) { group in
+          if let name = group.name {
+            folderHeader(name, count: group.routines.count)
+          } else if groups.count > 1 && !group.routines.isEmpty {
+            Text("No Folder").font(.headline).accessibilityAddTraits(.isHeader)
+              .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+              .dropDestination(for: String.self) { items, _ in drop(items, in: nil) }
+          }
+          if group.id.map({ !collapsed.contains($0) }) ?? true {
+            if let name = group.name, group.routines.isEmpty {
+              Button("Add Routine", systemImage: "plus") { editor = Routine(folder: name) }
+                .frame(minHeight: 44)
             }
-          }.card()
-            .contentShape(.interaction, cardShape)
-            .contentShape(.contextMenuPreview, cardShape)
-            .contextMenu { routineActions(r) }
+            ForEach(group.routines) { routine in
+              routineCard(routine, canMove: groups.count > 1)
+            }
+          }
         }
       }.padding().padding(.bottom, 68)
     }.pageSurface().navigationTitle("Routines")
       .navigationDestination(item: $selectedID) { RoutineDetail(id: $0) }
       .sheet(isPresented: $workout) { WorkoutSheet() }
       .sheet(item: $editor) { RoutineEditor(draft: $0) }
+      .sheet(item: $grouping) { request in
+        FolderEditor(request: request, name: request.original ?? "") { saved in
+          if let saved { collapsed.remove(saved.lowercased()) }
+        }
+      }
+      .alert(
+        "Delete folder “\(deletingFolder ?? "")”?",
+        isPresented: Binding(
+          get: { deletingFolder != nil }, set: { if !$0 { deletingFolder = nil } }),
+        presenting: deletingFolder
+      ) { name in
+        Button("Cancel", role: .cancel) {}
+        Button("Delete Folder", role: .destructive) {
+          var next = store.log
+          guard next.renameFolder(name, to: nil) else { return }
+          do {
+            try store.replaceJournal(next)
+            collapsed.remove(name.lowercased())
+          } catch { store.message = "Couldn’t delete the folder. Try again." }
+        }
+      } message: { _ in
+        Text("Your routines and workout history will stay in Setline.")
+      }
       .sheet(item: $sharing) { r in
         NavigationStack {
           TransferView(singleRoutine: r).toolbar {
@@ -104,6 +120,104 @@ struct RoutineHome: View {
         Text("Completed workouts will stay in your history.")
       }
   }
+  private func routineCard(_ r: Routine, canMove: Bool) -> some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Button {
+        selectedID = r.id
+      } label: {
+        SectionLink(label: r.name)
+          .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+          .multilineTextAlignment(.leading).contentShape(Rectangle())
+      }.buttonStyle(.plain)
+        .accessibilityIdentifier("edit-routine-" + r.name)
+        .accessibilityHint("Opens routine details. Touch and hold for more actions.")
+        .accessibilityActions { routineActions(r) }
+      RoutineSummary(routine: r)
+      ViewThatFits(in: .horizontal) {
+        HStack {
+          if canMove {
+            Image(systemName: "line.3.horizontal").foregroundStyle(palette.muted)
+              .frame(width: 44, height: 44).contentShape(Rectangle())
+              .draggable("setline-routine-" + r.id.uuidString)
+              .accessibilityHidden(true)
+          }
+          counts(r).fixedSize()
+          Spacer(minLength: 8)
+          startButton(r).fixedSize()
+        }
+        VStack(alignment: .leading, spacing: 10) {
+          counts(r)
+          startButton(r)
+        }
+      }
+    }.card()
+      .contentShape(.interaction, cardShape)
+      .contentShape(.contextMenuPreview, cardShape)
+      .contextMenu { routineActions(r) }
+  }
+
+  private func folderHeader(_ name: String, count: Int) -> some View {
+    let key = name.lowercased()
+    let isClosed = collapsed.contains(key)
+    return HStack(spacing: 8) {
+      Button {
+        if isClosed { collapsed.remove(key) } else { collapsed.insert(key) }
+      } label: {
+        HStack {
+          Image(systemName: isClosed ? "chevron.right" : "chevron.down")
+            .font(.caption.bold()).frame(width: 12)
+          Image(systemName: "folder").foregroundStyle(palette.accent)
+          Text(name).font(.headline).multilineTextAlignment(.leading)
+          Text(String(count)).font(.subheadline).foregroundStyle(palette.muted)
+          Spacer(minLength: 0)
+        }.frame(minHeight: 44).contentShape(Rectangle())
+      }.buttonStyle(.plain).accessibilityIdentifier("folder-" + name)
+        .accessibilityLabel(name + (count == 1 ? ", 1 routine" : ", \(count) routines"))
+        .accessibilityValue(isClosed ? "Collapsed" : "Expanded")
+        .accessibilityAddTraits(.isHeader)
+      Menu {
+        Button("New Routine", systemImage: "plus") {
+          collapsed.remove(key)
+          editor = Routine(folder: name)
+        }
+        Button("Rename Folder", systemImage: "pencil") { grouping = .init(original: name) }
+        Button("Delete Folder", systemImage: "trash", role: .destructive) { deletingFolder = name }
+      } label: {
+        Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44).contentShape(
+          Rectangle())
+      }.accessibilityLabel("Manage " + name).accessibilityIdentifier("manage-folder-" + name)
+    }.dropDestination(for: String.self) { items, _ in drop(items, in: name) }
+  }
+
+  private func drop(_ items: [String], in folder: String?) -> Bool {
+    let prefix = "setline-routine-"
+    guard items.count == 1, let first = items.first, first.hasPrefix(prefix),
+      let id = UUID(uuidString: String(first.dropFirst(prefix.count)))
+    else { return false }
+    var next = store.log
+    guard next.moveRoutine(id, to: folder) else { return false }
+    do {
+      try store.replaceJournal(next)
+      if let folder { collapsed.remove(folder.lowercased()) }
+      return true
+    } catch {
+      store.message = "Couldn’t move the routine. Try again."
+      return false
+    }
+  }
+
+  private var organize: some View {
+    HStack(spacing: 6) {
+      Button {
+        grouping = .init()
+      } label: {
+        Label("New Folder", systemImage: "folder.badge.plus").labelStyle(.iconOnly)
+          .frame(width: 44, height: 44).contentShape(Rectangle())
+      }.accessibilityIdentifier("new-folder")
+      transfers
+    }
+  }
+
   private var cardShape: RoundedRectangle {
     RoundedRectangle(cornerRadius: palette.cornerRadius, style: .continuous)
   }
@@ -123,6 +237,7 @@ struct RoutineHome: View {
       copy.name += " Copy"
       editor = copy
     }
+    Button("Move to Folder", systemImage: "folder") { grouping = .init(routine: routine) }
     Button("Export", systemImage: "square.and.arrow.up") { sharing = routine }
     Button("Delete", systemImage: "trash", role: .destructive) { removing = routine }
   }
@@ -142,6 +257,109 @@ struct RoutineHome: View {
       Image(systemName: symbol).font(.title2).foregroundStyle(palette.accent)
       Text(title).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7)
     }.frame(maxWidth: .infinity, minHeight: 70).card(padding: 12)
+  }
+}
+
+private struct FolderRequest: Identifiable {
+  let id = UUID()
+  var original: String?
+  var routine: Routine?
+}
+
+private struct FolderEditor: View {
+  @Environment(\.dismiss) private var dismiss
+  @Environment(\.palette) private var palette
+  @Environment(Store.self) private var store
+  let request: FolderRequest
+  @State var name: String
+  var saved: (String?) -> Void
+  @State private var failure = false
+
+  private var title: String {
+    if request.routine != nil { return "Move to Folder" }
+    return request.original == nil ? "New Folder" : "Rename Folder"
+  }
+
+  var body: some View {
+    let allowed = store.log.availableFolderName(name, replacing: request.original)
+    NavigationStack {
+      Form {
+        if let routine = request.routine, !store.log.folderNames.isEmpty {
+          Section {
+            destination(routine, nil)
+            ForEach(store.log.folderNames, id: \.self) { destination(routine, $0) }
+          } header: {
+            Text(routine.name)
+          }
+          .listRowBackground(palette.surface)
+        }
+        Section {
+          TextField("Folder name", text: $name).accessibilityIdentifier("folder-name")
+            .submitLabel(.done).onSubmit { if let allowed { save(allowed) } }
+        } header: {
+          if request.routine != nil { Text("New Folder") }
+        } footer: {
+          if name.nonBlank != nil, allowed == nil {
+            Text(
+              RoutineFolder.clean(name) == nil
+                ? "Use up to 80 characters." : "This folder already exists.")
+          }
+        }.listRowBackground(palette.surface)
+      }.pageSurface().navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+          ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+          ToolbarItem(placement: .confirmationAction) {
+            Button(request.original == nil ? "Create" : "Save") {
+              if let allowed { save(allowed) }
+            }.disabled(allowed == nil).accessibilityIdentifier("save-folder")
+          }
+        }
+        .alert("Couldn’t save the folder. Try again.", isPresented: $failure) { Button("OK") {} }
+    }.presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+  }
+
+  private func destination(_ routine: Routine, _ folder: String?) -> some View {
+    let selected = routine.folder?.lowercased() == folder?.lowercased()
+    return Button {
+      var next = store.log
+      guard next.moveRoutine(routine.id, to: folder) else {
+        failure = true
+        return
+      }
+      commit(next, destination: folder)
+    } label: {
+      HStack {
+        Label(folder ?? "No Folder", systemImage: folder == nil ? "tray" : "folder")
+          .foregroundStyle(palette.text)
+        Spacer()
+        if selected { Image(systemName: "checkmark") }
+      }.frame(minHeight: 44).contentShape(Rectangle())
+    }.accessibilityAddTraits(selected ? .isSelected : [])
+      .accessibilityIdentifier("move-to-" + (folder ?? "ungrouped"))
+  }
+
+  private func save(_ name: String) {
+    var next = store.log
+    if let original = request.original {
+      guard next.renameFolder(original, to: name) else {
+        failure = true
+        return
+      }
+    } else {
+      guard next.createFolder(name, moving: request.routine?.id) else {
+        failure = true
+        return
+      }
+    }
+    commit(next, destination: name)
+  }
+
+  private func commit(_ next: Journal, destination: String?) {
+    do {
+      try store.replaceJournal(next)
+      saved(destination)
+      dismiss()
+    } catch { failure = true }
   }
 }
 
@@ -212,6 +430,7 @@ private struct RoutineDetail: View {
 }
 
 private struct RoutineChart: View {
+  @Environment(Store.self) private var store
   @Environment(\.palette) private var palette
   @Environment(\.dynamicTypeSize) private var type
   let sessions: [Session]
@@ -226,7 +445,9 @@ private struct RoutineChart: View {
     }
   }
   private func value(_ session: Session) -> Double {
-    metric == .duration ? session.duration / 60 : metric.value(session, unit)
+    metric == .duration
+      ? session.duration / 60
+      : metric.value(session, unit, bodyweight: store.log.bodyweight(for: session))
   }
   private func caption(_ session: Session) -> String {
     if metric == .duration { return clock(Int(session.duration)) + " min" }
@@ -478,6 +699,12 @@ struct RoutineEditor: View {
             "Routine instructions",
             text: Binding(get: { draft.instructions ?? "" }, set: { draft.instructions = $0 }),
             axis: .vertical)
+          if !store.log.folderNames.isEmpty {
+            Picker("Folder", selection: $draft.folder) {
+              Text("No Folder").tag(String?.none)
+              ForEach(store.log.folderNames, id: \.self) { name in Text(name).tag(Optional(name)) }
+            }
+          }
         }.listRowBackground(palette.surface)
         Section {
           ForEach($draft.blocks) { $block in
@@ -583,6 +810,7 @@ private struct RoutineBlock: View {
   @Binding var blocks: [Block]
   let replace: () -> Void
   @State private var target: Entry?
+  @State private var warmUps = false
   var body: some View {
     let exercise = store.exercise(block.exercise)
     let unit = store.log.settings.weightUnit(for: exercise)
@@ -611,12 +839,20 @@ private struct RoutineBlock: View {
         } label: {
           let text = entry.summary(unit)
           HStack {
-            Text("Set \((block.sets.firstIndex(of:entry) ?? 0)+1)").foregroundStyle(palette.muted)
+            Text(
+              entry.warmup
+                ? "Warm-up"
+                : "Set \(block.sets.prefix { $0.id != entry.id }.filter { !$0.warmup }.count + 1)"
+            ).foregroundStyle(palette.muted)
             Spacer()
             Text(text.isEmpty ? "Set target" : text)
             Image(systemName: "chevron.right").font(.caption)
           }.font(.subheadline)
         }.buttonStyle(.borderless).accessibilityIdentifier("routine-set-target")
+      }
+      if WarmUpPlan.supports(exercise) {
+        Button("Add Warm-up Sets", systemImage: "flame") { warmUps = true }
+          .buttonStyle(.borderless).font(.subheadline)
       }
       Stepper(
         setCountLabel(block.sets.count),
@@ -624,6 +860,9 @@ private struct RoutineBlock: View {
           block.sets.append(block.sets.last?.next() ?? Entry())
         }, onDecrement: block.sets.count > 1 ? { block.sets.removeLast() } : nil)
     }.padding(.vertical, 6)
+      .sheet(isPresented: $warmUps) {
+        WarmUpCalculator(block: block) { sets in block.applyWarmUps(sets) }
+      }
       .sheet(item: $target) { entry in
         AdjustSet(
           entry: Binding(

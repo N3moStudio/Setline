@@ -89,6 +89,11 @@ struct Preferences: View {
           } label: {
             SettingLabel("Backup & Restore", "externaldrive")
           }
+          NavigationLink {
+            HealthPreferences()
+          } label: {
+            SettingLabel("Apple Health", "heart")
+          }
         } header: {
           SettingsHeading("Data")
         }.listRowInsets(EdgeInsets(top: 3, leading: 16, bottom: 3, trailing: 16)).listRowBackground(
@@ -207,6 +212,12 @@ private struct WorkoutPreferences: View {
         }
         Toggle("Show exercise notes", isOn: settings.showNotes)
         Toggle("Smart superset scrolling", isOn: options.smartScrolling)
+        Toggle(
+          "Live personal records",
+          isOn: Binding(
+            get: { store.log.settings.options.liveRecords ?? true },
+            set: { store.log.settings.options.liveRecords = $0 }))
+        NavigationLink("Warm-up Calculator") { WarmUpPreferences() }
       } header: {
         SettingsHeading("During workouts")
       }.listRowBackground(palette.surface)

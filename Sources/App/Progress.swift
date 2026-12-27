@@ -136,7 +136,10 @@ struct Statistics: View {
   @State private var months = 3
   private var choices: [String] {
     if group == .exercise {
-      return store.log.tracked.filter { kind == .volume || $0.metric == .weightReps }.map(\.id)
+      return store.log.tracked.filter {
+        kind == .volume
+          || (kind == .max ? $0.estimatesMax : $0.metric == .weightReps && $0.tracksWeightRecords)
+      }.map(\.id)
     }
     return Set(store.log.tracked.map { group == .category ? $0.category : $0.target }).sorted()
   }

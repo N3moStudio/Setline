@@ -44,6 +44,14 @@ enum ExerciseMeasure: String, CaseIterable, Identifiable {
   case totalDistance = "Session Distance"
   var id: Self { self }
 
+  static func choices(for exercise: Exercise) -> [Self] {
+    switch exercise.resistance {
+    case .assisted, .bodyweight: [.reps, .totalReps]
+    case .weighted: [.heaviest, .setVolume]
+    case .external: choices(for: exercise.metric)
+    }
+  }
+
   static func choices(for metric: Metric) -> [Self] {
     switch metric {
     case .weightReps: [.heaviest, .max, .setVolume, .volume, .reps, .totalReps]
@@ -55,12 +63,14 @@ enum ExerciseMeasure: String, CaseIterable, Identifiable {
     }
   }
 
-  func value(_ entries: [Entry]) -> Double {
+  func value(
+    _ entries: [Entry], resistance: Exercise.Resistance = .external, bodyweight: Double? = nil
+  ) -> Double {
     switch self {
     case .heaviest: entries.map(\.kg).max() ?? 0
     case .max: entries.map(\.estimatedMax).max() ?? 0
-    case .setVolume: entries.map { $0.kg * Double($0.reps) }.max() ?? 0
-    case .volume: entries.reduce(0) { $0 + $1.kg * Double($1.reps) }
+    case .setVolume: entries.map { resistance.volume($0, bodyweight: bodyweight) }.max() ?? 0
+    case .volume: entries.reduce(0) { $0 + resistance.volume($1, bodyweight: bodyweight) }
     case .reps: Double(entries.map(\.reps).max() ?? 0)
     case .totalReps: entries.reduce(0) { $0 + Double($1.reps) }
     case .duration: Double(entries.map(\.seconds).max() ?? 0)
@@ -83,16 +93,28 @@ struct ExerciseProgress {
     let id: UUID
     let date: Date
     let entries: [Entry]
+    let resistance: Exercise.Resistance
+    let bodyweight: Double?
+
+    func value(_ measure: ExerciseMeasure) -> Double {
+      measure.value(entries, resistance: resistance, bodyweight: bodyweight)
+    }
   }
 
+  let resistance: Exercise.Resistance
   let sessions: [Session]
   let results: [Result]
   let measures: [ExerciseMeasure]
   let calendar: Calendar
 
-  init(exercise: Exercise, history: [Session], calendar: Calendar = .current) {
+  init(
+    exercise: Exercise, history: [Session], measurements: [Measurement] = [],
+    calendar: Calendar = .current
+  ) {
     self.calendar = calendar
-    measures = ExerciseMeasure.choices(for: exercise.metric)
+    resistance = exercise.resistance
+    let weights = BodyweightHistory(resistance == .external ? [] : measurements)
+    measures = ExerciseMeasure.choices(for: exercise)
     sessions = history.filter {
       $0.blocks.contains { $0.exercise.id == exercise.id && !$0.completedSets.isEmpty }
     }.sorted { $0.start > $1.start }
@@ -102,7 +124,10 @@ struct ExerciseProgress {
       let work = session.blocks.filter {
         $0.exercise.id == exercise.id && $0.exercise.metric == exercise.metric
       }.flatMap(\.work)
-      return work.isEmpty ? nil : Result(id: session.id, date: session.start, entries: work)
+      guard !work.isEmpty else { return nil }
+      return Result(
+        id: session.id, date: session.start, entries: work,
+        resistance: exercise.resistance, bodyweight: weights.weight(for: session))
     }
   }
 
@@ -129,17 +154,24 @@ struct ExerciseProgress {
     func best(_ list: [Result], year: Int?) -> Records {
       var values: [ExerciseMeasure: Double] = [:]
       var bestByReps: [Int: Double] = [:]
+      var set: Entry?
       for result in list {
         for key in measures {
-          values[key] = max(values[key] ?? 0, key.value(result.entries))
+          let value = result.value(key)
+          if key == .setVolume && value > (values[key] ?? 0) {
+            set = result.entries.max {
+              resistance.volume($0, bodyweight: result.bodyweight)
+                < resistance.volume($1, bodyweight: result.bodyweight)
+            }
+          }
+          values[key] = max(values[key] ?? 0, value)
         }
-        if measures.contains(.max) {
+        if measures.contains(.setVolume) {
           for entry in result.entries where entry.kg > 0 {
             bestByReps[entry.reps] = max(bestByReps[entry.reps] ?? 0, entry.kg)
           }
         }
       }
-      let set = list.flatMap(\.entries).max { $0.kg * Double($0.reps) < $1.kg * Double($1.reps) }
       return Records(year: year, values: values, bestByReps: bestByReps, bestVolumeSet: set)
     }
     let groups = Dictionary(grouping: results) { calendar.component(.year, from: $0.date) }

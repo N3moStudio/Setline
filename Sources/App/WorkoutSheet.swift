@@ -2,12 +2,16 @@ import SwiftUI
 
 private enum EditorRoute: Identifiable {
   case library
+  case warmUp(Block)
+  case reorder(Session)
   case replace(Block)
   case details(Exercise)
   case previous(Exercise, PreviousPerformance)
   case calculator(Double)
   case rest(Exercise)
   var id: String {
+    if case .warmUp = self { return "warmup" }
+    if case .reorder = self { return "reorder" }
     if case let .details(e) = self { return e.id }
     if case let .replace(block) = self { return "replace-" + block.id.uuidString }
     if case let .previous(e, _) = self { return "previous-" + e.id }
@@ -26,6 +30,9 @@ struct WorkoutSheet: View {
   @State private var end = false
   @State private var routineUpdate: Routine?
   @State private var removing: Block?
+  @State private var completed: Session?
+  @State private var removedSet: RemovedSet?
+  @State private var record: WorkoutRecord?
   @State private var saveFailed = false
   @State private var discard = false
   @FocusState private var editing: Bool
@@ -33,7 +40,9 @@ struct WorkoutSheet: View {
   @State private var showingWorkoutNote = false
   var body: some View {
     NavigationStack {
-      if let session = store.log.current {
+      if let completed {
+        WorkoutRecap(session: completed) { dismiss() }
+      } else if let session = store.log.current {
         let sessionCursor = NoteCursor(block: nil, note: session.id)
         ScrollView {
           VStack(alignment: .leading, spacing: 15) {
@@ -86,17 +95,43 @@ struct WorkoutSheet: View {
             }.font(.subheadline)
               .foregroundStyle(.red).frame(maxWidth: .infinity, minHeight: 44)
           }.padding(.horizontal, 16).padding(.vertical, 12)
+            .disabled(session.pausedAt != nil)
         }.modifier(FollowSuperset(session: session))
           .pageSurface().scrollDismissesKeyboard(.interactively)
           .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 2) {
               WorkoutMetrics(session: session).padding(.horizontal, 16)
+              if session.pausedAt != nil {
+                Label("Workout paused", systemImage: "pause.fill").font(.subheadline)
+              } else if let record {
+                RecordBadge(record: record).padding(.horizontal)
+                  .task(id: record) {
+                    do { try await Task.sleep(for: .seconds(4)) } catch { return }
+                    self.record = nil
+                  }
+              }
               Divider()
             }.background(palette.canvas)
           }
           .safeAreaInset(edge: .bottom) {
-            if let target = store.log.restUntil, store.log.settings.timer {
-              RestBanner(target: target)
+            VStack(spacing: 0) {
+              if let removedSet {
+                HStack {
+                  Text("Set deleted")
+                  Spacer()
+                  Button("Undo") {
+                    removedSet.restore(in: &store.log)
+                    self.removedSet = nil
+                  }.frame(minHeight: 44).accessibilityIdentifier("undo-remove-set")
+                }.padding(.horizontal).background(palette.raised)
+                  .task(id: removedSet.id) {
+                    do { try await Task.sleep(for: .seconds(8)) } catch { return }
+                    self.removedSet = nil
+                  }
+              }
+              if let target = store.log.restUntil, store.log.settings.timer {
+                RestBanner(target: target)
+              }
             }
           }.navigationBarTitleDisplayMode(.inline)
           .toolbar {
@@ -155,6 +190,18 @@ struct WorkoutSheet: View {
           }
       }
     }
+    .onChange(of: store.log.current) { before, after in
+      guard let before, let after else { return }
+      if after.completed < before.completed || after.pausedAt != nil { record = nil }
+      guard after.completed > before.completed, store.log.settings.options.liveRecords != false
+      else { return }
+      let prior = Set(before.blocks.flatMap(\.completedSets).map(\.id))
+      if let change = after.blocks.first(where: {
+        $0.completedSets.contains { !prior.contains($0.id) }
+      }) {
+        record = store.log.newRecord(in: after, versus: before, for: change.exercise.id)
+      }
+    }
     .onChange(of: store.addFromActivity, initial: true) { _, requested in
       guard let requested else { return }
       store.addFromActivity = nil
@@ -167,6 +214,17 @@ struct WorkoutSheet: View {
     }
     .sheet(item: $route) { r in
       switch r {
+      case .reorder(let session):
+        WorkoutOrder(blocks: blocksBinding(session))
+      case .warmUp(let block):
+        WarmUpCalculator(block: block) { sets in
+          guard var current = store.log.current,
+            let i = current.blocks.firstIndex(where: { $0.id == block.id })
+          else { return }
+          current.rememberRoutineSets()
+          current.blocks[i].applyWarmUps(sets)
+          store.log.current = current
+        }
       case .library:
         Library(focusSearchOnOpen: focusSearchOnOpen) { selected in
           let blocks = selected.map { store.log.newBlock($0) }
@@ -255,7 +313,8 @@ struct WorkoutSheet: View {
     }
     do {
       try store.replaceJournal(journal)
-      dismiss()
+      completed = journal.history.first
+      if let completed { store.health.send(HealthExport(completed)) }
     } catch {
       saveFailed = true
     }
@@ -298,7 +357,19 @@ struct WorkoutSheet: View {
             }
           }
           if session.blocks.count > 1 {
+            Button("Reorder Exercises", systemImage: "arrow.up.arrow.down") {
+              editing = false
+              noteFocus = nil
+              route = .reorder(session)
+            }
             SupersetMenu(block: block, blocks: blocksBinding(session))
+          }
+          if WarmUpPlan.supports(block.exercise) {
+            Button("Add Warm-up Sets", systemImage: "flame") {
+              editing = false
+              noteFocus = nil
+              route = .warmUp(block)
+            }
           }
           if block.exercise.equipment == "Barbell" {
             Button("Plate Calculator", systemImage: "dumbbell.fill") {
@@ -322,6 +393,10 @@ struct WorkoutSheet: View {
       }
       ExerciseNotes(session: session.id, block: block, focus: $noteFocus) {
         route = .rest(block.exercise)
+      }
+      if block.exercise.resistance == .assisted {
+        Text("Enter assistance in " + store.log.settings.weightUnit(for: block.exercise).rawValue)
+          .font(.caption).foregroundStyle(palette.muted)
       }
       if let commonRange {
         WorkoutRangeLabel(range: commonRange, cue: store.log.progression(for: block, in: session))
@@ -351,7 +426,9 @@ struct WorkoutSheet: View {
           number: index + 1,
           previous: !entry.warmup && previous.indices.contains(offset + index)
             ? previous[offset + index] : nil,
-          editing: $editing)
+          editing: $editing, remove: { delete(entry: entry, block: block.id) }
+        )
+        .modifier(SwipeSet(remove: { delete(entry: entry, block: block.id) }))
         if store.log.settings.options.showPlates && block.exercise.equipment == "Barbell"
           && entry.kg > 0 && block.sets.first(where: { !$0.done })?.id == entry.id
         {
@@ -387,7 +464,17 @@ struct WorkoutSheet: View {
       get: { store.log.current?.blocks ?? session.blocks },
       set: { if store.log.current?.id == session.id { store.log.current?.blocks = $0 } })
   }
+  private func delete(entry: Entry, block: UUID) {
+    guard let session = store.log.current, session.pausedAt == nil,
+      let snapshot = RemovedSet(session: session, block: block, set: entry.id)
+    else { return }
+    editing = false
+    record = nil
+    removedSet = snapshot
+    store.log.removeSet(entry.id, from: block)
+  }
   private func removeBlock(_ id: UUID) {
+    if removedSet?.blockID == id { removedSet = nil }
     guard var session = store.log.current else { return }
     session.blocks.removeAll { $0.id == id }
     session.blocks.clearOrphanedLinks()
@@ -543,6 +630,38 @@ private struct SetHeading: View {
         palette.muted)
   }
 }
+private struct SwipeSet: ViewModifier {
+  @Environment(\.layoutDirection) private var direction
+  @GestureState private var slide: CGFloat = 0
+  let remove: () -> Void
+  func body(content: Content) -> some View {
+    let sign: CGFloat = direction == .rightToLeft ? 1 : -1
+    content
+      .offset(x: sign * slide)
+      .background(alignment: .trailing) {
+        if slide > 0 {
+          Image(systemName: "trash.fill").foregroundStyle(.white)
+            .frame(width: slide).frame(maxHeight: .infinity)
+            .background(.red, in: RoundedRectangle(cornerRadius: 8))
+            .accessibilityHidden(true)
+        }
+      }.contentShape(Rectangle())
+      .simultaneousGesture(
+        DragGesture(minimumDistance: 22, coordinateSpace: .global)
+          .updating($slide) { value, state, _ in
+            if sign * value.translation.width > abs(value.translation.height) * 2 {
+              state = min(108, sign * value.translation.width)
+            }
+          }
+          .onEnded { value in
+            let travel = sign * value.translation.width
+            if travel > 90 && travel > abs(value.translation.height) * 2 { remove() }
+          }
+      )
+      .accessibilityAction(named: "Remove set", remove)
+  }
+}
+
 private struct SetRow: View {
   @Environment(\.palette) private var palette
   @Environment(Store.self) var store
@@ -555,6 +674,7 @@ private struct SetRow: View {
   let previous: Entry?
   @State private var effort = false
   var editing: FocusState<Bool>.Binding
+  let remove: () -> Void
   @State private var adjusting = false
   var body: some View {
     let unit = store.log.settings.weightUnit(for: exercise)
@@ -579,7 +699,7 @@ private struct SetRow: View {
           }
         }
         Button("Remove set", role: .destructive) {
-          store.log.removeSet(entry.id, from: block)
+          remove()
         }
       } label: {
         Text(
@@ -881,7 +1001,7 @@ private struct TimedSet: View {
     let cap = store.log.settings.options.stopAtTarget
     if let start = entry.started {
       TimelineView(.periodic(from: start, by: 1)) { time in
-        let elapsed = entry.elapsed(at: time.date)
+        let elapsed = entry.elapsed(at: store.log.current?.pausedAt ?? time.date)
         let left = entry.seconds - elapsed
         let finished = cap && entry.seconds > 0 && left <= 0
         HStack {

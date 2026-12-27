@@ -113,6 +113,8 @@ struct Settings: Codable, Equatable {
 }
 
 struct TrainingOptions: Codable, Equatable {
+  var warmUpPlan: WarmUpPlan?
+  var liveRecords: Bool?
   var firstDay = 0
   var inches = true
   var weightStep = 2.5

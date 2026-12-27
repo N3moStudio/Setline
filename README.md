@@ -14,6 +14,17 @@ Open [Setline.xcodeproj](Setline.xcodeproj) in Xcode 26 or newer. Select the **S
 
 The repository includes compiled exercise artwork and the library JSON. The iPhone target uses Apple frameworks and has no external package dependencies. The Swift package in the root is for testing the platform-independent model.
 
+## Workout changes in 0.6.0
+
+- **History → Edit Workout** changes the time, duration, exercises, sets, RPE and notes in a draft. Save commits that session. Cancel keeps the original. Use **Calendar → Log Workout** for days you missed.
+- Tap the duration to pause and resume. Timed sets freeze, and a separately started rest timer keeps counting down. Swipe a set toward the leading edge to delete it and tap Undo to restore it. Use **Exercise options → Reorder Exercises** to drag exercises.
+- **Add Warm-up Sets** previews 40% × 5, 60% × 5 and 80% × 3 of the working weight. Edit these in **Settings → Workouts → Warm-up Calculator**. The selected gym supplies the bar and available plate pairs. Change the dumbbell and other rounding steps separately. The calculator skips repeated weights and preserves completed sets.
+- A first session establishes a baseline. A subsequent record shows the prior and new results while you log. The save screen summarizes training time, volume, muscles worked and records. Turn off live records in Workout settings.
+- For supported bodyweight exercises, Setline uses the latest body weight recorded by the workout date and time. Weighted movements add external resistance. Assisted ones subtract assistance, never below zero, and use rep records only. Without a body weight, assisted volume is zero. Added weight still counts for weighted exercises.
+- Create a folder in Routines. Hold a routine to move it. Removing a folder keeps its routines.
+- **Settings → Backup & Restore → Choose Private Folder** turns on optional backups to a folder in Files, including iCloud Drive. The latest two versions are readable JSON. Check the folder is private. Restore requires confirmation. Photos and Apple Health permissions stay on the device.
+- **Settings → Apple Health** can send workouts with a duration and body weight entries separately. Both start off. HealthKit requires a signing profile with the HealthKit entitlement. This integration writes only. It skips bulk imports and restored backups. Updating a session uses its existing sync identifier. Deleting a session in Setline leaves its Health copy in place.
+
 ## Features in this build
 
 - Swipe right on any onboarding step after the first to go back. Your name, photo, weight unit and color choices stay in place.

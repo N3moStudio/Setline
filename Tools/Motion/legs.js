@@ -1,5 +1,5 @@
 'use strict';
-const { add, sub, mul, mix, dir, unit, sin, cos, smooth, cycle, clamp } = require('./rig');
+const { add, sub, mul, mix, dir, unit, cross, sin, cos, smooth, cycle, clamp } = require('./rig');
 const SIDES = [-1, 1];
 const depth = (v, d) => [v[0], v[1], d];
 const plus = (v, x = 0, y = 0, z = 0) => [v[0] + x, v[1] + y, v[2] + z];
@@ -721,13 +721,15 @@ function abduction(p) {
 function calfSeat(p) {
   let { u } = p;
   p.body([0, 0.689, 0], 4);
+  // A seated knee crosses 90° during the raise. Keep the calf behind the shin.
+  p.shinForward = [1, 0, 0];
   p.camera = 16;
   seat(p, 0, 0.569, false);
-  let y = 0.22 + 0.095 * u;
-  for (let i of SIDES) {
-    let a = [0.457 + 0.026 * u, y, i * 0.127];
-    p.plant(i, a, [1, 1, 0], -37 * u);
-  }
+  // Pivot about the forefoot and keep the shoe sole tangent to the footplate.
+  const angle = -37 * u, s = sin(angle), c = cos(angle);
+  const x = 0.595 - 0.138 * c - 0.076 * s;
+  const y = 0.116 - 0.057 * s + 0.076 * c + Math.hypot(0.124 * s, 0.017 * c);
+  for (let i of SIDES) p.plant(i, [x, y, i * 0.127], [1, 1, 0], angle);
   let top = depth(plus(mix(p.knee(1), p.hip(1), 0.16), 0, 0.108), 0);
   axisRoll(p, top, 0.071);
   for (let i of SIDES) p.reach(i, plus(top, -0.103, 0.033, i * 0.187), [-1, -0.84, 0.194 * i]);
@@ -812,11 +814,27 @@ function floor(p) {
     p.body([0, 0.187, 0], 0, 0, 90);
     p.camera = 31;
     p.elevation = 18;
-    let a = [-0.107, 0.107, -0.684],
-      k = [0.249, 0.087, -0.386];
+    let a = [-0.107, 0.107, -0.684];
     p.plant(1, a, [1, 0, -0.3], -5);
     let d = add(a, [0, 0.085, 0]);
     p.plant(-1, d, [1, 1.94 * u, -0.15], -5);
+    // The band follows both thighs just above the knees. Join the two outer
+    // half circles with tangents that lengthen as the knees separate.
+    const [top, bottom] = SIDES.map((i) => mix(p.knee(i), p.hip(i), 0.22));
+    const across = unit(sub(top, bottom));
+    const along = sub(mix(top, bottom, 0.5), p.h);
+    const edge = unit(cross(along, across));
+    const band = [];
+    for (const i of SIDES) {
+      const center = i < 0 ? top : bottom;
+      for (let a = 0; a <= 180; a += 18) {
+        band.push(add(center, mul(edge, i * 0.088 * cos(a)), mul(across, -i * 0.078 * sin(a))));
+      }
+    }
+    band.forEach((point, j) => {
+      p.rod(point, band[(j + 1) % band.length], 0.015, 'blue');
+      p.ball(point, 0.015, 'blue');
+    });
     p.reach(1, [0, 0.133, 0.728], [1, 0, 0]);
     p.reach(-1, [0.22, 0.077, 0.21], [1, 0.2, -0.3]);
     return;

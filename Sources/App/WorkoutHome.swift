@@ -212,6 +212,7 @@ struct CalendarScreen: View {
   @State private var showAll = false
   @State private var filter = "All"
   @State private var schedule = false
+  @State private var pastWorkout: SessionEdit?
   @State private var name = ""
   @State private var active = false
   @State private var routineID: UUID?
@@ -256,6 +257,16 @@ struct CalendarScreen: View {
               value: String(store.log.weekStats(calendar: store.calendar).streak))
           }
           MonthGrid(date: $date)
+          if store.calendar.startOfDay(for: date) <= Date.now {
+            Button {
+              pastWorkout = SessionEdit(on: date, unit: store.unit, calendar: store.calendar)
+            } label: {
+              Label(
+                "Log Workout · " + date.formatted(.dateTime.month().day()),
+                systemImage: "calendar.badge.plus"
+              ).frame(maxWidth: .infinity, minHeight: 44)
+            }.buttonStyle(.bordered).accessibilityIdentifier("log-past-workout")
+          }
         }
         HStack {
           if showAll {
@@ -302,6 +313,12 @@ struct CalendarScreen: View {
           }
         }
       }.sheet(isPresented: $active) { WorkoutSheet() }
+      .sheet(item: $pastWorkout) { draft in
+        EditSession(draft) { savedDate in
+          date = savedDate
+          filter = "All"
+        }
+      }
       .sheet(isPresented: $schedule) {
         NavigationStack {
           Form {
@@ -361,6 +378,7 @@ struct SessionSummary: View {
   init(session: Session) { snapshot = session }
   private var session: Session { store.log.history.first { $0.id == snapshot.id } ?? snapshot }
   @State private var report = false
+  @State private var edit: SessionEdit?
   @State private var routine: Routine?
   @State private var start = false
   @State private var delete = false
@@ -373,8 +391,19 @@ struct SessionSummary: View {
           Text(session.displayName).font(.title2.bold()).fixedSize(
             horizontal: false, vertical: true)
         }
-        Text(session.start.formatted()).foregroundStyle(palette.muted)
+        ViewThatFits(in: .horizontal) {
+          HStack {
+            Text(session.start.formatted()).fixedSize().foregroundStyle(palette.muted)
+            Spacer()
+            editButton.fixedSize()
+          }
+          VStack(alignment: .leading) {
+            Text(session.start.formatted()).foregroundStyle(palette.muted)
+            editButton
+          }
+        }
         WorkoutMetrics(session: session)
+        WorkoutRecords(session: session)
         TextField(
           "Workout note",
           text: Binding(
@@ -406,6 +435,7 @@ struct SessionSummary: View {
     )
     .navigationBarTitleDisplayMode(.inline).sheet(isPresented: $start) { WorkoutSheet() }
     .sheet(isPresented: $report) { ReportView(workouts: [session]) }
+    .sheet(item: $edit) { EditSession($0) }
     .sheet(item: $routine) { RoutineEditor(draft: $0) }
     .toolbar {
       Button("Rename Workout", systemImage: "pencil") {
@@ -441,9 +471,14 @@ struct SessionSummary: View {
       }
     } message: {
       Text(
-        "This will permanently remove “\(session.displayName.prefix(55))” from \(snapshot.start.formatted(date: .abbreviated, time: .standard)) and its notes. Pinned notes will stay."
+        "This will permanently remove “\(session.displayName.prefix(55))” from \(session.start.formatted(date: .abbreviated, time: .standard)) and its notes. Pinned notes will stay."
       )
     }
+  }
+
+  private var editButton: some View {
+    Button("Edit Workout") { edit = SessionEdit(editing: session) }
+      .frame(minHeight: 44).accessibilityIdentifier("edit-workout")
   }
 }
 

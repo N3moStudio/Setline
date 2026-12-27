@@ -21,6 +21,8 @@ struct SetlinePack: Codable, Equatable {
   ) -> Self {
     var pack = Self()
     pack.routines = routines
+    // A single routine may be shared with someone else. Keep its local folder private.
+    if pack.routines.count == 1 { pack.routines[0].folder = nil }
     pack.workouts = workouts
     var ids = Set<String>()
     let shared = exercises + routines.flatMap { $0.blocks.map(\.exercise) }
@@ -134,7 +136,8 @@ struct SetlinePack: Codable, Equatable {
         "Some exercises, routines or sets are missing or invalid. No data was imported.")
     }
     for workout in workouts {
-      guard let end = workout.end, end >= workout.start,
+      guard workout.pausedAt == nil, workout.pausedSeconds == nil,
+        let end = workout.end, end >= workout.start,
         abs(end.timeIntervalSince1970) < 253_402_300_800,
         abs(workout.start.timeIntervalSince1970) < 253_402_300_800,
         !workout.blocks.isEmpty,

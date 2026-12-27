@@ -4,6 +4,28 @@
 	classes = {};
 	objectVersion = 56;
 	objects = {
+		F2F0AE970014EA3050209FBE /* AutomaticBackup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/AutomaticBackup.swift"; sourceTree = "<group>"; };
+		3D772D35467A59475B44A577 /* AutomaticBackup.swift in build */ = {isa = PBXBuildFile; fileRef = F2F0AE970014EA3050209FBE; };
+		6D271A56851741648C4CAF42 /* HealthExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Core/HealthExport.swift"; sourceTree = "<group>"; };
+		54DA198E4D8E472CB1070F42 /* HealthExport.swift in build */ = {isa = PBXBuildFile; fileRef = 6D271A56851741648C4CAF42; };
+		BA82EF5C27FE90F5B974CCEB /* BackupRotation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Core/BackupRotation.swift"; sourceTree = "<group>"; };
+		A0A755699CBB9CC3E852886E /* BackupRotation.swift in build */ = {isa = PBXBuildFile; fileRef = BA82EF5C27FE90F5B974CCEB; };
+		2C982D9CA70D96D1190E39A8 /* HealthSharing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/HealthSharing.swift"; sourceTree = "<group>"; };
+		62B400B5F625815D72AB7420 /* HealthSharing.swift in build */ = {isa = PBXBuildFile; fileRef = 2C982D9CA70D96D1190E39A8; };
+		1AF1D085B0DDBA2D014D67BD /* WorkoutRecords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Core/WorkoutRecords.swift"; sourceTree = "<group>"; };
+		25ED816A0189A7D088A095EF /* WorkoutRecords.swift in build */ = {isa = PBXBuildFile; fileRef = 1AF1D085B0DDBA2D014D67BD; };
+		492BBE8CE49BED1923869B20 /* WorkoutClock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Core/WorkoutClock.swift"; sourceTree = "<group>"; };
+		D150BF113593CD06B413C1A0 /* WorkoutClock.swift in build */ = {isa = PBXBuildFile; fileRef = 492BBE8CE49BED1923869B20; };
+		F0AF59A61F12CC9D9EF093DD /* WarmUpPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Core/WarmUpPlan.swift"; sourceTree = "<group>"; };
+		24B2BA9E5564E62C6782CAB5 /* WarmUpPlan.swift in build */ = {isa = PBXBuildFile; fileRef = F0AF59A61F12CC9D9EF093DD; };
+		9616B4739E819F588CBA4E4E /* SessionEdit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Core/SessionEdit.swift"; sourceTree = "<group>"; };
+		EF57DA0817BA306AE593B321 /* SessionEdit.swift in build */ = {isa = PBXBuildFile; fileRef = 9616B4739E819F588CBA4E4E; };
+		A83D5BF02A8864C4B0478D6E /* WorkoutRecap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/WorkoutRecap.swift"; sourceTree = "<group>"; };
+		E6D7EF75B35A6B3871FBFC01 /* WorkoutRecap.swift in build */ = {isa = PBXBuildFile; fileRef = A83D5BF02A8864C4B0478D6E; };
+		5CE8D2790CF678019BBD2610 /* WarmUpCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/WarmUpCalculator.swift"; sourceTree = "<group>"; };
+		C7156F2462E9C63A95185AC4 /* WarmUpCalculator.swift in build */ = {isa = PBXBuildFile; fileRef = 5CE8D2790CF678019BBD2610; };
+		C19B3D8067B47CE9C78521CD /* EditSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/EditSession.swift"; sourceTree = "<group>"; };
+		377E114CC71DB323E48E510E /* EditSession.swift in build */ = {isa = PBXBuildFile; fileRef = C19B3D8067B47CE9C78521CD; };
 		D69DEDC41B0BDCF9CB03FDEB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Sources/App/Info.plist"; sourceTree = "<group>"; };
 		A871F8B1C56312D23F0DB4F5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Sources/LiveActivity/Info.plist"; sourceTree = "<group>"; };
 		819747EF148E1BC1375DC18D /* WorkoutLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/WorkoutLiveActivity.swift"; sourceTree = "<group>"; };
@@ -21,12 +43,12 @@
 		C97FAB3A79C93EECACE755F3 /* Live Debug */ = {isa = XCBuildConfiguration; buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 21;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Sources/LiveActivity/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Setline;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 0.5.5;
+				MARKETING_VERSION = 0.6.0;
 				PRODUCT_BUNDLE_IDENTIFIER = studio.n3mo.setline.live;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -37,12 +59,12 @@
 		F57E2BBD48D4690A1BC89490 /* Live Release */ = {isa = XCBuildConfiguration; buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 21;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Sources/LiveActivity/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Setline;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 0.5.5;
+				MARKETING_VERSION = 0.6.0;
 				PRODUCT_BUNDLE_IDENTIFIER = studio.n3mo.setline.live;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -160,6 +182,17 @@
 		187FEC4D11C58723F745AF29 /* Setline.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Setline.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		4EDC8BFAFC6BD936B849F38C /* Products */ = {isa = PBXGroup; children = (187FEC4D11C58723F745AF29,31459B27C3FB0C5094629F1C,52D56F5D6FE8037A87FA93DD,); name = Products; sourceTree = "<group>"; };
 		44CB005EE2E65D9CC817B0A0 /* Root */ = {isa = PBXGroup; children = (
+				F2F0AE970014EA3050209FBE,
+				6D271A56851741648C4CAF42,
+				BA82EF5C27FE90F5B974CCEB,
+				2C982D9CA70D96D1190E39A8,
+				1AF1D085B0DDBA2D014D67BD,
+				492BBE8CE49BED1923869B20,
+				F0AF59A61F12CC9D9EF093DD,
+				9616B4739E819F588CBA4E4E,
+				A83D5BF02A8864C4B0478D6E,
+				5CE8D2790CF678019BBD2610,
+				C19B3D8067B47CE9C78521CD,
 				D69DEDC41B0BDCF9CB03FDEB,
 				A871F8B1C56312D23F0DB4F5,
 				819747EF148E1BC1375DC18D,
@@ -213,6 +246,17 @@
 				4EDC8BFAFC6BD936B849F38C,
 			); sourceTree = "<group>"; };
 		CAF85B0888D78F1F83771A07 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
+				3D772D35467A59475B44A577,
+				54DA198E4D8E472CB1070F42,
+				A0A755699CBB9CC3E852886E,
+				62B400B5F625815D72AB7420,
+				25ED816A0189A7D088A095EF,
+				D150BF113593CD06B413C1A0,
+				24B2BA9E5564E62C6782CAB5,
+				EF57DA0817BA306AE593B321,
+				E6D7EF75B35A6B3871FBFC01,
+				C7156F2462E9C63A95185AC4,
+				377E114CC71DB323E48E510E,
 				CA19A50AD4BD265E2C5F6ADC,
 				223B2048F00CE2729D058366,
 				2AB432D3D7FFE4FD8AD71E13,
@@ -294,12 +338,13 @@
 				PRODUCT_BUNDLE_IDENTIFIER = studio.n3mo.setline;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
-				MARKETING_VERSION = 0.5.5;
-				CURRENT_PROJECT_VERSION = 20;
+				MARKETING_VERSION = 0.6.0;
+				CURRENT_PROJECT_VERSION = 21;
 				CODE_SIGN_STYLE = Automatic;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Sources/App/Info.plist;
+				CODE_SIGN_ENTITLEMENTS = Sources/App/Setline.entitlements;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
@@ -313,12 +358,13 @@
 				PRODUCT_BUNDLE_IDENTIFIER = studio.n3mo.setline;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
-				MARKETING_VERSION = 0.5.5;
-				CURRENT_PROJECT_VERSION = 20;
+				MARKETING_VERSION = 0.6.0;
+				CURRENT_PROJECT_VERSION = 21;
 				CODE_SIGN_STYLE = Automatic;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Sources/App/Info.plist;
+				CODE_SIGN_ENTITLEMENTS = Sources/App/Setline.entitlements;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
