@@ -109,12 +109,12 @@ struct ExerciseDetails: View {
         .sheet(isPresented: $largeImage) {
           NavigationStack {
             Group {
-              if let photo = store.displayPhoto(ex) {
+              if let photo = store.exercisePhoto(ex) {
                 Image(uiImage: photo).resizable().scaledToFit()
               } else {
                 Art(exercise: ex, size: 280)
               }
-            }.navigationTitle(ex.name).navigationBarTitleDisplayMode(.inline)
+            }.navigationTitle(store.libraryName(ex)).navigationBarTitleDisplayMode(.inline)
               .toolbar { ToolbarItem(placement: .confirmationAction) { Close() } }
           }.presentationDetents([.medium, .large])
         }
@@ -122,17 +122,7 @@ struct ExerciseDetails: View {
   }
 
   private func instructions(for ex: Exercise) -> [String] {
-    if let original = store.base.first(where: { $0.id == ex.id }),
-      original.name == ex.name, original.equipment == ex.equipment,
-      original.metric == ex.metric, original.target == ex.target
-    {
-      return FormGuide.steps(for: ex)
-    }
-    guard let row = store.collection?.byID[ex.id],
-      row.name == ex.name || ex.aliases.contains(row.name),
-      row.equipment == ex.equipment, row.metric == ex.metric, row.target == ex.target
-    else { return [] }
-    return row.steps ?? []
+    FormGuide.instructions(for: ex, base: store.base, library: store.collection)
   }
 
   private func identity(_ ex: Exercise, guide: Bool = false) -> some View {
@@ -144,7 +134,7 @@ struct ExerciseDetails: View {
       }.buttonStyle(.plain).accessibilityLabel("Enlarge exercise picture")
         .accessibilityIdentifier(guide ? "guide-picture" : "summary-picture")
       VStack(alignment: .leading, spacing: 4) {
-        Text(ex.name).font(.title3.bold())
+        Text(store.libraryName(ex)).font(.title3.bold())
         Text("Primary · " + ex.target).foregroundStyle(palette.muted).font(.subheadline)
         if let other = ex.secondary, !other.isEmpty {
           Text("Secondary · " + other.joined(separator: ", ")).font(.subheadline).foregroundStyle(

@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   package:
-    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
@@ -50,6 +50,8 @@ jobs:
           test -x "$app/Setline"
           test -s "$app/Assets.car"
           test -s "$app/catalog.json"
+          test -s "$app/Art/flat-barbell-bench-press.png"
+          test -s "$app/PlugIns/SetlineLive.appex/Art/flat-barbell-bench-press.png"
           test "$(plutil -extract DTPlatformName raw "$app/Info.plist")" = iphoneos
           test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = studio.n3mo.setline
           xcrun lipo "$app/Setline" -verify_arch arm64

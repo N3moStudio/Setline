@@ -1,8 +1,8 @@
 import Foundation
 
-/// A local overlay for a personal exercise library. An entry can reference a
+/// The ordered exercise index bundled in Art/Exercises.json. A row can reference a
 /// bundled movement, preserving its history, or define a new, stable movement.
-/// The recorded display order and pictures live outside of workout exports.
+/// The artwork is resolved by ID, separately from personal photos and backups.
 struct ExerciseCollection {
   struct Row: Codable {
     let id: String
@@ -20,11 +20,9 @@ struct ExerciseCollection {
   }
   enum Issue: LocalizedError {
     case invalid
-    case invalidPicture(String)
     var errorDescription: String? {
       switch self {
-      case .invalid: return "Choose a Setline exercise collection with unique exercises."
-      case .invalidPicture(let name): return "The picture for \(name) could not be read."
+      case .invalid: return "The exercise library is invalid."
       }
     }
   }
@@ -105,5 +103,27 @@ struct ExerciseCollection {
       result.aliases.append(label)
       return result
     }
+  }
+}
+
+extension FormGuide {
+  /// Never infer an exercise guide from an illustration. Several lifts can
+  /// share the same pose, and a user may change their picture at any time.
+  static func instructions(for exercise: Exercise, base: [Exercise], library: ExerciseCollection?)
+    -> [String]
+  {
+    let row = library?.byID[exercise.id]
+    if let original = base.first(where: { $0.id == exercise.id }) {
+      guard original.name == exercise.name, original.equipment == exercise.equipment,
+        original.metric == exercise.metric, original.target == exercise.target
+      else { return [] }
+      if let specific = row?.steps, !specific.isEmpty { return specific }
+      return steps(for: exercise)
+    }
+    guard let row, row.name == exercise.name || exercise.aliases.contains(row.name),
+      row.equipment == exercise.equipment, row.metric == exercise.metric,
+      row.target == exercise.target
+    else { return [] }
+    return row.steps ?? []
   }
 }

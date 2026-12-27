@@ -330,14 +330,26 @@ final class Store {
       if FileManager.default.fileExists(atPath: file.path) {
         log = try JSONDecoder().decode(Journal.self, from: Data(contentsOf: file))
       }
-      let collectionURL = directory.appendingPathComponent("collection.json")
-      if FileManager.default.fileExists(atPath: collectionURL.path) {
+      // Extra exercises are shipped with their native artwork. Resolve older
+      // custom exercises against the journal before building the lookup table.
+      var libraryURL = Bundle.main.url(
+        forResource: "Exercises", withExtension: "json", subdirectory: "Art")
+      #if DEBUG
+        if folder.hasPrefix("UITests-"),
+          let sample = ProcessInfo.processInfo.environment["SETLINE_TEST_CATALOG"]
+        {
+          let fixture = directory.appendingPathComponent("Exercises.json")
+          try Data(sample.utf8).write(to: fixture)
+          libraryURL = fixture
+        }
+      #endif
+      if let libraryURL {
         do {
           collection = try ExerciseCollection(
-            data: Data(contentsOf: collectionURL), base: base, local: log.overrides)
+            data: Data(contentsOf: libraryURL),
+            base: base, local: log.overrides)
         } catch {
-          message =
-            "Your exercise collection could not be opened. Import the file again in Exercises."
+          message = "Some exercises could not be loaded. Your saved workouts are still available."
         }
       }
       log.installExamplesIfNeeded(base)
@@ -347,13 +359,6 @@ final class Store {
           ProcessInfo.processInfo.environment["SETLINE_ONBOARD"] == nil
         {
           log.profileName = "Alex"
-          if let sample = ProcessInfo.processInfo.environment["SETLINE_TEST_COLLECTION"] {
-            let fixture = directory.appendingPathComponent("example.json")
-            try Data(sample.utf8).write(to: fixture)
-            let (data, parsed) = try ExerciseCollection.load(
-              fixture, base: base, local: log.overrides)
-            try installCollection(parsed, data: data)
-          }
           if ProcessInfo.processInfo.environment["SETLINE_TEST_PHOTO"] == "1",
             log.profilePhotoID == nil, avatar == nil,
             let sample = Bundle.main.url(
@@ -365,8 +370,8 @@ final class Store {
           if let csv = ProcessInfo.processInfo.environment["SETLINE_TEST_IMPORT"],
             log.history.isEmpty
           {
-            let pack = try SetlinePack.read(Data(csv.utf8), library: base)
-            let plan = try ImportPlan(pack, into: log, catalog: base)
+            let pack = try SetlinePack.read(Data(csv.utf8), library: catalog)
+            let plan = try ImportPlan(pack, into: log, catalog: catalog)
             log = plan.applying(to: log)
           }
         }
@@ -380,31 +385,20 @@ final class Store {
     if !preview && canSave { WorkoutActivityActions.register(store: self) }
   }
   private let thumbnails = NSCache<NSUUID, UIImage>()
-  private let collectionPictures = NSCache<NSString, UIImage>()
-  func installCollection(_ parsed: ExerciseCollection, data: Data) throws {
-    guard canSave else { throw CocoaError(.fileWriteNoPermission) }
-    try data.write(to: file("collection.json"), options: [.atomic, .completeFileProtection])
-    collectionPictures.removeAllObjects()
-    collection = parsed
+  func artworkID(_ exercise: Exercise) -> String {
+    exercise.artwork ?? collection?.byID[exercise.id]?.id ?? exercise.id
   }
-  func removeCollection() throws {
-    guard canSave else { throw CocoaError(.fileWriteNoPermission) }
-    try FileManager.default.removeItem(at: file("collection.json"))
-    collectionPictures.removeAllObjects()
-    collection = nil
-  }
-  func displayPhoto(_ exercise: Exercise) -> UIImage? {
-    if let photo = exercisePhoto(exercise) { return photo }
-    guard exercise.artwork == nil, let data = collection?.byID[exercise.id]?.picture else {
-      return nil
+
+  func libraryName(_ exercise: Exercise) -> String {
+    guard let row = collection?.byID[exercise.id] else { return exercise.name }
+    if let edited = log.overrides[exercise.id],
+      edited.name != base.first(where: { $0.id == exercise.id })?.name
+    {
+      return edited.name
     }
-    let key = exercise.id as NSString
-    if let image = collectionPictures.object(forKey: key) { return image }
-    guard let photo = UIImage(data: data) else { return nil }
-    collectionPictures.countLimit = 40
-    collectionPictures.setObject(photo, forKey: key)
-    return photo
+    return row.name
   }
+
   private func photoFile(_ id: UUID) -> URL { file("exercise-" + id.uuidString + ".jpg") }
 
   func exercisePhoto(_ exercise: Exercise) -> UIImage? {

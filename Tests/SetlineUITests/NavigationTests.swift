@@ -15,12 +15,12 @@ final class NavigationTests: XCTestCase {
     if photo { app.launchEnvironment["SETLINE_TEST_PHOTO"] = "1" }
     if onboarding { app.launchEnvironment["SETLINE_ONBOARD"] = "1" }
     if let importing { app.launchEnvironment["SETLINE_TEST_IMPORT"] = importing }
-    if let collection { app.launchEnvironment["SETLINE_TEST_COLLECTION"] = collection }
+    if let collection { app.launchEnvironment["SETLINE_TEST_CATALOG"] = collection }
     app.launch()
     return app
   }
   @MainActor
-  func testLocalCollectionOrderAndGuide() {
+  func testBuiltInLibraryOrderAndGuide() {
     let app = launch(
       collection: """
         {"version":1,"exercises":[
@@ -30,13 +30,18 @@ final class NavigationTests: XCTestCase {
         ]}
         """)
     XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 25))
-    app.buttons["exercises"].firstMatch.tap()
+    app.tabBars.buttons["Profile"].tap()
+    let library = app.buttons["Exercises"].firstMatch
+    XCTAssertTrue(library.waitForExistence(timeout: 10))
+    library.tap()
     let first = app.buttons["pick-local-5C76DAA8-14E0-4B57-939C-EE799A62275F"].firstMatch
     XCTAssertTrue(first.waitForExistence(timeout: 10))
     let second = app.buttons["pick-flat-barbell-bench-press"].firstMatch
     XCTAssertTrue(second.waitForExistence(timeout: 10))
     XCTAssertLessThan(first.frame.midY, second.frame.midY)
-    XCTAssertFalse(app.buttons["pick-45-bench-back-extension"].exists)
+    let more = app.buttons["pick-45-bench-back-extension"].firstMatch
+    XCTAssertTrue(more.waitForExistence(timeout: 8))
+    XCTAssertLessThan(second.frame.midY, more.frame.midY)
     first.tap()
     let guide = app.buttons["tab-How To"].firstMatch
     XCTAssertTrue(guide.waitForExistence(timeout: 10))

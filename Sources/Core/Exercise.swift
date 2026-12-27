@@ -149,6 +149,7 @@ struct Gym: Identifiable, Codable, Equatable {
 struct ExerciseSearch {
   private struct IndexEntry {
     let title, target, equipment, category: String
+    let displayTitle: String?
     let aliases: Set<String>
     let primary: [String]
     let metadata: [String]
@@ -223,7 +224,7 @@ struct ExerciseSearch {
   private let entries: [IndexEntry]
   let recentIDs: [String]
 
-  init(items: [Exercise] = [], history: [Session] = []) {
+  init(items: [Exercise] = [], history: [Session] = [], displayNames: [String: String] = [:]) {
     var uses = [String: Int]()
     var latest = [String: Date]()
     var ordered = [String]()
@@ -249,6 +250,7 @@ struct ExerciseSearch {
         title: item.name.matchKey, target: item.target.matchKey,
         equipment: Self.equivalents[item.equipment.matchKey] ?? item.equipment.matchKey,
         category: item.category.matchKey,
+        displayTitle: displayNames[item.id]?.matchKey,
         aliases: Set(names.dropFirst().filter { $0.count >= 3 }.map { $0.joined(separator: " ") }),
         primary: names.flatMap { $0 }, metadata: tags.flatMap(Exercise.tokens), compact: compact,
         sessions: uses[item.id] ?? 0,
@@ -265,7 +267,7 @@ struct ExerciseSearch {
     let title = raw.joined(separator: " ")
     var matches: [(index: Int, quality: Int)] = []
     for (index, entry) in entries.enumerated() {
-      if entry.title == title {
+      if entry.title == title || entry.displayTitle == title {
         matches.append((index, 0))
         continue
       }

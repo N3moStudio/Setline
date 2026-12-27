@@ -22,6 +22,25 @@ final class ExerciseCollectionTests: XCTestCase {
     try JSONEncoder().encode(ExerciseCollection.Document(version: version, exercises: rows))
   }
 
+  func testBundledLibrarySuppliesOrderedNamesAndMatchingInstructionsOnFirstLaunch() throws {
+    let steps = ["Set the handle.", "Pull the handle toward you."]
+    let data = try encoded([
+      row(extraID, "Wide Row", steps: steps), row(base.id, "Seated Cable Row"),
+    ])
+    let library = try ExerciseCollection(data: data, base: [base])
+    let catalog = Journal().library([base] + library.additions)
+    let names = library.byID.mapValues(\.name)
+    let ordered = library.filterLibrary(catalog, onlyCollection: true)
+    let search = ExerciseSearch(items: ordered, displayNames: names)
+    XCTAssertEqual(search.items.map(\.id), [extraID, base.id])
+    XCTAssertEqual(search.results(for: "Seated Cable Row").first?.id, base.id)
+    XCTAssertEqual(search.results(for: "Wide Row").first?.id, extraID)
+    var custom = try XCTUnwrap(ordered.first)
+    XCTAssertEqual(FormGuide.instructions(for: custom, base: [base], library: library), steps)
+    custom.name = "Another movement"
+    XCTAssertTrue(FormGuide.instructions(for: custom, base: [base], library: library).isEmpty)
+  }
+
   func testRoundTripKeepsDisplayOrderPicturesAndInstructionsSeparateFromJournal() throws {
     let photo = Data([1, 2, 3, 4])
     let steps = ["Sit down.", "Reach for the handle."]
