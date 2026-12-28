@@ -5,15 +5,8 @@ struct Equipment: View {
   @Environment(Store.self) var store
   @State private var editing: Gym?
   var body: some View {
-    @Bindable var store = store
     let settings = store.log.settings
-    let options = $store.log.settings.options
     Form {
-      Section {
-        Toggle("Show plates per side", isOn: options.showPlates)
-      } header: {
-        SettingsHeading("During workouts")
-      }.listRowBackground(palette.surface)
       Section {
         ForEach([Gym.standard(settings.unit)] + settings.options.gyms) { gym in
           let userGym = settings.options.gyms.contains { $0.id == gym.id }
@@ -154,14 +147,14 @@ struct PlateCalculator: View {
         }
       } header: {
         Text(gym.name)
-      } footer: {
-        Text("Uses matching pairs of plates.")
       }.listRowBackground(palette.surface)
-      Section("Plates per side") {
+      Section("Plate pairs") {
         if let result {
           ForEach(result.plates.keys.sorted(by: >), id: \.self) { size in
+            let count = result.plates[size] ?? 0
             LabeledContent(
-              display(size) + " " + unit.rawValue, value: "× \(result.plates[size] ?? 0)")
+              display(size) + " " + unit.rawValue,
+              value: count == 1 ? "1 pair" : "\(count) pairs")
           }
           if result.plates.isEmpty { Text("Bar only") }
           if result.unloaded > 0.001 {
@@ -176,32 +169,5 @@ struct PlateCalculator: View {
       bar = gym.bar
       weight = initialKg > 0 ? unit.display(initialKg) : gym.bar + 2 * (gym.plates.max() ?? 0)
     }.navigationTitle("Plate Calculator")
-  }
-}
-struct PlateChips: View {
-  @Environment(\.palette) private var palette
-  var gym: Gym
-  var kg: Double
-  var body: some View {
-    if let load = gym.load(kg: kg) {
-      ScrollView(.horizontal, showsIndicators: false) {
-        HStack(spacing: 6) {
-          Text("Per side · " + gym.unit.rawValue).foregroundStyle(palette.muted)
-          if load.plates.isEmpty { Text("Bar only") }
-          ForEach(load.plates.keys.sorted(by: >), id: \.self) { size in
-            Text("\(load.plates[size] ?? 0) × " + display(size)).padding(.horizontal, 9).padding(
-              .vertical, 5
-            )
-            .background(palette.accent.opacity(0.16), in: Capsule())
-          }
-          if load.unloaded > 0.001 {
-            Text(display(load.unloaded) + " " + gym.unit.rawValue + " short in total")
-              .foregroundStyle(.orange)
-          }
-        }.font(.caption)
-      }
-    } else {
-      Text("Check this weight against your gym’s bar.").font(.caption).foregroundStyle(.orange)
-    }
   }
 }

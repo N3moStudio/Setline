@@ -272,7 +272,6 @@ struct Journal: Codable, Equatable {
   // Absent in journals written before routines shipped. An empty array means
   // the user intentionally removed all routines.
   var savedRoutines: [Routine]?
-  var routineFolderNames: [String]?
   var profileName: String?
   var profilePhotoID: UUID?
   var routines: [Routine] {

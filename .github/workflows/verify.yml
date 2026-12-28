@@ -78,7 +78,7 @@ jobs:
             testLogMultipleMeasurements
             testImportMenu
             testDifferentLoadsAndMultiplePins
-            testGroupRoutinesAndExpandFolder
+            testRoutinesUseOneListWithLongPressActions
             testPauseWarmUpsAndUndo
           )
           training=(

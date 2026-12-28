@@ -505,6 +505,8 @@ final class NavigationTests: XCTestCase {
     snapshot("08-Settings")
     equipment.tap()
     XCTAssertTrue(app.navigationBars["Equipment"].waitForExistence(timeout: 10))
+    XCTAssertFalse(app.switches["Show plates per side"].exists)
+    XCTAssertTrue(app.descendants(matching: .any)["Plate Calculator"].firstMatch.exists)
     snapshot("09-Equipment")
   }
   @MainActor
@@ -1341,36 +1343,32 @@ extension NavigationTests {
     }
     XCTAssertEqual(first.label, "W")
     XCTAssertFalse(app.buttons["Skip"].exists)
+    XCTAssertFalse(
+      app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Per side")).firstMatch
+        .exists)
     snapshot("107-WarmUpRows")
   }
 }
 
 extension NavigationTests {
   @MainActor
-  func testGroupRoutinesAndExpandFolder() {
+  func testRoutinesUseOneListWithLongPressActions() {
     let app = launch()
     XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 25))
     app.tabBars.buttons["Routines"].tap()
     let title = app.buttons["edit-routine-Upper Day"].firstMatch
     XCTAssertTrue(title.waitForExistence(timeout: 10))
-    title.press(forDuration: 1.1)
-    let move = app.buttons["Move to Folder"].firstMatch
-    XCTAssertTrue(move.waitForExistence(timeout: 10))
-    move.tap()
-    let field = app.textFields["folder-name"].firstMatch
-    XCTAssertTrue(field.waitForExistence(timeout: 10))
-    field.tap()
-    field.typeText("Gym")
-    app.buttons["save-folder"].firstMatch.tap()
-    let folder = app.buttons["folder-Gym"].firstMatch
-    XCTAssertTrue(folder.waitForExistence(timeout: 10))
-    folder.tap()
-    let collapsed = XCTNSPredicateExpectation(
-      predicate: NSPredicate(format: "exists == false"), object: title)
-    XCTAssertEqual(XCTWaiter.wait(for: [collapsed], timeout: 5), .completed)
     XCTAssertTrue(app.buttons["edit-routine-Full Body A"].firstMatch.waitForExistence(timeout: 5))
-    folder.tap()
-    XCTAssertTrue(title.waitForExistence(timeout: 5))
-    snapshot("112-RoutineFolders")
+    XCTAssertTrue(app.buttons["start-Upper Day"].firstMatch.exists)
+    XCTAssertFalse(app.buttons["new-folder"].exists)
+    XCTAssertFalse(app.staticTexts["No Folder"].exists)
+    snapshot("112-Routines")
+    title.press(forDuration: 1.1)
+    XCTAssertTrue(app.buttons["Duplicate"].firstMatch.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.buttons["Export"].firstMatch.exists)
+    XCTAssertFalse(app.buttons["Move to Folder"].exists)
+    app.buttons["Edit"].firstMatch.tap()
+    XCTAssertTrue(app.textFields["routine-title"].firstMatch.waitForExistence(timeout: 10))
+    XCTAssertFalse(app.staticTexts["Folder"].exists)
   }
 }

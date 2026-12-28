@@ -54,8 +54,7 @@ extension Journal {
     func distinct<T: Hashable>(_ array: [T]) -> Bool { Set(array).count == array.count }
     let options = settings.options
     let sessions = history + scheduled + [current].compactMap { $0 }
-    guard RoutineFolder.valid(routineFolderNames ?? []),
-      distinct(routines.map(\.id)), routines.allSatisfy(\.valid), photos.isEmpty,
+    guard distinct(routines.map(\.id)), routines.allSatisfy(\.valid), photos.isEmpty,
       exercisePhotos == nil, profilePhotoID == nil,
       distinct(sessions.map(\.id)), distinct(measurements.map(\.id)),
       measurements.allSatisfy({

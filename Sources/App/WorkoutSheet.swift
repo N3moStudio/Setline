@@ -429,11 +429,6 @@ struct WorkoutSheet: View {
           editing: $editing, remove: { delete(entry: entry, block: block.id) }
         )
         .modifier(SwipeSet(remove: { delete(entry: entry, block: block.id) }))
-        if store.log.settings.options.showPlates && block.exercise.equipment == "Barbell"
-          && entry.kg > 0 && block.sets.first(where: { !$0.done })?.id == entry.id
-        {
-          PlateChips(gym: store.log.settings.gym, kg: entry.kg)
-        }
       }
       Button {
         store.log.addSet(to: block.id)

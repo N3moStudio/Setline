@@ -120,7 +120,8 @@ struct TrainingOptions: Codable, Equatable {
   var weightStep = 2.5
   var timeStep = 15
   var stopAtTarget = false
-  var showPlates = true
+  // Older builds require this key when opening a journal or restoring a backup.
+  var showPlates = false
   var previousSetPreference: Bool? = nil
   var sameRoutinePrevious: Bool?
   var followSuperset: Bool?

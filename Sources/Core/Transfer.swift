@@ -21,8 +21,6 @@ struct SetlinePack: Codable, Equatable {
   ) -> Self {
     var pack = Self()
     pack.routines = routines
-    // A single routine may be shared with someone else. Keep its local folder private.
-    if pack.routines.count == 1 { pack.routines[0].folder = nil }
     pack.workouts = workouts
     var ids = Set<String>()
     let shared = exercises + routines.flatMap { $0.blocks.map(\.exercise) }

@@ -14,7 +14,6 @@ struct Routine: Identifiable, Codable, Equatable {
   var name = ""
   var blocks = [Block]()
   var instructions: String?
-  var folder: String?
   var setCount: Int { blocks.reduce(0) { $0 + $1.sets.count } }
 
   static func from(_ workout: Session) -> Self {
@@ -64,7 +63,6 @@ struct Routine: Identifiable, Codable, Equatable {
   }
 
   var valid: Bool {
-    if let folder, RoutineFolder.clean(folder) != folder { return false }
     guard name.nonBlank != nil, !blocks.isEmpty, Set(blocks.map(\.id)).count == blocks.count else {
       return false
     }
@@ -77,101 +75,6 @@ struct Routine: Identifiable, Codable, Equatable {
             && ($0.repRange == nil || b.exercise.metric.repsRequired)
         }
     }
-  }
-}
-
-/// Folder assignments stay separate from workout identity and exercise targets.
-/// Older backups omit both folder names and membership. The optional list also
-/// lets new folders stay visible before a routine has been moved into them.
-struct RoutineFolder: Identifiable {
-  let name: String?
-  let routines: [Routine]
-  var id: String? { name?.lowercased() }
-
-  static func clean(_ value: String) -> String? {
-    guard let name = value.nonBlank, name.count <= 80,
-      name.rangeOfCharacter(from: .controlCharacters) == nil,
-      !name.contains(where: { $0.isNewline })
-    else { return nil }
-    return name
-  }
-
-  static func valid(_ names: [String]) -> Bool {
-    var keys = Set<String>()
-    return names.allSatisfy { clean($0) == $0 && keys.insert($0.lowercased()).inserted }
-  }
-}
-
-extension Journal {
-  /// A routine pack can carry memberships without containing a folder list.
-  var folderNames: [String] {
-    var seen = Set<String>()
-    return ((routineFolderNames ?? []) + routines.compactMap(\.folder))
-      .filter { seen.insert($0.lowercased()).inserted }
-  }
-
-  var routineGroups: [RoutineFolder] {
-    let groups = Dictionary(grouping: routines) { $0.folder?.lowercased() }
-    let folders = folderNames.map {
-      RoutineFolder(name: $0, routines: groups[$0.lowercased()] ?? [])
-    }
-    return folders + [RoutineFolder(name: nil, routines: groups[nil] ?? [])]
-  }
-
-  func availableFolderName(_ raw: String, replacing old: String? = nil) -> String? {
-    guard let name = RoutineFolder.clean(raw),
-      !folderNames.contains(where: {
-        $0.lowercased() == name.lowercased() && $0.lowercased() != old?.lowercased()
-      })
-    else { return nil }
-    return name
-  }
-
-  @discardableResult
-  mutating func createFolder(_ raw: String, moving id: UUID? = nil) -> Bool {
-    guard let name = availableFolderName(raw) else { return false }
-    if let id, !routines.contains(where: { $0.id == id }) { return false }
-    routineFolderNames = folderNames + [name]
-    if let id { return moveRoutine(id, to: name) }
-    return true
-  }
-
-  @discardableResult
-  mutating func moveRoutine(_ id: UUID, to name: String?) -> Bool {
-    var items = routines
-    let names = folderNames
-    guard let index = items.firstIndex(where: { $0.id == id }) else { return false }
-    let destination = names.first { $0.lowercased() == name?.lowercased() }
-    guard name == nil || destination != nil else { return false }
-    items[index].folder = destination
-    routineFolderNames = names.isEmpty ? nil : names
-    routines = items
-    return true
-  }
-
-  /// Removing a folder only removes the grouping. Routine IDs, order, dates,
-  /// active sessions and links to historical workouts all remain intact.
-  @discardableResult
-  mutating func renameFolder(_ old: String, to raw: String?) -> Bool {
-    var names = folderNames
-    guard let index = names.firstIndex(where: { $0.lowercased() == old.lowercased() })
-    else { return false }
-    let replacement: String?
-    if let raw {
-      guard let name = availableFolderName(raw, replacing: old) else { return false }
-      names[index] = name
-      replacement = name
-    } else {
-      names.remove(at: index)
-      replacement = nil
-    }
-    var items = routines
-    for i in items.indices where items[i].folder?.lowercased() == old.lowercased() {
-      items[i].folder = replacement
-    }
-    routineFolderNames = names.isEmpty ? nil : names
-    routines = items
-    return true
   }
 }
 
