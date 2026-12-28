@@ -20,6 +20,23 @@ final class WarmUpPlanTests: XCTestCase {
     XCTAssertEqual(metric.map(\.kg), [40, 60, 80])
   }
 
+  func testUndoRestoresFirstWarmUpBeforeOtherWarmUpsAndWorkingSet() throws {
+    let work = Entry(kg: Unit.lb.kilos(225), reps: 6)
+    var block = Block(exercise: bench, sets: [work])
+    let plan = WarmUpPlan().preview(for: block, target: 225, settings: Settings())
+    block.applyWarmUps(plan.map(\.entry))
+    XCTAssertEqual(block.sets.map { Unit.lb.display($0.kg).rounded() }, [90, 135, 180, 225])
+    let session = Session(blocks: [block])
+    var journal = Journal(current: session)
+    let first = try XCTUnwrap(block.sets.first)
+    let removal = try XCTUnwrap(RemovedSet(session: session, block: block.id, set: first.id))
+    journal.removeSet(first.id, from: block.id)
+    XCTAssertEqual(journal.current?.blocks.first?.sets, Array(block.sets.dropFirst()))
+    removal.restore(in: &journal)
+    XCTAssertEqual(journal.current?.blocks.first?.sets, block.sets)
+    XCTAssertNil(journal.restUntil)
+  }
+
   func testFractionalLoadsAndMixedUnitsUseGymEquipment() {
     let gym = Gym(name: "Gym", unit: .kg, bar: 15, plates: [5, 3])
     var settings = Settings()

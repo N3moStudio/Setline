@@ -31,7 +31,8 @@ jobs:
       fail-fast: false
       matrix:
         group: [history, training, library]
-    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
+    # History exercises the timed Undo button and boots a second simulator.
+    runs-on: ${{ inputs.runner || (matrix.group == 'history' && 'macos-26' || 'macos-26-intel') }}
     env:
       TEST_GROUP: ${{ matrix.group }}
     timeout-minutes: 75

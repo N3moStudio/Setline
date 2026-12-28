@@ -1293,10 +1293,11 @@ extension NavigationTests {
 extension NavigationTests {
   @MainActor
   func testPauseWarmUpsAndUndo() {
-    let app = launch(importing: """
-      Date,Workout,Exercise,Weight,Unit,Reps
-      2025-02-04,Previous,Bench Press,225,lb,6
-      """)
+    let app = launch(
+      importing: """
+        Date,Workout,Exercise,Weight,Unit,Reps
+        2025-02-04,Previous,Bench Press,225,lb,6
+        """)
     let routines = app.tabBars.buttons["Routines"].firstMatch
     XCTAssertTrue(routines.waitForExistence(timeout: 25))
     routines.tap()
@@ -1325,13 +1326,19 @@ extension NavigationTests {
     let first = app.buttons["set-options"].firstMatch
     XCTAssertTrue(first.waitForExistence(timeout: 10))
     XCTAssertEqual(first.label, "W")
+    let loads = app.textFields.matching(identifier: "set-input-lb")
+    assertWeight(loads.firstMatch, "90")
     first.tap()
     let remove = app.buttons["Remove set"].firstMatch
     XCTAssertTrue(remove.waitForExistence(timeout: 10))
-    remove.tap()
     let undo = app.buttons["undo-remove-set"].firstMatch
-    XCTAssertTrue(undo.waitForExistence(timeout: 6))
+    remove.tap()
+    // Tap immediately. Additional accessibility queries consume the timed Undo window.
     undo.tap()
+    // The next two rows are also marked W. Check the actual restored load and order.
+    for (index, weight) in ["90", "135", "180", "225"].enumerated() {
+      assertWeight(loads.element(boundBy: index), weight)
+    }
     XCTAssertEqual(first.label, "W")
     XCTAssertFalse(app.buttons["Skip"].exists)
     snapshot("107-WarmUpRows")
