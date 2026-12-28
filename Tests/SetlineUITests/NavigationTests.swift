@@ -550,10 +550,16 @@ final class NavigationTests: XCTestCase {
     XCTAssertEqual(live.value as? String, "0")
   }
   @MainActor
-  private func assertWeight(_ field: XCUIElement, _ expected: String) {
+  private func assertWeight(
+    _ field: XCUIElement, _ expected: String, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    // A single accessibility query can exceed six seconds on a busy simulator.
     let expectation = XCTNSPredicateExpectation(
       predicate: NSPredicate(format: "value == %@", expected), object: field)
-    XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 6), .completed)
+    let result = XCTWaiter.wait(for: [expectation], timeout: 25)
+    XCTAssertEqual(
+      result, .completed, "Expected weight \(expected), read \(field.value as? String ?? "nil")",
+      file: file, line: line)
   }
 
   @MainActor
