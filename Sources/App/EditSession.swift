@@ -115,7 +115,8 @@ private struct SessionDuration: View {
       type.isAccessibilitySize
       ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
     layout {
-      Text("Duration")
+      // A value on the container also overrides both editable fields for VoiceOver.
+      Text("Duration").accessibilityValue(clock(seconds))
       Spacer(minLength: 4)
       CountField(
         title: "Minutes",
@@ -131,7 +132,6 @@ private struct SessionDuration: View {
       )
       .frame(maxWidth: 96)
     }
-    .accessibilityValue(clock(seconds))
   }
 }
 
