@@ -27,7 +27,13 @@ jobs:
       - name: Test session, storage and progress behavior
         run: swift test
   iphone:
-    runs-on: ${{ inputs.runner || 'macos-26' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [history, training, library]
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
+    env:
+      TEST_GROUP: ${{ matrix.group }}
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v6
@@ -62,11 +68,47 @@ jobs:
           )
           xcrun simctl bootstatus "$phone" -b
           echo "PRIMARY_PHONE=$phone" >> "$GITHUB_ENV"
+          # One group runs every test not named below, including newly added tests.
+          history=(
+            testEditSavedWorkoutKeepsExistingValuesAndAddsCompletedSet
+            testLongNamesAndMultipleWorkoutsOnTheSameDay
+            testDeleteOneOfTwoMatchingWorkouts
+            testHistoryToNextRoutine
+            testLogMultipleMeasurements
+            testImportMenu
+            testDifferentLoadsAndMultiplePins
+            testGroupRoutinesAndExpandFolder
+            testPauseWarmUpsAndUndo
+          )
+          training=(
+            testAddedSetUpdatesRoutineAfterRelaunch
+            testReplaceExerciseAndUpdateRoutine
+            testSameRoutineComparisonKeepsAutofillSeparateAndCopiesOnTap
+            testExerciseUnitOverrideInOneWorkout
+            testRepRangeAndSupersetInRoutineEditor
+            testRoutineDetailsAndChart
+            testRoutineTransfers
+            testRoutineAndEffort
+            testEquipment
+          )
+          mode=only
+          case "$TEST_GROUP" in
+            history) cases=("${history[@]}") ;;
+            training) cases=("${training[@]}") ;;
+            library) cases=("${history[@]}" "${training[@]}"); mode=skip ;;
+            *) exit 1 ;;
+          esac
+          selection=()
+          for test in "${cases[@]}"; do
+            grep -q "func $test(" Tests/SetlineUITests/NavigationTests.swift
+            selection+=("-${mode}-testing:SetlineUITests/NavigationTests/$test")
+          done
           xcodebuild -project Setline.xcodeproj -scheme Setline -configuration Debug \
             -destination "platform=iOS Simulator,id=$phone" -parallel-testing-enabled NO \
-            -retry-tests-on-failure -test-iterations 2 \
+            "${selection[@]}" -retry-tests-on-failure -test-iterations 2 \
             -resultBundlePath "$RUNNER_TEMP/Setline.xcresult" test
       - name: Verify warm-ups and larger text on a smaller iPhone
+        if: matrix.group == 'history'
         run: |
           set -euo pipefail
           if [[ -s "$RUNNER_TEMP/devices.json.small" ]]; then
@@ -109,5 +151,5 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: Setline-simulator
+          name: Setline-simulator-${{ matrix.group }}
           path: ${{ runner.temp }}/screens
