@@ -82,11 +82,15 @@ struct WarmUpCalculator: View {
           ForEach(preview, id: \.step.percent) { load in
             let weight = display(unit.display(load.kg)) + " " + unit.rawValue
             LabeledContent("\(load.step.percent)%") {
-              Text("\(weight) × \(load.step.reps)").font(.body.monospacedDigit())
-                .foregroundStyle(palette.text)
+              Text("\(weight) × \(load.step.reps)" + (load.repsPerSide ? "/side" : "")).font(
+                .body.monospacedDigit()
+              )
+              .foregroundStyle(palette.text)
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(load.step.percent) percent, \(weight), \(load.step.reps) reps")
+            .accessibilityLabel(
+              "\(load.step.percent) percent, \(weight), \(load.step.reps) reps"
+                + (load.repsPerSide ? " per side" : ""))
           }
           NavigationLink("Formula & rounding") {
             WarmUpPreferences(unit: barbell ? gym.unit : unit)

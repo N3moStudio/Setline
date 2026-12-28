@@ -16,6 +16,11 @@ The repository includes compiled exercise artwork and the library JSON. The iPho
 
 ## Workout changes in 0.6.0
 
+- **Reps/side** means enter reps for one side. A 40 lb dumbbell row for 10 reps on each arm counts as one working set, 20 total reps and 800 lb of volume. Rep records and estimated 1RM use 10 reps. Warm-ups stay out of working totals. Tap the explanation above the set to see how it works.
+- For unequal reps at one weight, tap the set number, choose **Adjust Values → Total** and enter the combined count. For different weights, use separate Total rows. Change the default for a movement in **Edit Exercise → Reps per side**. Existing logged sets and saved targets keep their original meaning.
+- Setline files preserve per-side counts. Older workouts and Hevy imports keep the recorded reps. Setline can reuse the weight without copying a combined count into a per-side field. Once a movement has per-side records, only comparable sets contribute to most reps and estimated 1RM.
+- **Import & Export → Workout history → Save Strong CSV for Hevy** writes kilograms and combined reps. Hevy may count those reps as a longer single set. [Hevy officially supports direct Strong exports only](https://help.hevyapp.com/hc/en-us/articles/35687878672663-Importing-Strong-Data-into-Hevy), so acceptance of this conversion is uncertain. Use Setline files to preserve all set details.
+
 - **History → Edit Workout** changes the time, duration, exercises, sets, RPE and notes in a draft. Save commits that session. Cancel keeps the original. Use **Calendar → Log Workout** for days you missed.
 - Tap the duration to pause and resume. Timed sets freeze, and a separately started rest timer keeps counting down. Swipe a set toward the leading edge to delete it and tap Undo to restore it. Use **Exercise options → Reorder Exercises** to drag exercises.
 - **Add Warm-up Sets** previews 40% × 5, 60% × 5 and 80% × 3 of the working weight. Edit these in **Settings → Workouts → Warm-up Calculator**. The selected gym supplies the bar and available plate pairs. Change the dumbbell and other rounding steps separately. The calculator skips repeated weights and preserves completed sets.

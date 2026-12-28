@@ -328,7 +328,8 @@ private struct RoutineTargets: View {
       }
       ForEach(Array(block.sets.enumerated()), id: \.element.id) { index, set in
         // A metric change also clears incompatible targets when the routine starts.
-        let target = exercise.metric == block.exercise.metric ? set : Entry(warmup: set.warmup)
+        let target =
+          exercise.metric == block.exercise.metric ? set : exercise.newSet(warmup: set.warmup)
         let title = "Set \(index + 1)"
         let summary = target.summary(unit).nonBlank ?? "No target"
         if type.isAccessibilitySize {
@@ -359,7 +360,9 @@ private struct RoutineTargets: View {
             ?? (unit == .lb ? "LBS" : "KG"))
       }
       if metric.distance { cell(set.map { $0.meters > 0 ? display($0.meters) : "—" } ?? "METERS") }
-      if metric.repsRequired { cell(set.map(\.plannedReps) ?? "REPS") }
+      if metric.repsRequired {
+        cell(set.map { block.repLabel($0, planned: true) } ?? block.repColumn.uppercased())
+      }
       if metric.timeRequired {
         cell(set.map { $0.seconds > 0 ? clock($0.seconds) : "—" } ?? "TIME")
       }
@@ -565,10 +568,10 @@ struct RoutineEditor: View {
                 ? store.log.previous(for: e, before: .now)?.sets : nil
               let targets =
                 previous?.map {
-                  var target = $0.next()
+                  var target = $0.nextForLogging(e)
                   target.repRange = nil
                   return target
-                } ?? (0..<3).map { _ in Entry() }
+                } ?? (0..<3).map { _ in e.newSet() }
               draft.blocks.append(Block(exercise: e, sets: targets))
             }
           }
@@ -607,6 +610,12 @@ private struct RoutineBlock: View {
         Button("Replace Exercise", systemImage: "arrow.triangle.2.circlepath", action: replace)
           .labelStyle(.iconOnly).buttonStyle(.borderless).frame(minWidth: 44, minHeight: 44)
       }
+      if block.hasPerSideReps && !block.mixedRepCounts {
+        Text("Set reps for one side. Setline counts both.").font(.footnote).foregroundStyle(
+          palette.muted)
+      } else if exercise.usesPerSideReps && !block.hasPerSideReps {
+        Text("Targets use total reps.").font(.footnote).foregroundStyle(palette.muted)
+      }
       if let last = store.log.previous(for: block.exercise) {
         Text(
           "Previous · \(setCountLabel(last.sets.count)) · "
@@ -638,7 +647,7 @@ private struct RoutineBlock: View {
       Stepper(
         setCountLabel(block.sets.count),
         onIncrement: {
-          block.sets.append(block.sets.last?.next() ?? Entry())
+          block.sets.append(block.sets.last?.next() ?? exercise.newSet())
         }, onDecrement: block.sets.count > 1 ? { block.sets.removeLast() } : nil)
     }.padding(.vertical, 6)
       .sheet(isPresented: $warmUps) {

@@ -27,7 +27,7 @@ struct SessionEdit: Identifiable, Equatable {
   mutating func add(_ exercise: Exercise, settings: Settings, replacing id: UUID? = nil) {
     let weight = settings.weightUnit(for: exercise)
     var block = Block(
-      exercise: exercise,
+      exercise: exercise, sets: [exercise.newSet()],
       loggedWeightUnit: exercise.metric.weight && weight != session.loggedUnit ? weight : nil)
     if let id {
       guard let i = session.blocks.firstIndex(where: { $0.id == id }) else { return }

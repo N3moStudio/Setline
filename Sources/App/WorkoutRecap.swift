@@ -7,7 +7,9 @@ extension WorkoutRecord {
     case .heaviest, .max, .setVolume, .volume: return value + " " + unit.rawValue
     case .duration, .totalTime: return clock(Int(number))
     case .distance, .totalDistance: return value + " m"
-    case .totalReps, .reps: return value + (number == 1 ? " rep" : " reps")
+    case .totalReps, .reps:
+      let reps = value + (number == 1 ? " rep" : " reps")
+      return measure == .reps && repsPerSide ? reps + " per side" : reps
     }
   }
 }

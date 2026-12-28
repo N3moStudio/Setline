@@ -63,6 +63,8 @@ enum ExerciseMeasure: String, CaseIterable, Identifiable {
     }
   }
 
+  var dependsOnRepBasis: Bool { self == .max || self == .reps }
+
   func value(
     _ entries: [Entry], resistance: Exercise.Resistance = .external, bodyweight: Double? = nil
   ) -> Double {
@@ -72,7 +74,7 @@ enum ExerciseMeasure: String, CaseIterable, Identifiable {
     case .setVolume: entries.map { resistance.volume($0, bodyweight: bodyweight) }.max() ?? 0
     case .volume: entries.reduce(0) { $0 + resistance.volume($1, bodyweight: bodyweight) }
     case .reps: Double(entries.map(\.reps).max() ?? 0)
-    case .totalReps: entries.reduce(0) { $0 + Double($1.reps) }
+    case .totalReps: entries.reduce(0) { $0 + Double($1.totalReps) }
     case .duration: Double(entries.map(\.seconds).max() ?? 0)
     case .totalTime: entries.reduce(0) { $0 + Double($1.seconds) }
     case .distance: entries.map(\.meters).max() ?? 0
@@ -95,14 +97,18 @@ struct ExerciseProgress {
     let entries: [Entry]
     let resistance: Exercise.Resistance
     let bodyweight: Double?
+    var perSideRecords = false
 
     func value(_ measure: ExerciseMeasure) -> Double {
-      measure.value(entries, resistance: resistance, bodyweight: bodyweight)
+      let comparable =
+        perSideRecords && measure.dependsOnRepBasis ? entries.filter(\.countsPerSide) : entries
+      return measure.value(comparable, resistance: resistance, bodyweight: bodyweight)
     }
   }
 
   let resistance: Exercise.Resistance
   let sessions: [Session]
+  let hasPerSideReps: Bool
   let results: [Result]
   let measures: [ExerciseMeasure]
   let calendar: Calendar
@@ -118,6 +124,15 @@ struct ExerciseProgress {
     sessions = history.filter {
       $0.blocks.contains { $0.exercise.id == exercise.id && !$0.completedSets.isEmpty }
     }.sorted { $0.start > $1.start }
+    // Combined reps and a single side measure different efforts. Preserve all
+    // volume, but compare single-side strength only against other single sides.
+    let perSide = sessions.contains { session in
+      session.blocks.contains {
+        $0.exercise.id == exercise.id && $0.exercise.metric == exercise.metric
+          && $0.work.contains(where: \.countsPerSide)
+      }
+    }
+    hasPerSideReps = perSide
     // Keep historical sets visible after a change of tracking type, but don't
     // mix their numbers into a different metric's graph or records.
     results = sessions.reversed().compactMap { session in
@@ -127,7 +142,8 @@ struct ExerciseProgress {
       guard !work.isEmpty else { return nil }
       return Result(
         id: session.id, date: session.start, entries: work,
-        resistance: exercise.resistance, bodyweight: weights.weight(for: session))
+        resistance: exercise.resistance, bodyweight: weights.weight(for: session),
+        perSideRecords: perSide)
     }
   }
 
@@ -157,6 +173,11 @@ struct ExerciseProgress {
       var set: Entry?
       for result in list {
         for key in measures {
+          if hasPerSideReps && key.dependsOnRepBasis
+            && !result.entries.contains(where: \.countsPerSide)
+          {
+            continue
+          }
           let value = result.value(key)
           if key == .setVolume && value > (values[key] ?? 0) {
             set = result.entries.max {
@@ -167,7 +188,8 @@ struct ExerciseProgress {
           values[key] = max(values[key] ?? 0, value)
         }
         if measures.contains(.setVolume) {
-          for entry in result.entries where entry.kg > 0 {
+          for entry in result.entries where entry.kg > 0 && (!hasPerSideReps || entry.countsPerSide)
+          {
             bestByReps[entry.reps] = max(bestByReps[entry.reps] ?? 0, entry.kg)
           }
         }

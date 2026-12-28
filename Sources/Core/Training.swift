@@ -71,9 +71,34 @@ struct Entry: Identifiable, Codable, Equatable {
   var special: SetType?
   var zeroLoad: Bool?
   var repRange: RepRange?
+  // Snapshot how the athlete counted this set. A missing flag means the original
+  // recorded number, even if the movement now defaults to reps per side.
+  var repsPerSide: Bool?
+  var countsPerSide: Bool { repsPerSide == true }
+  var totalReps: Int { countsPerSide ? reps * 2 : reps }
+
+  func nextForLogging(_ exercise: Exercise, keepingEffort: Bool = false, sameBlock: Bool = false)
+    -> Self
+  {
+    var copy = next(keepingEffort: keepingEffort)
+    // A legacy/imported number might be a combined total or a single side.
+    // Never silently split it, or copy it into a field that will double it.
+    if countsPerSide != exercise.usesPerSideReps && (!sameBlock || repsPerSide == nil) {
+      copy.repsPerSide = exercise.usesPerSideReps
+      copy.reps = 0
+      copy.repRange = nil
+      copy.rpe = nil
+    }
+    return copy
+  }
   var plannedReps: String { repRange?.label ?? (reps > 0 ? String(reps) : "—") }
   func recalled(id: UUID, for plan: Entry? = nil) -> Self {
     var value = target(id: id)
+    if let plan, plan.countsPerSide != countsPerSide {
+      value.repsPerSide = plan.repsPerSide
+      value.reps = plan.reps
+      value.rpe = plan.rpe
+    }
     value.repRange = plan?.repRange
     if let plan { value.type = plan.type }
     return value
@@ -100,6 +125,7 @@ struct Entry: Identifiable, Codable, Equatable {
   func valid(for metric: Metric) -> Bool {
     started == nil && kg.isFinite && meters.isFinite && kg >= 0 && reps >= 0 && seconds >= 0
       && meters >= 0
+      && (!countsPerSide || metric.repsRequired)
       && (!metric.repsRequired || reps > 0)
       && (!metric.timeRequired || seconds > 0)
       && (!metric.distance || meters > 0)
@@ -146,6 +172,18 @@ struct Block: Identifiable, Codable, Equatable {
   var supersetID: UUID?
   // Set only on completed exercise blocks. Actual loads always stay in kg.
   var loggedWeightUnit: Unit?
+  var hasPerSideReps: Bool { sets.contains(where: \.countsPerSide) }
+  var mixedRepCounts: Bool { hasPerSideReps && sets.contains { !$0.countsPerSide } }
+  var repColumn: String {
+    if mixedRepCounts { return "Reps" }
+    if hasPerSideReps { return "Reps/side" }
+    return exercise.usesPerSideReps ? "Total reps" : "Reps"
+  }
+  func repLabel(_ entry: Entry, planned: Bool = false) -> String {
+    let count = planned ? entry.plannedReps : String(entry.reps)
+    guard mixedRepCounts else { return count }
+    return count + (entry.countsPerSide ? "/side" : " total")
+  }
   var completedSets: [Entry] { sets.filter { $0.done && $0.valid(for: exercise.metric) } }
   var hasLoggedData: Bool {
     note?.nonBlank != nil || sets.contains { $0.done || $0.started != nil }
@@ -391,13 +429,21 @@ struct Journal: Codable, Equatable {
     }
     return (weeks.filter { $0 == today }.count, streak)
   }
+  func hasPerSideReps(_ id: String) -> Bool {
+    history.contains { session in
+      session.blocks.contains { $0.exercise.id == id && $0.work.contains(where: \.countsPerSide) }
+    }
+  }
   func bests(_ id: String) -> [Int: Double] {
+    let perSide = hasPerSideReps(id)
     var best = [Int: Double]()
     for item in history.flatMap(\.blocks)
     where item.exercise.id == id && item.exercise.metric == .weightReps
       && item.exercise.tracksWeightRecords
     {
-      for s in item.work where s.kg > 0 { best[s.reps] = max(best[s.reps, default: 0], s.kg) }
+      for s in item.work where s.kg > 0 && (!perSide || s.countsPerSide) {
+        best[s.reps] = max(best[s.reps, default: 0], s.kg)
+      }
     }
     return best
   }
@@ -406,7 +452,9 @@ struct Journal: Codable, Equatable {
     let entries = sessions.flatMap(\.blocks).filter {
       $0.exercise.id == id && $0.exercise.metric == .weightReps && $0.exercise.tracksWeightRecords
     }
-    let estimates = entries.filter { $0.exercise.estimatesMax }.flatMap(\.work).map(\.estimatedMax)
+    let lifts = entries.filter { $0.exercise.estimatesMax }.flatMap(\.work)
+    let perSide = lifts.contains(where: \.countsPerSide)
+    let estimates = lifts.filter { !perSide || $0.countsPerSide }.map(\.estimatedMax)
     return (estimates.max() ?? 0, entries.flatMap(\.work).map(\.kg).max() ?? 0, sessions.count)
   }
   var csv: String { SetlineCSV.workouts(history, includeNotes: true) }

@@ -71,6 +71,7 @@ jobs:
           echo "PRIMARY_PHONE=$phone" >> "$GITHUB_ENV"
           # One group runs every test not named below, including newly added tests.
           history=(
+            testDumbbellRowShowsBothSidesAndCountsVolumeOnce
             testEditSavedWorkoutKeepsExistingValuesAndAddsCompletedSet
             testLongNamesAndMultipleWorkoutsOnTheSameDay
             testDeleteOneOfTwoMatchingWorkouts

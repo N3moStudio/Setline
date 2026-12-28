@@ -198,7 +198,10 @@ private struct HistoryBlockEditor: View {
       }
       HStack {
         Button("Add Set", systemImage: "plus") {
-          block.sets.append(block.sets.last?.next() ?? Entry())
+          let next =
+            block.sets.last?.nextForLogging(block.exercise, sameBlock: true)
+            ?? block.exercise.newSet()
+          block.sets.append(next)
         }.accessibilityIdentifier("history-add-set")
         Spacer()
         Button("Note", systemImage: "doc.badge.plus") {
@@ -226,6 +229,14 @@ private struct HistorySetEditor: View {
   let unit: Unit
   let remove: () -> Void
   @State private var rating = false
+  private var canChooseCounting: Bool {
+    exercise.metric.repsRequired && (exercise.usesPerSideReps || entry.repsPerSide != nil)
+  }
+
+  private var repsTitle: String {
+    guard canChooseCounting else { return "Reps" }
+    return entry.countsPerSide ? "Reps per side" : "Total reps"
+  }
 
   var body: some View {
     let metric = exercise.metric
@@ -238,6 +249,21 @@ private struct HistorySetEditor: View {
         Picker("Set type", selection: $entry.type) {
           ForEach(SetType.allCases, id: \.self) { Text($0.title).tag($0) }
         }
+        if canChooseCounting {
+          Picker(
+            "Count reps",
+            selection: Binding(
+              get: { entry.countsPerSide }, set: { entry.repsPerSide = $0 })
+          ) {
+            if entry.reps > 0 {
+              Text("\(entry.reps) per side · \(entry.reps * 2) total").tag(true)
+              Text("\(entry.reps) total").tag(false)
+            } else {
+              Text("Per side").tag(true)
+              Text("Total").tag(false)
+            }
+          }
+        }
         Button("Remove Set", systemImage: "trash", role: .destructive, action: remove)
       } label: {
         VStack(spacing: 4) {
@@ -246,6 +272,7 @@ private struct HistorySetEditor: View {
             .frame(minWidth: 44, minHeight: 44)
         }
       }.accessibilityLabel("Set \(number), " + entry.type.title)
+        .accessibilityHint(canChooseCounting ? "Change the set type or how reps are counted." : "")
       if metric.weight {
         let label = exercise.resistance == .assisted ? "Assist " + unit.rawValue : unit.rawValue
         DecimalField(
@@ -257,7 +284,9 @@ private struct HistorySetEditor: View {
       if metric.distance {
         DecimalField(title: "Meters", value: $entry.meters, explicitZero: .constant(nil))
       }
-      if metric.repsRequired { CountField(title: "Reps", count: $entry.reps) }
+      if metric.repsRequired {
+        CountField(title: repsTitle, count: $entry.reps)
+      }
       if metric.timeRequired { CountField(title: "Seconds", count: $entry.seconds) }
       Button {
         rating = true
@@ -327,7 +356,8 @@ private struct HistoryInput: View {
 
   var body: some View {
     VStack(spacing: 4) {
-      Text(title).font(.caption).foregroundStyle(palette.muted).accessibilityHidden(true)
+      Text(title).font(.caption).foregroundStyle(palette.muted).multilineTextAlignment(.center)
+        .accessibilityHidden(true)
       TextField("0", text: $text)
         .textFieldStyle(.plain).keyboardType(decimal ? .decimalPad : .numberPad)
         .multilineTextAlignment(.center).monospacedDigit()

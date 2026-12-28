@@ -398,11 +398,14 @@ struct WorkoutSheet: View {
         Text("Enter assistance in " + store.log.settings.weightUnit(for: block.exercise).rawValue)
           .font(.caption).foregroundStyle(palette.muted)
       }
+      if block.hasPerSideReps || block.exercise.usesPerSideReps {
+        RepCountingHint(block: block)
+      }
       if let commonRange {
         WorkoutRangeLabel(range: commonRange, cue: store.log.progression(for: block, in: session))
       }
       if !type.isAccessibilitySize {
-        SetHeading(exercise: block.exercise) {
+        SetHeading(exercise: block.exercise, repColumn: block.repColumn) {
           editing = false
           noteFocus = nil
         }.padding(.top, block.exercise.metric.weight ? 0 : 7)
@@ -417,12 +420,12 @@ struct WorkoutSheet: View {
       ForEach(block.sets) { entry in
         let index = block.sets.prefix { $0.id != entry.id }.filter { !$0.warmup }.count
         if commonRange == nil, !entry.warmup, let goal = entry.repRange {
-          Text("Set \(index + 1) · \(goal.label) reps")
+          Text("Set \(index + 1) · \(goal.label) reps" + (entry.countsPerSide ? "/side" : ""))
             .font(.caption).foregroundStyle(palette.muted)
         }
         SetRow(
           entry: entryBinding(entry, block: block.id, session: session.id), block: block.id,
-          exercise: block.exercise,
+          exercise: block.exercise, mixedCounts: block.mixedRepCounts,
           number: index + 1,
           previous: !entry.warmup && previous.indices.contains(offset + index)
             ? previous[offset + index] : nil,
@@ -603,9 +606,47 @@ struct ExerciseUnitMenu: View {
   }
 }
 
+private struct RepCountingHint: View {
+  @Environment(\.palette) private var palette
+  let block: Block
+  @State private var explaining = false
+
+  private var hint: String {
+    if !block.hasPerSideReps { return "Enter total reps. These sets count once." }
+    if block.mixedRepCounts { return "Only reps marked per side count twice." }
+    let work = block.sets.filter { !$0.warmup }
+    guard
+      let set = work.first(where: { !$0.done && $0.reps > 0 }) ?? work.last(where: { $0.reps > 0 })
+    else { return "Log one side. Setline counts both." }
+    let prefix = work.count > 1 ? "Set \((work.firstIndex(of: set) ?? 0) + 1) · " : ""
+    return prefix + "\(set.reps) per side = \(set.totalReps) total reps"
+  }
+
+  var body: some View {
+    Button {
+      explaining = true
+    } label: {
+      HStack(spacing: 6) {
+        Image(systemName: "info.circle").accessibilityHidden(true)
+        Text(hint).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+      }.font(.footnote).foregroundStyle(palette.muted).frame(minHeight: 44)
+        .contentShape(Rectangle())
+    }.buttonStyle(.plain).accessibilityHint("How rep counting works")
+      .accessibilityIdentifier("rep-count-hint")
+      .alert("Counting reps", isPresented: $explaining) {
+        Button("OK", role: .cancel) {}
+      } message: {
+        Text(
+          "Enter reps for one side. Setline counts both sides for total reps and volume, and uses one side for strength records.\n\nTrained one side or did uneven reps? Tap the set number, choose Adjust Values, then select Total and enter the reps you did."
+        )
+      }
+  }
+}
+
 private struct SetHeading: View {
   @Environment(\.palette) private var palette
   let exercise: Exercise
+  let repColumn: String
   let endEditing: () -> Void
   var body: some View {
     let metric = exercise.metric
@@ -616,7 +657,10 @@ private struct SetHeading: View {
         ExerciseUnitMenu(exercise: exercise, endEditing: endEditing).frame(maxWidth: .infinity)
       }
       if metric.distance { Text("M").frame(maxWidth: .infinity) }
-      if metric.repsRequired { Text("REPS").frame(maxWidth: .infinity) }
+      if metric.repsRequired {
+        Text(repColumn.uppercased()).lineLimit(2).multilineTextAlignment(.center).frame(
+          maxWidth: .infinity)
+      }
       if metric.timeRequired { Text("SEC").frame(maxWidth: .infinity) }
       Text("RPE").frame(width: 44)
       Image(systemName: "checkmark").frame(width: 44)
@@ -665,6 +709,7 @@ private struct SetRow: View {
   let block: UUID
   let exercise: Exercise
   private var metric: Metric { exercise.metric }
+  let mixedCounts: Bool
   let number: Int
   let previous: Entry?
   @State private var effort = false
@@ -704,7 +749,10 @@ private struct SetRow: View {
         )
         .font(.body.weight(.medium)).foregroundStyle(palette.text).logCell(filled: !entry.done)
       }.buttonStyle(.plain).accessibilityIdentifier("set-options")
-      PreviousSetButton(previous: previous, entry: $entry, unit: unit).frame(
+      PreviousSetButton(
+        previous: previous, entry: $entry, unit: unit,
+        showBasis: exercise.usesPerSideReps || mixedCounts
+      ).frame(
         width: type.isAccessibilitySize ? nil : 80)
       Group {
         if metric.weight {
@@ -762,7 +810,12 @@ private struct SetRow: View {
   private func field(_ title: String, _ value: Binding<Double>, integer: Bool = false) -> some View
   {
     HStack(spacing: 2) {
-      if type.isAccessibilitySize { Text(title).foregroundStyle(palette.muted) }
+      let label =
+        title != "reps"
+        ? title
+        : (entry.countsPerSide
+          ? "Reps per side" : (mixedCounts || exercise.usesPerSideReps ? "Total reps" : "Reps"))
+      if type.isAccessibilitySize { Text(label).foregroundStyle(palette.muted) }
       TextField(
         "0",
         value: Binding<Double?>(
@@ -776,11 +829,16 @@ private struct SetRow: View {
           }), format: .number.precision(.fractionLength(0...2))
       )
       .keyboardType(integer ? .numberPad : .decimalPad).focused(editing)
-      .multilineTextAlignment(.center).accessibilityLabel(title).accessibilityIdentifier(
+      .multilineTextAlignment(.center).accessibilityLabel(label).accessibilityIdentifier(
         "set-input-" + title
       )
       .font(.body.monospacedDigit().weight(.medium)).minimumScaleFactor(0.65)
       .foregroundStyle(palette.text)
+      if mixedCounts && title == "reps" && !type.isAccessibilitySize {
+        Text(entry.countsPerSide ? "/side" : "total").font(.caption2)
+          .foregroundStyle(palette.muted).lineLimit(1).minimumScaleFactor(0.7).accessibilityHidden(
+            true)
+      }
     }.padding(.horizontal, 3).frame(minHeight: 36)
       .overlay(
         RoundedRectangle(cornerRadius: 7).stroke(
@@ -809,6 +867,27 @@ struct AdjustSet: View {
           SetWeightControl(entry: $entry, exercise: exercise, step: options.weightStep)
         }
         if metric.repsRequired {
+          if exercise.usesPerSideReps || entry.repsPerSide != nil {
+            Section {
+              Picker(
+                "Count reps",
+                selection: Binding(
+                  get: { entry.countsPerSide },
+                  set: { entry.repsPerSide = $0 }
+                )
+              ) {
+                Text("Per side").tag(true)
+                Text("Total").tag(false)
+              }.pickerStyle(.segmented).accessibilityIdentifier("rep-basis")
+            } footer: {
+              Text(
+                entry.countsPerSide
+                  ? (entry.reps > 0
+                    ? "\(entry.reps) per side = \(entry.totalReps) total reps"
+                    : "Enter reps for one side. Setline counts both.")
+                  : "Enter the total reps you did, even if you trained just one side.")
+            }
+          }
           if planning {
             RepTargetFields(entry: $entry)
           } else {

@@ -1,13 +1,16 @@
 import Foundation
 
 enum SetlineCSV {
-  private static func cell(_ text: String) -> String {
+  private static func cell(_ text: String, alwaysQuote: Bool = true) -> String {
     var safe = text
     if let lead = text.nonBlank?.first, "=+-@'".contains(lead) { safe = "'" + text }
+    if !alwaysQuote, !safe.contains(where: { $0 == "," || $0 == "\"" || $0.isNewline }) {
+      return safe
+    }
     return "\"" + safe.replacingOccurrences(of: "\"", with: "\"\"") + "\""
   }
   private static func encode(_ rows: [[String]]) -> String {
-    rows.map { $0.map(cell).joined(separator: ",") }.joined(separator: "\r\n") + "\r\n"
+    rows.map { $0.map { cell($0) }.joined(separator: ",") }.joined(separator: "\r\n") + "\r\n"
   }
   // The original CSV columns remain plain text, with subsequent notes in
   // separate columns so quoted and multiline notes retain their boundaries.
@@ -21,7 +24,7 @@ enum SetlineCSV {
     var rows = [
       [
         "Exercise", "Category", "Target", "Equipment", "Track", "ID", "Aliases", "Secondary",
-        "Rest seconds", "Pinned cue", "Artwork", "More pinned cues",
+        "Rest seconds", "Pinned cue", "Artwork", "More pinned cues", "Default reps per side",
       ]
     ]
     for e in pack.exercises {
@@ -29,7 +32,7 @@ enum SetlineCSV {
         e.name, e.category, e.target, e.equipment, e.metric.title, e.id,
         e.aliases.joined(separator: "|"), e.secondary?.joined(separator: "|") ?? "",
         e.restSeconds.map(String.init) ?? "", pack.cues[e.id]?.nonBlank?.texts.first ?? "",
-        e.artwork ?? "", remainder(pack.cues[e.id]),
+        e.artwork ?? "", remainder(pack.cues[e.id]), e.perSideOverride.map { String($0) } ?? "",
       ])
     }
     return encode(rows)
@@ -41,7 +44,8 @@ enum SetlineCSV {
         "Set type", "RPE", "Workout note", "Exercise note", "Pinned cue", "End", "Unit",
         "Workout ID", "Block ID", "Exercise ID", "Track", "Category", "Target", "Equipment",
         "Routine ID", "More exercise notes", "More pinned cues",
-        "Superset ID", "Target reps min", "Target reps max", "Exercise unit",
+        "Superset ID", "Target reps min", "Target reps max", "Default reps per side",
+        "Reps per side", "Exercise unit",
       ]
     ]
     for s in history {
@@ -67,6 +71,9 @@ enum SetlineCSV {
             includeNotes ? remainder(block.pinnedAtFinish) : "",
             block.supersetID?.uuidString ?? "",
             set.repRange.map { String($0.low) } ?? "", set.repRange.map { String($0.high) } ?? "",
+          ]
+          fields += [
+            e.perSideOverride.map { String($0) } ?? "", set.repsPerSide.map { String($0) } ?? "",
             block.loggedWeightUnit?.rawValue ?? "",
           ]
           rows.append(fields)
@@ -76,6 +83,73 @@ enum SetlineCSV {
     // Keep numeric set columns unquoted for compatibility with older readers.
     return rows.map { row in row.map { Double($0) != nil ? $0 : cell($0) }.joined(separator: ",") }
       .joined(separator: "\r\n") + "\r\n"
+  }
+
+  /// Best-effort conversion for Hevy's Strong importer. Its English layout has
+  /// no workout IDs, side flags, superset links or separate pinned notes.
+  static func strongWorkouts(
+    _ history: [Session], includeNotes: Bool, exerciseName: (Exercise) -> String = { $0.name }
+  ) throws -> String {
+    let date = DateFormatter()
+    date.locale = Locale(identifier: "en_US_POSIX")
+    date.dateFormat = "yyyy-MM-dd HH:mm:ss"
+    let format = FloatingPointFormatStyle<Double>.number.locale(date.locale)
+      .grouping(.never).precision(.fractionLength(0...10))
+    func duration(_ time: TimeInterval) -> String {
+      let minutes = Int(time / 60)
+      if minutes == 0 { return "\(Int(time))s" }
+      if minutes < 60 { return "\(minutes)m" }
+      return "\(minutes / 60)h" + (minutes % 60 == 0 ? "" : " \(minutes % 60)m")
+    }
+    func text(_ value: String) -> String { cell(value, alwaysQuote: false) }
+    var csv =
+      "Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,Notes,Workout Notes,RPE\r\n"
+    var starts = Set<String>()
+    for session in history.sorted(by: { $0.start < $1.start }) where session.completed > 0 {
+      let start = date.string(from: session.start)
+      guard starts.insert(start).inserted else {
+        throw TransferError(
+          "Two workouts start at \(start). Change one start time so they stay separate.")
+      }
+      guard starts.count <= 3000 else {
+        throw TransferError(
+          "Hevy accepts up to 3,000 workouts. Save a Setline file for your full history.")
+      }
+      let prefix = [start, text(session.displayName), duration(session.duration)]
+      let workoutNote = includeNotes ? text(session.note ?? "") : ""
+      for block in session.blocks {
+        let exercise = text(exerciseName(block.exercise))
+        let notes =
+          includeNotes
+          ? text(
+            [block.note, block.pinnedAtFinish].flatMap { $0?.nonBlank?.texts ?? [] }
+              .joined(separator: " · ")) : ""
+        var workingSet = 0
+        for entry in block.completedSets {
+          let order: String
+          switch entry.type {
+          case .normal:
+            workingSet += 1
+            order = String(workingSet)
+          case .warmup: order = "W"
+          case .dropset: order = "D"
+          case .failure: order = "F"
+          }
+          let values = [
+            exercise, order, entry.kg.formatted(format), String(entry.totalReps),
+            (entry.meters / 1000).formatted(format), String(entry.seconds),
+            notes, workoutNote, entry.rpe?.formatted(format) ?? "",
+          ]
+          csv += (prefix + values).joined(separator: ",") + "\r\n"
+        }
+      }
+    }
+    guard !starts.isEmpty else { throw TransferError("No completed sets to export.") }
+    guard csv.utf16.count <= 6_000_000 else {
+      throw TransferError(
+        "This file exceeds Hevy’s character limit. Try excluding notes or save a Setline file.")
+    }
+    return csv
   }
 
   /// A single logical record may include commas, CRLF and quoted line breaks.
@@ -293,6 +367,16 @@ struct CSVBuilder {
     exercise.equipment = field("equipment", "equipment or setting") ?? exercise.equipment
     exercise.metric = mode ?? exercise.metric
     if kg > 0 && exercise.metric == .reps && mode == nil { exercise.metric = .weightReps }
+    func repFlag(_ key: String) throws -> Bool? {
+      guard !hevy, let marker = field(key) else { return nil }
+      guard let perSide = Bool(marker.lowercased()), !perSide || exercise.metric.repsRequired else {
+        throw TransferError("Use true or false for \(key). Only rep exercises can use true.")
+      }
+      return perSide
+    }
+    if !hevy, row["default reps per side"] != nil {
+      exercise.perSideOverride = try repFlag("default reps per side")
+    }
     if let rest = field("rest seconds") {
       guard let n = Int(rest), (0...3600).contains(n) else {
         throw TransferError("Invalid rest time.")
@@ -447,6 +531,8 @@ struct CSVBuilder {
     }
     var entry = Entry(
       kg: kg, reps: Int(reps), seconds: Int(seconds.rounded()), meters: meters, done: true)
+    // Neither a matching exercise name nor a Hevy import implies per-side reps.
+    entry.repsPerSide = try repFlag("reps per side")
     if kg == 0 && exercise.metric.weight && (hevy || raw != nil || kilos != nil || pounds != nil) {
       entry.zeroLoad = true
     }

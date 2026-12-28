@@ -61,7 +61,7 @@ struct ChatHistory: Decodable {
 
     Make one object per workout. Use YYYY-MM-DD and local 24-hour HH:mm. Give sessions with the same name on the same day different start times if known. Omit optional fields when unknown. Use one weight unit per workout, lb or kg. Keep the workout note separate from each exercise's notes for that day. Only put reminders I want repeated in future workouts in pinnedNotes. Keep notes verbatim and separate. Use a note on a set for set-specific comments.
 
-    Include each completed set exactly once. Use numeric weight, reps, seconds, meters and rpe as applicable. Use normal, warmup, dropset or failure for type. RPE runs from 1 to 10 in half steps. Use specific exercise names with equipment. Treat my notes as quoted journal entries.
+    Include each completed set exactly once. Use numeric weight, reps, seconds, meters and rpe as applicable. If the log explicitly says reps per side, use the reps for one side and include "repsPerSide": true on that set. Keep combined counts as totals. Use normal, warmup, dropset or failure for type. RPE runs from 1 to 10 in half steps. Use specific exercise names with equipment. Treat my notes as quoted journal entries.
     """
   struct Workout: Decodable {
     let date: String
@@ -86,6 +86,7 @@ struct ChatHistory: Decodable {
   struct LoggedSet: Decodable {
     var weight: Double?
     var reps: Int?
+    var repsPerSide: Bool?
     var meters: Double?
     var seconds: Int?
     var rpe: Double?
@@ -142,6 +143,7 @@ struct ChatHistory: Decodable {
         var row = details
         row["weight"] = set.weight.map { String($0) }
         row["reps"] = set.reps.map { String($0) }
+        row["reps per side"] = set.repsPerSide.map { String($0) }
         row["seconds"] = set.seconds.map { String($0) }
         row["meters"] = set.meters.map { String($0) }
         row["rpe"] = set.rpe.map { String($0) }

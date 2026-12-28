@@ -65,7 +65,10 @@ struct WarmUpPlan: Codable, Equatable {
   struct Load: Equatable {
     let step: Step
     let kg: Double
-    var entry: Entry { Entry(kg: kg, reps: step.reps, warmup: true) }
+    var repsPerSide: Bool = false
+    var entry: Entry {
+      Entry(kg: kg, reps: step.reps, warmup: true, repsPerSide: repsPerSide ? true : nil)
+    }
   }
 
   func preview(for block: Block, target: Double, settings: Settings) -> [Load] {
@@ -94,7 +97,7 @@ struct WarmUpPlan: Codable, Equatable {
         kg = unit.kilos(max(1, count) * step)
       }
       guard kg > previous + 1e-6, kg < targetKg - 1e-6 else { continue }
-      result.append(Load(step: item, kg: kg))
+      result.append(Load(step: item, kg: kg, repsPerSide: block.exercise.usesPerSideReps))
       previous = kg
     }
     return result

@@ -454,6 +454,15 @@ struct EditExercise: View {
           Picker("Exercise Type", selection: $item.metric) {
             ForEach(Metric.allCases) { Text($0.title).tag($0) }
           }
+          if item.metric.repsRequired {
+            Toggle(
+              "Reps per side",
+              isOn: Binding(
+                get: { item.usesPerSideReps },
+                set: { item.perSideOverride = $0 == item.defaultsToPerSide ? nil : $0 }
+              )
+            ).accessibilityHint("New sets count both sides for total reps and volume.")
+          }
         }.listRowBackground(palette.surface)
         Section {
           photoChooser

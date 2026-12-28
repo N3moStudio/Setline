@@ -1378,3 +1378,49 @@ extension NavigationTests {
     XCTAssertFalse(app.staticTexts["Folder"].exists)
   }
 }
+
+extension NavigationTests {
+  @MainActor
+  func testDumbbellRowShowsBothSidesAndCountsVolumeOnce() {
+    let app = launch(
+      collection: """
+        {"version":1,"exercises":[
+          {"id":"bench-supported-single-arm-dumbbell-row","name":"Dumbbell Row","target":"Lats","equipment":"Dumbbells","category":"Pull","metric":"weightReps"}
+        ]}
+        """)
+    let start = app.buttons["start-workout"].firstMatch
+    XCTAssertTrue(start.waitForExistence(timeout: 25))
+    start.tap()
+    let add = app.buttons["add-exercise"].firstMatch
+    XCTAssertTrue(add.waitForExistence(timeout: 12))
+    add.tap()
+    let row = app.buttons["pick-bench-supported-single-arm-dumbbell-row"].firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout: 12))
+    row.tap()
+    let selected = app.buttons["add-selected"].firstMatch
+    XCTAssertTrue(selected.waitForExistence(timeout: 12))
+    selected.tap()
+    let hint = app.buttons["rep-count-hint"].firstMatch
+    XCTAssertTrue(hint.waitForExistence(timeout: 12))
+    XCTAssertTrue(hint.label.contains("counts both"))
+    let weight = app.textFields["set-input-lb"].firstMatch
+    let reps = app.textFields["set-input-reps"].firstMatch
+    XCTAssertTrue(weight.waitForExistence(timeout: 12))
+    weight.tap()
+    weight.typeText("40")
+    reps.tap()
+    reps.typeText("10")
+    let done = app.toolbars.buttons["Done"].firstMatch
+    if done.exists && done.isHittable { done.tap() }
+    let complete = app.buttons["Complete set"].firstMatch
+    XCTAssertTrue(complete.waitForExistence(timeout: 10))
+    complete.tap()
+    XCTAssertTrue(app.buttons["Undo set"].firstMatch.waitForExistence(timeout: 10))
+    XCTAssertTrue(hint.label.contains("10 per side = 20 total reps"))
+    XCTAssertTrue(app.staticTexts["800 lb"].firstMatch.waitForExistence(timeout: 10))
+    snapshot("110-RepsPerSide")
+    hint.tap()
+    XCTAssertTrue(app.alerts["Counting reps"].firstMatch.waitForExistence(timeout: 10))
+    snapshot("111-CountingHelp")
+  }
+}

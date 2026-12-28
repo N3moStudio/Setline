@@ -64,6 +64,14 @@ extension Journal {
     let unit = seriesUnit(grouping: grouping, target: target)
     var totals = [Date: Double]()
     let weights = BodyweightHistory(measure == .load ? measurements : [])
+    var perSideRecords = Set<String>()
+    if measure == nil {
+      for session in history {
+        for block in session.blocks where block.work.contains(where: \.countsPerSide) {
+          perSideRecords.insert(block.exercise.id)
+        }
+      }
+    }
     for s in history {
       let bodyweight = weights.weight(for: s)
       let periodStart = period.start(s.start, calendar: calendar)
@@ -78,10 +86,12 @@ extension Journal {
             let volume = e.resistance.volume(entry, bodyweight: bodyweight)
             if volume > 0 { totals[periodStart, default: 0] += unit.display(volume) }
           case .reps:
-            if e.metric.repsRequired { totals[periodStart, default: 0] += Double(entry.reps) }
+            if e.metric.repsRequired { totals[periodStart, default: 0] += Double(entry.totalReps) }
           case .sets: totals[periodStart, default: 0] += 1
           case nil:
-            if e.estimatesMax && entry.kg > 0 {
+            if e.estimatesMax && entry.kg > 0
+              && (entry.countsPerSide || !perSideRecords.contains(e.id))
+            {
               totals[periodStart] = max(
                 totals[periodStart, default: 0], unit.display(entry.estimatedMax))
             }
@@ -163,6 +173,7 @@ struct ExerciseRank: Identifiable {
   var count = 0
   var heaviest = 0.0
   var mostReps = 0
+  var repsPerSide = false
 }
 
 extension Journal {
@@ -181,7 +192,15 @@ extension Journal {
           if rank.exercise.tracksWeightRecords {
             rank.heaviest = max(rank.heaviest, entries.map(\.kg).max() ?? 0)
           } else if rank.exercise.metric.repsRequired {
-            rank.mostReps = max(rank.mostReps, entries.map(\.reps).max() ?? 0)
+            for entry in entries {
+              if entry.countsPerSide && !rank.repsPerSide {
+                rank.repsPerSide = true
+                rank.mostReps = 0
+              }
+              if entry.countsPerSide == rank.repsPerSide {
+                rank.mostReps = max(rank.mostReps, entry.reps)
+              }
+            }
           }
         }
         ranks[id] = rank

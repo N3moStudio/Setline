@@ -25,6 +25,10 @@ private enum ExportScope: String, CaseIterable {
   var supportsCSV: Bool { self != .routines && self != .all }
 }
 
+private enum ExportFormat {
+  case setline, csv, strong
+}
+
 struct TransferView: View {
   @Environment(\.palette) private var palette
   @Environment(Store.self) var store
@@ -47,7 +51,7 @@ struct TransferView: View {
   @State private var notice = ""
   @State private var exporting = false
   @State private var file = ExportDocument(Data())
-  @State private var type = UTType.json
+  @State private var format = ExportFormat.setline
   @State private var report = false
   private var single: Bool { singleRoutine != nil || singleExercise != nil }
   private var exportScope: ExportScope { routinesOnly ? .routines : scope }
@@ -107,19 +111,27 @@ struct TransferView: View {
           Button(
             routinesOnly ? "Export All Routines" : "Save Setline File",
             systemImage: "doc.badge.arrow.up"
-          ) { save(csv: false) }
+          ) { save(.setline) }
           .disabled(disabled).accessibilityIdentifier("save-setline")
           if singleExercise != nil || (!single && exportScope.supportsCSV) {
-            Button("Save CSV", systemImage: "tablecells") { save(csv: true) }.disabled(disabled)
+            Button("Save CSV", systemImage: "tablecells") { save(.csv) }.disabled(disabled)
+          }
+          if !single && exportScope == .history {
+            Button("Save Strong CSV for Hevy", systemImage: "arrow.up.doc") { save(.strong) }
+              .disabled(disabled).accessibilityIdentifier("save-strong-csv")
           }
         } header: {
           SettingsHeading("Export")
         } footer: {
-          Text(
-            routinesOnly
-              ? "For one routine, touch and hold its card and tap Export."
-              : "Excludes photos and measurements."
-          )
+          if routinesOnly {
+            Text("For one routine, touch and hold its card and tap Export.")
+          } else if !single && exportScope == .history {
+            Text(
+              "Strong CSV uses kg and combined reps. 10 per side becomes 20. Hevy only officially supports direct Strong exports, so this file may not import."
+            )
+          } else {
+            Text("Excludes photos and measurements.")
+          }
         }.listRowBackground(palette.surface)
         if !single && !routinesOnly {
           Section {
@@ -165,9 +177,12 @@ struct TransferView: View {
         do { try read(result.get()) } catch { notice = error.localizedDescription }
       }
       .fileExporter(
-        isPresented: $exporting, document: file, contentType: type,
-        defaultFilename: "Setline "
-          + (singleRoutine?.name ?? singleExercise?.name ?? exportScope.rawValue)
+        isPresented: $exporting, document: file,
+        contentType: format == .setline ? .json : .commaSeparatedText,
+        defaultFilename: format == .strong
+          ? "Setline Strong CSV - Combined reps"
+          : "Setline "
+            + (singleRoutine?.name ?? singleExercise?.name ?? exportScope.rawValue)
       ) { result in
         if case let .failure(error) = result { notice = error.localizedDescription }
       }
@@ -242,6 +257,10 @@ struct TransferView: View {
       routinesOnly ? pack.routineSubset(into: store.log, excluding: excludedRoutines) : pack
     if history {
       WorkoutChoices(workouts: pack.workouts, selection: $selection, inspecting: $inspecting)
+      if pack.exercises.contains(where: \.usesPerSideReps) {
+        Text("Only sets marked per side count twice. Reps from Hevy stay as logged.")
+          .font(.footnote).foregroundStyle(palette.muted).listRowBackground(Color.clear)
+      }
     }
     if !subset.cues.isEmpty
       || pack.workouts.contains(where: {
@@ -388,7 +407,7 @@ struct TransferView: View {
       notice = "Imported " + added.formatted(.list(type: .and)) + "."
     } catch { notice = error.localizedDescription }
   }
-  private func save(csv: Bool) {
+  private func save(_ format: ExportFormat) {
     let journal = store.log
     let scope = exportScope
     var exercises = [Exercise]()
@@ -404,20 +423,26 @@ struct TransferView: View {
       if scope == .all || scope == .routines { routines = journal.routines }
       if scope == .all || scope == .history { workouts = journal.history }
     }
-    let output = SetlinePack.export(
-      journal, exercises: exercises, routines: routines, workouts: workouts,
-      includeNotes: includeNotes)
     do {
-      if csv {
-        let text =
-          workouts.isEmpty
-          ? SetlineCSV.library(output) : SetlineCSV.workouts(workouts, includeNotes: includeNotes)
+      switch format {
+      case .strong:
+        let text = try SetlineCSV.strongWorkouts(workouts, includeNotes: includeNotes) {
+          store.libraryName($0)
+        }
         file = ExportDocument(Data(text.utf8))
-        type = .commaSeparatedText
-      } else {
-        file = ExportDocument(try output.encoded())
-        type = .json
+      case .csv where !workouts.isEmpty:
+        file = ExportDocument(Data(SetlineCSV.workouts(workouts, includeNotes: includeNotes).utf8))
+      case .csv, .setline:
+        let output = SetlinePack.export(
+          journal, exercises: exercises, routines: routines, workouts: workouts,
+          includeNotes: includeNotes)
+        if format == .csv {
+          file = ExportDocument(Data(SetlineCSV.library(output).utf8))
+        } else {
+          file = ExportDocument(try output.encoded())
+        }
       }
+      self.format = format
       exporting = true
     } catch { notice = error.localizedDescription }
   }

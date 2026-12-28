@@ -167,18 +167,16 @@ struct Statistics: View {
           if kind == .records {
             let best = store.log.bests(target)
             let unit = store.log.seriesUnit(grouping: group, target: target)
+            let perSide = store.log.hasPerSideReps(target)
             VStack(alignment: .leading, spacing: 12) {
               Text("PR List").font(.headline)
               ForEach(1...20, id: \.self) { n in
-                HStack {
-                  Text("\(n)").frame(width: 30, alignment: .leading)
-                  Text(
-                    best[n].map { display(unit.display($0)) + " " + unit.rawValue }
-                      ?? "No PR yet"
-                  ).foregroundStyle(palette.muted)
-                  Spacer()
-                  Text(n == 1 ? "rep" : "reps").font(.caption)
-                }
+                let count = n == 1 ? "1 rep" : "\(n) reps"
+                LabeledContent(
+                  count + (perSide ? " per side" : ""),
+                  value: best[n].map { display(unit.display($0)) + " " + unit.rawValue }
+                    ?? "No PR yet"
+                ).monospacedDigit()
               }
             }.card()
           }
@@ -261,9 +259,10 @@ struct Statistics: View {
           if best.isEmpty {
             empty
           } else {
+            let axis = store.log.hasPerSideReps(target) ? "Reps per side" : "Reps"
             Chart(best.keys.sorted(), id: \.self) { n in
               BarMark(
-                x: .value("Reps", n),
+                x: .value(axis, n),
                 y: .value(unit.rawValue, unit.display(best[n] ?? 0))
               ).foregroundStyle(palette.accent)
             }.frame(height: 136)

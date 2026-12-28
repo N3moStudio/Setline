@@ -14,7 +14,7 @@ extension Exercise {
       case .weighted: kg = body + entry.kg
       case .assisted: kg = max(0, body - entry.kg)
       }
-      return kg * Double(entry.reps)
+      return kg * Double(entry.totalReps)
     }
   }
 
@@ -88,7 +88,7 @@ extension Session {
       return block.work.reduce(total) { $0 + resistance.volume($1, bodyweight: bodyweight) }
     }
   }
-  var totalReps: Int { working.reduce(0) { $0 + $1.reps } }
+  var totalReps: Int { working.reduce(0) { $0 + $1.totalReps } }
   var muscles: Set<String> {
     Set(
       blocks.filter { !$0.work.isEmpty }.flatMap {
@@ -270,7 +270,7 @@ struct DiscoverRoutine: Identifiable {
         return Block(
           exercise: e,
           sets: (0..<(five ? 5 : 3)).map { _ in
-            Entry(reps: e.metric.repsRequired ? (five ? 5 : 0) : 0)
+            e.newSet(reps: e.metric.repsRequired ? (five ? 5 : 0) : 0)
           })
       }
       // A partial template can silently change the intended workout.

@@ -521,7 +521,7 @@ struct LoggedSets: View {
         cell(entry.map { display(unit.display($0.kg)) } ?? "Weight (\(unit.rawValue))")
       }
       if metric.distance { cell(entry.map { display($0.meters) } ?? "Meters") }
-      if metric.repsRequired { cell(entry.map { String($0.reps) } ?? "Reps") }
+      if metric.repsRequired { cell(entry.map { block.repLabel($0) } ?? block.repColumn) }
       if metric.timeRequired { cell(entry.map { clock($0.seconds) } ?? "Time") }
       if effort { cell(entry.map { $0.rpe.map(display) ?? "—" } ?? "RPE") }
     }.padding(.vertical, 6).frame(minHeight: entry == nil ? 26 : 34)

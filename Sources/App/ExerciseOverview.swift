@@ -186,7 +186,8 @@ struct ExerciseDetails: View {
   @ViewBuilder private func defaults(_ ex: Exercise) -> some View {
     Text("Defaults").font(.headline)
     VStack(spacing: 0) {
-      detailRow("Track", ex.resistance == .assisted ? "Assistance + Reps" : ex.metric.title)
+      let tracking = ex.resistance == .assisted ? "Assistance + Reps" : ex.metric.title
+      detailRow("Track", ex.usesPerSideReps ? tracking + " per side" : tracking)
       Divider()
       if ex.metric.weight {
         LabeledContent {
@@ -232,11 +233,13 @@ struct ExerciseDetails: View {
 }
 
 extension ExerciseMeasure {
-  fileprivate func formatted(_ raw: Double, unit: Unit) -> String {
+  fileprivate func formatted(_ raw: Double, unit: Unit, perSide: Bool = false) -> String {
     switch self {
     case .duration, .totalTime: return clock(Int(min(9_999_999_999, raw)))
     case .distance, .totalDistance: return display(raw) + " m"
-    case .reps, .totalReps: return display(raw) + (raw == 1 ? " rep" : " reps")
+    case .reps, .totalReps:
+      let reps = display(raw) + (raw == 1 ? " rep" : " reps")
+      return self == .reps && perSide ? reps + " per side" : reps
     default: return display(unit.display(raw)) + " " + unit.rawValue
     }
   }
@@ -252,7 +255,10 @@ private struct ExerciseChart: View {
   @State private var chooseRange = false
   private var current: ExerciseMeasure { metric ?? progress.measures.first ?? .reps }
   var body: some View {
-    let data = progress.series(for: range)
+    let comparePerSide = current.dependsOnRepBasis && progress.hasPerSideReps
+    let data = progress.series(for: range).filter {
+      !comparePerSide || $0.entries.contains(where: \.countsPerSide)
+    }
     let point =
       selection.flatMap { time in
         data.min { abs($0.date.timeIntervalSince(time)) < abs($1.date.timeIntervalSince(time)) }
@@ -261,8 +267,9 @@ private struct ExerciseChart: View {
       HStack {
         if let point {
           VStack(alignment: .leading, spacing: 3) {
-            Text(current.formatted(point.value(current), unit: unit)).font(
-              .headline.monospacedDigit())
+            Text(
+              current.formatted(point.value(current), unit: unit, perSide: comparePerSide)
+            ).font(.headline.monospacedDigit())
             Text(point.date.formatted(date: .abbreviated, time: .omitted)).font(.caption)
               .foregroundStyle(palette.muted)
           }
@@ -283,7 +290,8 @@ private struct ExerciseChart: View {
         Text(
           progress.results.isEmpty
             ? "Complete a working set to see your progress here."
-            : "No working sets in this period."
+            : (comparePerSide
+              ? "No per-side sets in this period." : "No working sets in this period.")
         )
         .font(.subheadline).foregroundStyle(palette.muted).multilineTextAlignment(.center)
         .frame(maxWidth: .infinity, minHeight: 100)
@@ -341,7 +349,8 @@ private struct ExerciseChart: View {
     }.chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) }
       .chartXAxis { AxisMarks(values: .automatic(desiredCount: 3)) }
       .chartXSelection(value: $selection).frame(height: 158)
-      .accessibilityLabel(current.rawValue)
+      .accessibilityLabel(
+        current == .reps && progress.hasPerSideReps ? "Most reps per side" : current.rawValue)
   }
 }
 
@@ -391,7 +400,8 @@ private struct ExerciseRecords: View {
           DisclosureGroup(isExpanded: $expanded) {
             ForEach(all.bestByReps.keys.sorted(), id: \.self) { reps in
               LabeledContent(
-                reps == 1 ? "1 rep" : "\(reps) reps",
+                ExerciseMeasure.reps.formatted(
+                  Double(reps), unit: unit, perSide: progress.hasPerSideReps),
                 value: ExerciseMeasure.heaviest.formatted(
                   all.bestByReps[reps] ?? 0, unit: unit)
               )
@@ -405,29 +415,43 @@ private struct ExerciseRecords: View {
     }.alert("Personal Records", isPresented: $help) {
       Button("OK") {}
     } message: {
-      switch progress.resistance {
-      case .assisted:
-        Text(
-          "Records count reps. Volume uses your body weight minus assistance. Add your weight in Profile → Measures to include this exercise in workout volume."
-        )
-      case .bodyweight:
-        Text("Records count reps. Volume uses your body weight from Profile → Measures.")
-      case .weighted:
-        Text(
-          "Enter only the added weight. Volume includes your body weight from Profile → Measures. Heaviest Weight tracks the added weight alone."
-        )
-      case .external:
-        Text(
-          "Records use completed working sets. Set Records shows the heaviest weight for each rep count. A one-rep max is an estimate."
-        )
+      Text(recordHelp)
+    }
+  }
+  private var recordHelp: String {
+    let perSide = progress.hasPerSideReps
+    let counting = perSide ? "10 reps per side add 20 to your total. " : ""
+    let repRecords = perSide ? "Rep records use one side. " : "Records count reps. "
+    switch progress.resistance {
+    case .assisted:
+      return counting + repRecords
+        + "Volume uses your body weight minus assistance. Add your weight in Profile → Measures to include this exercise in workout volume."
+    case .bodyweight:
+      return counting + repRecords
+        + "Volume uses your body weight from Profile → Measures."
+    case .weighted:
+      return counting
+        + "Enter only the added weight. Volume includes your body weight from Profile → Measures. Heaviest Weight tracks the added weight alone."
+    case .external:
+      if perSide {
+        let measures =
+          progress.measures.contains(.max) ? "Rep records and estimated max" : "Rep records"
+        return counting + measures + " use only sets logged per side."
       }
+      return
+        "Records use completed working sets. Set Records shows the heaviest weight for each rep count. A one-rep max is an estimate."
     }
   }
   private func recordValue(_ key: ExerciseMeasure, _ record: ExerciseProgress.Records) -> String {
     if key == .setVolume, progress.resistance == .external, let entry = record.bestVolumeSet {
-      return ExerciseMeasure.heaviest.formatted(entry.kg, unit: unit) + " × \(entry.reps)"
+      let weight = ExerciseMeasure.heaviest.formatted(entry.kg, unit: unit)
+      let suffix = entry.countsPerSide ? " per side" : (progress.hasPerSideReps ? " total" : "")
+      return weight + " × \(entry.reps)" + suffix
     }
-    return key.formatted(record.values[key] ?? 0, unit: unit)
+    if progress.hasPerSideReps && key.dependsOnRepBasis && (record.values[key] ?? 0) <= 0 {
+      return "—"
+    }
+    return key.formatted(record.values[key] ?? 0, unit: unit, perSide: progress.hasPerSideReps)
   }
 }
 

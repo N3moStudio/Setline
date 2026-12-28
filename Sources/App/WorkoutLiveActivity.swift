@@ -32,7 +32,14 @@ private struct NextSet {
       values.append(display(unit.display(entry.kg)) + " " + unit.rawValue)
     }
     if metric.repsRequired && entry.reps > 0 {
-      values.append(entry.reps == 1 ? "1 rep" : "\(entry.reps) reps")
+      let reps = entry.reps == 1 ? "1 rep" : "\(entry.reps) reps"
+      if entry.countsPerSide {
+        values.append(reps + " per side")
+      } else if exercise.usesPerSideReps {
+        values.append(reps + " total")
+      } else {
+        values.append(reps)
+      }
     }
     if metric.distance && entry.meters > 0 { values.append(display(entry.meters) + " m") }
     if metric.timeRequired && entry.seconds > 0 { values.append(clock(entry.seconds)) }
@@ -40,12 +47,13 @@ private struct NextSet {
     let prompt = entry.started != nil ? "Timer running" : "Enter set details"
     // A button from an older render must never complete changed values or
     // toggle the next set. Include the exact target and values in its key.
-    let key = [
+    let baseKey = [
       block.id.uuidString, entry.id.uuidString, metric.rawValue, unit.rawValue,
       String(index), String(entry.reps), String(entry.kg), String(entry.meters),
       String(entry.seconds), String(exercise.id.unicodeScalars.prefix(128)), entry.type.rawValue,
       entry.rpe.map { String($0) } ?? "",
     ].joined(separator: "/")
+    let key = entry.countsPerSide ? baseKey + "/per-side" : baseKey
     blockID = block.id
     entryID = entry.id
     card = .init(

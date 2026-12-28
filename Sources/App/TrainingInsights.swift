@@ -250,20 +250,24 @@ private struct InsightDetail: View {
           let record =
             rank.mostReps > 0
             ? (rank.mostReps == 1 ? "1 rep" : "\(rank.mostReps) reps")
+              + (rank.repsPerSide ? " per side" : "")
             : display(unit.display(rank.heaviest)) + " " + unit.rawValue
+          let stacked =
+            type.isAccessibilitySize || (kind != .main && rank.repsPerSide && type >= .xxLarge)
           let layout =
-            type.isAccessibilitySize
+            stacked
             ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
           layout {
             MovementLabel(exercise: rank.exercise)
-            if !type.isAccessibilitySize { Spacer() }
+            if !stacked { Spacer() }
             Text(
               kind == .main
                 ? (rank.count == 1 ? "1 workout" : "\(rank.count) workouts")
                 : record
             )
             .font(.subheadline).monospacedDigit().foregroundStyle(palette.accent)
-            .fixedSize(horizontal: true, vertical: false)
+            .multilineTextAlignment(stacked ? .leading : .trailing)
+            .fixedSize(horizontal: !stacked, vertical: true)
           }.padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading).contentShape(
             Rectangle())
         }.buttonStyle(.plain)

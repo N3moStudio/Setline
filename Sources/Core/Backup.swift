@@ -86,7 +86,8 @@ extension Journal {
           block.loggedWeightUnit == nil || block.exercise.metric.weight
         else { return false }
         for entry in block.sets {
-          guard entry.inRange, entry.repRange == nil || block.exercise.metric.repsRequired,
+          guard entry.inRange, !entry.countsPerSide || block.exercise.metric.repsRequired,
+            entry.repRange == nil || block.exercise.metric.repsRequired,
             !entry.done || entry.valid(for: block.exercise.metric)
           else { return false }
         }

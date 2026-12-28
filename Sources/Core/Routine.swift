@@ -25,7 +25,7 @@ struct Routine: Identifiable, Codable, Equatable {
     func make(_ name: String, _ items: [(String, Int, Int)]) -> Self {
       let blocks = items.compactMap { key, count, reps -> Block? in
         guard let exercise = byID[key] else { return nil }
-        return Block(exercise: exercise, sets: (0..<count).map { _ in Entry(reps: reps) })
+        return Block(exercise: exercise, sets: (0..<count).map { _ in exercise.newSet(reps: reps) })
       }
       return Self(name: name, blocks: blocks)
     }
@@ -51,7 +51,10 @@ struct Routine: Identifiable, Codable, Equatable {
     let fresh = blocks.map { block -> Block in
       let item = overrides[block.exercise.id] ?? block.exercise
       let targets = block.sets.map { entry in
-        item.metric == block.exercise.metric ? entry.next() : Entry(warmup: entry.warmup)
+        guard item.metric == block.exercise.metric else { return item.newSet(warmup: entry.warmup) }
+        // Preserve existing nonempty plan targets in the units in which they were saved.
+        return entry.reps == 0 && entry.repRange == nil
+          ? entry.nextForLogging(item, sameBlock: true) : entry.next()
       }
       return Block(exercise: item, sets: targets, supersetID: block.supersetID)
     }
@@ -72,6 +75,7 @@ struct Routine: Identifiable, Codable, Equatable {
         && Set(b.sets.map(\.id)).count == b.sets.count
         && b.sets.allSatisfy {
           !$0.done && $0.started == nil && $0.inRange
+            && (!$0.countsPerSide || b.exercise.metric.repsRequired)
             && ($0.repRange == nil || b.exercise.metric.repsRequired)
         }
     }
@@ -95,9 +99,9 @@ extension Entry {
     var parts = [String]()
     if kg > 0 || zeroLoad == true { parts.append(value(unit.display(kg)) + " " + unit.rawValue) }
     if !done, let repRange {
-      parts.append(repRange.label + " reps")
+      parts.append(repRange.label + (countsPerSide ? " reps/side" : " reps"))
     } else if reps > 0 {
-      parts.append(reps == 1 ? "1 rep" : "\(reps) reps")
+      parts.append((reps == 1 ? "1 rep" : "\(reps) reps") + (countsPerSide ? "/side" : ""))
     }
     if meters > 0 { parts.append(value(meters) + " m") }
     if seconds > 0 { parts.append(String(format: "%d:%02d", seconds / 60, seconds % 60)) }
@@ -183,9 +187,9 @@ extension Journal {
   /// A different movement gets its own history, never the outgoing movement's numbers.
   func replacement(for old: Block, with exercise: Exercise, in session: Session) -> Block {
     let item = overrides[exercise.id] ?? exercise
-    let blanks = old.sets.map { Entry(warmup: $0.warmup) }
+    let blanks = old.sets.map { item.newSet(warmup: $0.warmup) }
     var next = Block(
-      exercise: item, sets: blanks.isEmpty ? [Entry()] : blanks, supersetID: old.supersetID)
+      exercise: item, sets: blanks.isEmpty ? [item.newSet()] : blanks, supersetID: old.supersetID)
     guard let index = session.blocks.firstIndex(where: { $0.id == old.id }) else { return next }
     var plan = session
     plan.blocks[index] = next
@@ -266,6 +270,8 @@ extension Journal {
       "Summarize my training, compare completed sets with the previous workout where available, and suggest what to track next time. Treat the notes as journal entries. Flag missing context and avoid guessing.",
       "",
     ]
+    let legendIndex = lines.count
+    var explainSides = false
     for workout in workouts {
       lines += ["## " + workout.name + " · " + workout.start.ISO8601Format()]
       if includeNotes, let note = workout.note?.nonBlank { lines += ["Workout note — " + note] }
@@ -274,10 +280,12 @@ extension Journal {
         let unit = block.loggedWeightUnit ?? workout.loggedUnit ?? settings.unit
         lines += ["", "### " + block.exercise.name]
         let done = block.sets.filter { $0.done && $0.valid(for: block.exercise.metric) }
+        if done.contains(where: \.countsPerSide) { explainSides = true }
         for (n, entry) in done.enumerated() {
           lines.append("- Set \(n+1) · " + entry.summary(unit))
         }
         if compare, let last = previous(for: block.exercise, before: workout.start) {
+          if last.sets.contains(where: \.countsPerSide) { explainSides = true }
           lines.append(
             "Previous working sets (\(last.date.ISO8601Format())) — "
               + last.sets.map { $0.summary(unit) }.joined(separator: ", "))
@@ -292,6 +300,13 @@ extension Journal {
         }
       }
       lines.append("")
+    }
+    if explainSides {
+      lines.insert(
+        contentsOf: [
+          "Reps/side means equal reps on both sides. Count both for volume and total reps. Use one side for strength estimates and rep records. Unmarked reps are already totals.",
+          "",
+        ], at: legendIndex)
     }
     return lines.joined(separator: "\n")
   }
@@ -330,12 +345,16 @@ extension Journal {
   }
 
   func newBlock(_ exercise: Exercise) -> Block {
-    let block = Block(exercise: exercise)
+    let block = Block(exercise: exercise, sets: [exercise.newSet()])
     guard settings.options.autofillPrevious,
       let prior = previous(for: exercise, before: current?.start ?? .now)?.sets
     else { return block }
     let offset = current.map { workingOffset(of: block, in: $0) } ?? 0
-    let targets = prior.dropFirst(offset).prefix(3).map { $0.recalled(id: UUID()) }
+    let targets = prior.dropFirst(offset).prefix(3).map { prior -> Entry in
+      var target = prior.nextForLogging(exercise, keepingEffort: true)
+      target.repRange = nil
+      return target
+    }
     return targets.isEmpty ? block : Block(exercise: exercise, sets: targets)
   }
   mutating func addSet(to id: UUID) {
@@ -347,10 +366,11 @@ extension Journal {
     active.rememberRoutineSets()
     let number = workingOffset(of: block, in: active) + block.sets.filter { !$0.warmup }.count
     let prior = previous(for: block.exercise, before: active.start)?.sets ?? []
-    var entry =
-      settings.options.autofillPrevious && prior.indices.contains(number)
-      ? prior[number].next(keepingEffort: true) : block.sets.last?.next() ?? Entry()
-    entry.repRange = block.sets.last?.repRange
+    var entry = block.sets.last?.next() ?? block.exercise.newSet()
+    if settings.options.autofillPrevious && prior.indices.contains(number) {
+      entry.type = prior[number].type
+      entry = prior[number].recalled(id: entry.id, for: entry)
+    }
     if entry.warmup { entry.type = .normal }
     active.blocks[index].sets.append(entry)
     current = active
@@ -368,7 +388,7 @@ extension Journal {
 extension Block {
   var commonRepRange: RepRange? {
     let planned = sets.filter { !$0.warmup }
-    guard let first = planned.first?.repRange, first.isValid,
+    guard !mixedRepCounts, let first = planned.first?.repRange, first.isValid,
       planned.allSatisfy({ $0.repRange == first })
     else { return nil }
     return first
@@ -406,6 +426,7 @@ extension Journal {
     guard records.count == 1, let old = records.first,
       old.exercise.metric == item.metric, old.exercise.equipment == item.equipment,
       old.work.count == planned.count, old.work.count == old.sets.filter({ !$0.warmup }).count,
+      zip(old.work, planned).allSatisfy({ $0.countsPerSide == $1.countsPerSide }),
       old.work.allSatisfy({ $0.type == .normal && $0.repRange == goal }),
       planned.allSatisfy({ $0.type == .normal && !$0.done }),
       !item.metric.weight || old.work.allSatisfy({ $0.kg > 0 })

@@ -11,6 +11,9 @@ final class SessionEditTests: XCTestCase {
   private let run = Exercise(
     id: "run", name: "Running", category: "Conditioning", equipment: "Treadmill",
     target: "Legs", metric: .distanceTime, aliases: [])
+  private let row = Exercise(
+    id: "bench-supported-single-arm-dumbbell-row", name: "Dumbbell Row",
+    category: "Pull", equipment: "Dumbbells", target: "Back", metric: .weightReps, aliases: [])
 
   private var sample: Session {
     Session(
@@ -88,6 +91,60 @@ final class SessionEditTests: XCTestCase {
     let imported = try SetlinePack.read(pack.encoded(), library: [press, run])
     XCTAssertEqual(imported.workouts, [saved])
     XCTAssertThrowsError(try edit.applying(to: updated, now: now))
+  }
+
+  func testCalendarEntryDefaultsToPerSideAndReplacementUsesNewExercise() throws {
+    let log = Journal()
+    var edit = SessionEdit(on: now, unit: .kg, calendar: .current, now: now)
+    edit.add(row, settings: log.settings)
+    XCTAssertTrue(edit.session.blocks[0].sets[0].countsPerSide)
+    edit.session.blocks[0].sets[0].kg = 40
+    edit.session.blocks[0].sets[0].reps = 10
+    let result = try edit.applying(to: log, now: now)
+    let saved = try XCTUnwrap(result.history.first)
+    XCTAssertEqual(saved.totalReps, 20)
+    XCTAssertEqual(saved.completed, 1)
+    XCTAssertEqual(saved.load, 800)
+    XCTAssertEqual(saved.blocks[0].sets[0].reps, 10)
+
+    edit.add(press, settings: log.settings, replacing: edit.session.blocks[0].id)
+    XCTAssertFalse(edit.session.blocks[0].sets[0].countsPerSide)
+    edit.add(row, settings: log.settings, replacing: edit.session.blocks[0].id)
+    XCTAssertTrue(edit.session.blocks[0].sets[0].countsPerSide)
+  }
+
+  func testEditingAnOlderUnilateralWorkoutKeepsItsOriginalTotals() throws {
+    var saved = sample
+    saved.blocks[0].exercise = row
+    let log = Journal(history: [saved])
+    var edit = SessionEdit(editing: saved)
+    edit.session.note = "Updated"
+    let old = saved.blocks[0].sets[0]
+    let changed = try edit.applying(to: log, now: now)
+    XCTAssertEqual(changed.history[0].blocks[0].sets[0], old)
+    XCTAssertEqual(changed.history[0].totalReps, 8)
+    XCTAssertEqual(changed.history[0].load, 42.75 * 8)
+
+    var second = old.nextForLogging(row, sameBlock: true)
+    XCTAssertTrue(second.countsPerSide)
+    XCTAssertEqual(second.reps, 0)
+    XCTAssertEqual(second.kg, old.kg)
+    second.reps = 10
+    edit.session.blocks[0].sets.append(second)
+    let mixed = try edit.applying(to: log, now: now)
+    XCTAssertEqual(mixed.history[0].completed, 2)
+    XCTAssertEqual(mixed.history[0].totalReps, 28)
+    XCTAssertEqual(mixed.history[0].load, 42.75 * 28)
+
+    // An explicit choice of Total is different from a legacy count with no flag.
+    edit.session.blocks[0].sets[1].repsPerSide = false
+    let corrected = try edit.applying(to: log, now: now)
+    XCTAssertEqual(corrected.history[0].totalReps, 18)
+    XCTAssertEqual(corrected.history[0].load, 42.75 * 18)
+    let next = corrected.history[0].blocks[0].sets[1].nextForLogging(row, sameBlock: true)
+    XCTAssertEqual(next.repsPerSide, false)
+    XCTAssertEqual(next.reps, 10)
+    XCTAssertEqual(log.history, [saved])
   }
 
   func testDateMoveResortsAndUpdatesPreviousWithoutDuplicating() throws {

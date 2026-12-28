@@ -6,6 +6,7 @@ struct WorkoutRecord: Identifiable, Equatable {
   let prior: Double
   let current: Double
   let unit: Unit
+  var repsPerSide = false
   var id: String { exercise.id + "/" + measure.rawValue }
 }
 
@@ -27,17 +28,22 @@ extension Journal {
       let former = ExerciseProgress(exercise: ex, history: past, measurements: measurements)
       guard let best = former.records.first?.values else { continue }
       let unit = block.loggedWeightUnit ?? session.loggedUnit ?? settings.weightUnit(for: ex)
+      let perSide = entries.contains(where: \.countsPerSide)
       for key in former.measures {
+        if key.dependsOnRepBasis && former.hasPerSideReps != perSide { continue }
         guard let previous = best[key], previous > 0 else { continue }
         let value = key.value(
-          entries, resistance: ex.resistance, bodyweight: bodyweight(for: session))
+          perSide && key.dependsOnRepBasis ? entries.filter(\.countsPerSide) : entries,
+          resistance: ex.resistance, bodyweight: bodyweight(for: session))
         // Changes smaller than displayed precision are not visible improvements.
         guard
           (key.displayValue(value, unit: unit) * 100).rounded()
             > (key.displayValue(previous, unit: unit) * 100).rounded()
         else { continue }
         result.append(
-          WorkoutRecord(exercise: ex, measure: key, prior: previous, current: value, unit: unit))
+          WorkoutRecord(
+            exercise: ex, measure: key, prior: previous, current: value, unit: unit,
+            repsPerSide: perSide && key == .reps))
       }
     }
     return result

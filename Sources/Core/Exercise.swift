@@ -30,6 +30,11 @@ struct Exercise: Identifiable, Codable, Hashable {
   var artwork: String?
   var secondary: [String]?
   var restSeconds: Int?
+  var perSideOverride: Bool?
+
+  func newSet(reps: Int = 0, warmup: Bool = false) -> Entry {
+    Entry(reps: reps, warmup: warmup, repsPerSide: usesPerSideReps ? true : nil)
+  }
   static let muscles = [
     "Abs", "Adductors", "Back", "Biceps", "Calves", "Chest", "Forearms", "Full body", "Glutes",
     "Grip", "Hamstrings", "Lats", "Legs", "Lower back", "Neck", "Obliques", "Quads", "Shoulders",

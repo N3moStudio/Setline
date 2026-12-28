@@ -4,6 +4,8 @@
 	classes = {};
 	objectVersion = 56;
 	objects = {
+		166C744996E1CB3883771CDF /* UnilateralExercises.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Core/UnilateralExercises.swift"; sourceTree = "<group>"; };
+		FC7195636D8801B8C6093610 /* UnilateralExercises.swift in build */ = {isa = PBXBuildFile; fileRef = 166C744996E1CB3883771CDF; };
 		F2F0AE970014EA3050209FBE /* AutomaticBackup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/AutomaticBackup.swift"; sourceTree = "<group>"; };
 		3D772D35467A59475B44A577 /* AutomaticBackup.swift in build */ = {isa = PBXBuildFile; fileRef = F2F0AE970014EA3050209FBE; };
 		6D271A56851741648C4CAF42 /* HealthExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Core/HealthExport.swift"; sourceTree = "<group>"; };
@@ -43,7 +45,7 @@
 		C97FAB3A79C93EECACE755F3 /* Live Debug */ = {isa = XCBuildConfiguration; buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 23;
+				CURRENT_PROJECT_VERSION = 24;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Sources/LiveActivity/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Setline;
@@ -59,7 +61,7 @@
 		F57E2BBD48D4690A1BC89490 /* Live Release */ = {isa = XCBuildConfiguration; buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 23;
+				CURRENT_PROJECT_VERSION = 24;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Sources/LiveActivity/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Setline;
@@ -182,6 +184,7 @@
 		187FEC4D11C58723F745AF29 /* Setline.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Setline.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		4EDC8BFAFC6BD936B849F38C /* Products */ = {isa = PBXGroup; children = (187FEC4D11C58723F745AF29,31459B27C3FB0C5094629F1C,52D56F5D6FE8037A87FA93DD,); name = Products; sourceTree = "<group>"; };
 		44CB005EE2E65D9CC817B0A0 /* Root */ = {isa = PBXGroup; children = (
+				166C744996E1CB3883771CDF,
 				F2F0AE970014EA3050209FBE,
 				6D271A56851741648C4CAF42,
 				BA82EF5C27FE90F5B974CCEB,
@@ -246,6 +249,7 @@
 				4EDC8BFAFC6BD936B849F38C,
 			); sourceTree = "<group>"; };
 		CAF85B0888D78F1F83771A07 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
+				FC7195636D8801B8C6093610,
 				3D772D35467A59475B44A577,
 				54DA198E4D8E472CB1070F42,
 				A0A755699CBB9CC3E852886E,
@@ -339,7 +343,7 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
 				MARKETING_VERSION = 0.6.0;
-				CURRENT_PROJECT_VERSION = 23;
+				CURRENT_PROJECT_VERSION = 24;
 				CODE_SIGN_STYLE = Automatic;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -359,7 +363,7 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
 				MARKETING_VERSION = 0.6.0;
-				CURRENT_PROJECT_VERSION = 23;
+				CURRENT_PROJECT_VERSION = 24;
 				CODE_SIGN_STYLE = Automatic;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				GENERATE_INFOPLIST_FILE = YES;

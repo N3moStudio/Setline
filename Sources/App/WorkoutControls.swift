@@ -219,9 +219,15 @@ struct PreviousSetButton: View {
   let previous: Entry?
   @Binding var entry: Entry
   let unit: Unit
+  let showBasis: Bool
+  @State private var confirmCopy = false
   var body: some View {
     Button {
       guard let previous else { return }
+      if previous.countsPerSide != entry.countsPerSide {
+        confirmCopy = true
+        return
+      }
       entry = previous.recalled(id: entry.id, for: entry)
     } label: {
       VStack(spacing: 2) {
@@ -234,16 +240,35 @@ struct PreviousSetButton: View {
       }.font(.caption.monospacedDigit()).foregroundStyle(palette.muted).frame(
         maxWidth: .infinity, minHeight: 44)
     }.buttonStyle(.plain).disabled(previous == nil || entry.done || entry.started != nil)
-      .accessibilityLabel(previous.map { "Previous " + $0.summary(unit) } ?? "No previous set")
+      .accessibilityLabel(
+        previous.map {
+          "Previous " + $0.summary(unit) + (showBasis && !$0.countsPerSide ? " total" : "")
+        } ?? "No previous set"
+      )
+      .alert("Copy previous reps?", isPresented: $confirmCopy) {
+        if let previous {
+          Button(previous.countsPerSide ? "Copy per side" : "Copy total") {
+            var plan = entry
+            plan.repsPerSide = previous.countsPerSide
+            plan.repRange = nil
+            var copy = previous.recalled(id: entry.id, for: plan)
+            copy.repsPerSide = previous.countsPerSide
+            entry = copy
+          }
+        }
+        Button("Cancel", role: .cancel) {}
+      } message: {
+        Text("This changes how reps are counted for this set and removes its rep range.")
+      }
   }
   private func short(_ entry: Entry) -> String {
     if entry.reps > 0 && (entry.kg > 0 || entry.zeroLoad == true) {
       return display(unit.display(entry.kg)) + unit.rawValue + " × "
-        + String(entry.reps)
+        + String(entry.reps) + (entry.countsPerSide ? "/side" : (showBasis ? " total" : ""))
     }
     var value = entry
     value.type = .normal
     value.rpe = nil
-    return value.summary(unit)
+    return value.summary(unit) + (showBasis && !entry.countsPerSide ? " total" : "")
   }
 }
