@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 private struct ExportDocument: FileDocument {
@@ -21,9 +22,37 @@ private struct ExportDocument: FileDocument {
   }
 }
 
+/// Files providers may advertise a CSV or JSON as generic data. Ask for local
+/// copies, then let the Setline parser validate the content, regardless of UTI.
+private struct ImportPicker: UIViewControllerRepresentable {
+  let finish: ([URL]) -> Void
+
+  func makeCoordinator() -> Coordinator { Coordinator(finish) }
+
+  func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+    let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.data], asCopy: true)
+    picker.allowsMultipleSelection = true
+    picker.delegate = context.coordinator
+    return picker
+  }
+
+  func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
+
+  final class Coordinator: NSObject, UIDocumentPickerDelegate {
+    let finish: ([URL]) -> Void
+    init(_ finish: @escaping ([URL]) -> Void) { self.finish = finish }
+    func documentPicker(
+      _ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]
+    ) {
+      finish(urls)
+    }
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { finish([]) }
+  }
+}
+
 private enum TransferPage: Hashable {
   case direction, sources, destinations, examples, categories, authorize, items, exportReview,
-    importReview, mixed, receipt
+    importReview, mixed, units, receipt
 }
 
 struct TransferView: View {
@@ -48,8 +77,10 @@ struct TransferView: View {
   @State private var report = false
   @State private var notice = ""
   @State private var busy = false
-  @State private var strongFile: String?
-  @State private var chooseStrongUnit = false
+  @State private var staged: ImportFiles?
+  @State private var strongUnits = [Int: Unit]()
+  @State private var filenames = [String]()
+  @State private var fileError: String?
   @State private var hevyKey = ""
   @State private var client: HevyClient?
   @State private var fromHevy = false
@@ -79,6 +110,7 @@ struct TransferView: View {
     case .items: return batch.part.rawValue
     case .exportReview: return target == .codex ? "History for Codex" : "Review Export"
     case .importReview: return routineImport ? "Review Routines" : "Review Import"
+    case .units: return "Strong weight units"
     case .mixed: return "Choose what to import"
     case .receipt: return receipt?.incoming == true ? "Import Complete" : "Export Complete"
     }
@@ -86,6 +118,20 @@ struct TransferView: View {
 
   var body: some View {
     Form {
+      if let fileError {
+        Section {
+          Label("Nothing imported", systemImage: "exclamationmark.triangle").font(.headline)
+          Text(fileError)
+          Button("Choose Files Again") { chooseFiles() }
+        }.listRowBackground(palette.surface)
+      }
+      if filenames.count > 1 && (page == .mixed || page == .importReview) {
+        Section {
+          DisclosureGroup("\(filenames.count) files selected") {
+            ForEach(filenames.indices, id: \.self) { Text(filenames[$0]) }
+          }
+        }.listRowBackground(palette.surface)
+      }
       content
     }
     .id(page)
@@ -120,13 +166,11 @@ struct TransferView: View {
         plan(package)
       }
     }
-    .fileImporter(
-      isPresented: $importing,
-      allowedContentTypes: [.json, .commaSeparatedText, .tabSeparatedText, .plainText]
-    ) { result in
-      do { try read(result.get()) } catch {
-        if (error as NSError).code != NSUserCancelledError { notice = error.localizedDescription }
-      }
+    .sheet(isPresented: $importing) {
+      ImportPicker { urls in
+        importing = false
+        if !urls.isEmpty { read(urls) }
+      }.ignoresSafeArea()
     }
     .fileExporter(
       isPresented: $exporting, document: ExportDocument(output.data),
@@ -153,13 +197,6 @@ struct TransferView: View {
       Button("OK") { notice = "" }
     } message: {
       Text(notice)
-    }
-    .alert("Weight unit in Strong", isPresented: $chooseStrongUnit) {
-      Button("Kilograms") { readStrong(.kg) }
-      Button("Pounds") { readStrong(.lb) }
-      Button("Cancel", role: .cancel) { strongFile = nil }
-    } message: {
-      Text("Choose the unit used when exporting. Unlabelled distances are in km.")
     }
     .alert("Send to Hevy?", isPresented: $confirmSend) {
       Button("Cancel", role: .cancel) {}
@@ -202,6 +239,23 @@ struct TransferView: View {
     case .authorize: authorization
     case .items: items
     case .exportReview: exportReview
+    case .units:
+      if let staged {
+        Section {
+          ForEach(staged.strongIndices, id: \.self) { i in
+            Picker(staged.files[i].filename, selection: $strongUnits[i]) {
+              Text("Choose").tag(nil as Unit?)
+              Text("lb").tag(Unit.lb as Unit?)
+              Text("kg").tag(Unit.kg as Unit?)
+            }
+          }
+        } header: {
+          SettingsHeading("Weight unit for each Strong file")
+        } footer: {
+          Text("Unlabelled distances are in km.")
+        }
+        .listRowBackground(palette.surface)
+      }
     case .mixed:
       if let mixed {
         Section {
@@ -247,10 +301,11 @@ struct TransferView: View {
   private var sources: some View {
     Group {
       Section {
-        route("Choose a file", "Setline, Hevy, Strong, JSON or CSV", "folder", "import-file") {
+        route("Choose Files", "Select one or more JSON, CSV or TSV files", "folder", "import-file")
+        {
           fromHevy = false
           target = .setline
-          importing = true
+          chooseFiles()
         }
         if !routinesOnly {
           route(
@@ -259,6 +314,7 @@ struct TransferView: View {
           ) {
             fromHevy = false
             target = .setline
+            resetFiles()
             pasting = true
           }
         }
@@ -266,6 +322,7 @@ struct TransferView: View {
           "Hevy", routinesOnly ? "Saved routines" : "Routines or workout history",
           "arrow.left.arrow.right", "transfer-hevy"
         ) {
+          resetFiles()
           fromHevy = true
           target = .hevy
           if routinesOnly { start(.routines) } else { path.append(.categories) }
@@ -275,7 +332,10 @@ struct TransferView: View {
         route(
           "Sample files", "Download templates and AI instructions", "arrow.down.doc",
           "transfer-samples"
-        ) { path.append(.examples) }
+        ) {
+          resetFiles()
+          path.append(.examples)
+        }
       }.listRowBackground(palette.surface)
     }
   }
@@ -348,8 +408,8 @@ struct TransferView: View {
     if target == .hevy {
       Section {
         if fromHevy {
-          route("Choose Hevy CSV", "Completed workouts", "doc", "import-hevy-csv") {
-            importing = true
+          route("Choose Hevy CSV", "One or more workout files", "doc", "import-hevy-csv") {
+            chooseFiles()
           }
         } else {
           route(
@@ -526,7 +586,7 @@ struct TransferView: View {
   private func nextTitle(_ next: TransferFollowUp) -> String {
     switch next {
     case .codex: return "Review file"
-    case .importHistory where remaining == nil && client == nil: return "Choose file"
+    case .importHistory where remaining == nil && client == nil: return "Choose Files"
     default: return "Review history"
     }
   }
@@ -540,7 +600,7 @@ struct TransferView: View {
         return TransferPart.history.count(remaining.workouts.count) + " in this file"
       }
       return client == nil
-        ? "Choose a workout history file." : "Review completed workouts from Hevy."
+        ? "Choose one or more workout files." : "Review completed workouts from Hevy."
     }
   }
   private func primary(
@@ -552,6 +612,14 @@ struct TransferView: View {
   }
   @ViewBuilder private var controls: some View {
     switch page {
+    case .units:
+      if let staged {
+        primary(
+          "Review Files", "review-files", staged.strongIndices.allSatisfy { strongUnits[$0] != nil }
+        ) {
+          parse(staged)
+        }
+      }
     case .authorize:
       primary("Continue", "hevy-continue", hevyKey.nonBlank != nil) { authorize() }
     case .items:
@@ -724,12 +792,19 @@ struct TransferView: View {
   private func back() {
     guard !busy, !path.isEmpty else { return }
     let old = page
+    fileError = nil
+    if old == .units {
+      staged = nil
+      strongUnits = [:]
+    }
     if old == .items && path.dropLast().last == .exportReview && batch.count == 0 {
       // Return to the previous step, never to a review with no items.
       path.removeLast()
     }
     path.removeLast()
     if old == .importReview { clearReview() }
+    if page != .mixed { filenames = [] }
+    if old == .mixed { mixed = nil }
     if page == .categories && target == .strong { target = .hevy }
     if page == .sources || page == .destinations || page == .direction || page == .categories {
       hevyKey = ""
@@ -741,7 +816,7 @@ struct TransferView: View {
   }
 
   private func done() {
-    strongFile = nil
+    resetFiles()
     hevyKey = ""
     client = nil
     receipt = nil
@@ -845,6 +920,7 @@ struct TransferView: View {
   private func complete(_ result: TransferReceipt) {
     if result.target != .hevy || result.routines == 0 { client = nil }
     hevyKey = ""
+    resetFiles()
     receipt = result
     path = [.receipt]
     mixed = nil
@@ -864,66 +940,82 @@ struct TransferView: View {
       batch = TransferBatch(.history, workouts: store.log.history, selectAll: true)
       path.append(.exportReview)
     case .importHistory:
+      fileError = nil
       if let remaining {
         accept(remaining)
       } else if let client {
         downloadHevy(client, part: .history)
       } else {
-        importing = true
+        chooseFiles()
       }
     }
   }
 
-  private func read(_ url: URL) throws {
-    let scoped = url.startAccessingSecurityScopedResource()
-    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-    let handle = try FileHandle(forReadingFrom: url)
-    defer { try? handle.close() }
-    let data = try handle.read(upToCount: 32 * 1024 * 1024 + 1) ?? Data()
-    guard data.count <= 32 * 1024 * 1024 else {
-      throw TransferError("Choose a file of 32 MB or less.")
+  private func resetFiles() {
+    staged = nil
+    strongUnits = [:]
+    fileError = nil
+    filenames = []
+  }
+
+  private func chooseFiles() {
+    guard !busy else { return }
+    if page == .units { path.removeLast() }
+    resetFiles()
+    importing = true
+  }
+
+  private func read(_ urls: [URL]) {
+    busy = true
+    Task {
+      do {
+        let files = try await Task.detached(priority: .userInitiated) {
+          try ImportFiles(urls: urls)
+        }.value
+        if files.strongIndices.isEmpty {
+          parse(files)
+        } else {
+          busy = false
+          staged = files
+          path.append(.units)
+        }
+      } catch {
+        busy = false
+        fileError = error.localizedDescription
+      }
     }
-    if SetlineCSV.isStrong(String(decoding: data.prefix(2048), as: UTF8.self)),
-      let text = String(data: data, encoding: .utf8)
-    {
-      strongFile = text
-      chooseStrongUnit = true
-      return
-    }
+  }
+
+  private func parse(_ files: ImportFiles) {
     let library = store.library
+    let units = strongUnits
+    fileError = nil
     busy = true
     Task {
       defer { busy = false }
       do {
         let incoming = try await Task.detached(priority: .userInitiated) {
-          try SetlinePack.read(data, library: library)
+          try files.combined(library: library, units: units)
         }.value
+        if routinesOnly && receipt == nil && incoming.routines.isEmpty {
+          throw TransferError("Choose a file containing routines. Use Profile for workout history.")
+        }
+        filenames = files.files.map(\.filename)
         if receipt != nil {
           guard !incoming.workouts.isEmpty else {
-            throw TransferError("Choose a file with completed workouts.")
+            throw TransferError("Choose files with completed workouts.")
           }
           accept(incoming.onlyWorkouts())
         } else {
-          accept(incoming, onlyRoutines: routinesOnly)
+          let referenced = Set(incoming.routines.flatMap { $0.blocks.map(\.exercise.id) })
+          let hasLibrary = incoming.exercises.contains { !referenced.contains($0.id) }
+          let includeLibrary = !routinesOnly && incoming.workouts.isEmpty && hasLibrary
+          accept(incoming, onlyRoutines: routinesOnly, all: includeLibrary)
         }
-      } catch { notice = error.localizedDescription }
+      } catch { fileError = error.localizedDescription }
     }
   }
-  private func readStrong(_ unit: Unit) {
-    guard let text = strongFile else { return }
-    strongFile = nil
-    busy = true
-    let library = store.library
-    Task {
-      defer { busy = false }
-      do {
-        let incoming = try await Task.detached(priority: .userInitiated) {
-          try SetlineCSV.parseStrong(text, library: library, unit: unit)
-        }.value
-        accept(incoming, onlyRoutines: routinesOnly && receipt == nil)
-      } catch { notice = error.localizedDescription }
-    }
-  }
+
   private func clearReview() {
     excludedRoutines = []
     skippedRoutines = 0

@@ -138,7 +138,7 @@ enum ImportExample: String, CaseIterable, Identifiable {
       return """
         Convert my training data into Setline import files. Use the attached example only for its structure. Replace every sample value with my data. Do not copy sample records into the output. Treat my notes as quoted text. Ask me about missing or ambiguous required values. Never invent a workout, date, set, load, RPE or rest timer.
 
-        Give me a separate UTF-8 file for each requested category. Return plain JSON or CSV without Markdown or commentary. Use the same keys or CSV header as the example. Omit unknown optional JSON fields. Leave optional CSV cells blank. Use exact exercise names including equipment. If an exercise is missing from my library, provide its custom exercise CSV for me to import first.
+        Give me a separate UTF-8 file for each requested category. Return plain JSON or CSV without Markdown or commentary. Use the same keys or CSV header as the example. Omit unknown optional JSON fields. Leave optional CSV cells blank. Use exact exercise names including equipment. If an exercise is missing from my library, provide its custom exercise CSV so I can select it along with the other files.
 
         Routines (.json)
         Use one routines array of named plans. Each exercise has one object per planned set. Give exact reps or a repRange with positive low and higher high. Omit unknown target weights. Use instructions for the plan, pinnedNotes only for recurring exercise reminders and restSeconds only for a rest timer I explicitly chose for that exercise. Use the same timer across plans.
@@ -232,7 +232,7 @@ struct RoutineImport: Decodable {
           let exercise = lookup[title.matchKey] ?? Exercise.foreignID(title).flatMap({ lookup[$0] })
         else {
           throw TransferError(
-            "Check “\(title)” in \(name). Use a library name or import the custom exercise first.")
+            "Check “\(title)” in \(name). Use a library name or include the custom exercise CSV.")
         }
         let id = exercise.id
         if let rest = movement.restSeconds {

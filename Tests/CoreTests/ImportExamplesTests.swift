@@ -186,3 +186,110 @@ extension ImportExamplesTests {
     XCTAssertEqual(again.applying(to: log).history.count, 2)
   }
 }
+
+extension ImportExamplesTests {
+  private func stage(_ contents: [(String, Data)], limit: Int = ImportFiles.byteLimit) throws
+    -> ImportFiles
+  {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let urls = try contents.map { name, bytes in
+      let url = dir.appendingPathComponent(name)
+      try bytes.write(to: url)
+      return url
+    }
+    return try ImportFiles(urls: urls, limit: limit)
+  }
+
+  func testSingleLocalCopyUsesContentsNotExtension() throws {
+    let source = ImportExample.history
+    let batch = try stage([("provider.download", source.data)])
+    let result = try batch.combined(library: Self.catalog)
+    XCTAssertEqual(result.workouts.first?.name, "Upper A")
+    XCTAssertEqual(result.workouts.first?.completed, 5)
+    XCTAssertThrowsError(try ImportFiles(urls: []))
+  }
+
+  func testMixedFilesAndReimportPreserveStatsAndManualTimers() throws {
+    let files = try stage(
+      [ImportExample.progress, .routines, .history, .exercises].map { ($0.filename, $0.data) })
+    let pack = try files.combined(library: Self.catalog)
+    var log = Journal()
+    let press = try XCTUnwrap(Self.catalog.first { $0.id == "flat-barbell-bench-press" })
+    log.setRest(65, for: press)
+    let plan = try ImportPlan(pack, into: log, catalog: Self.catalog)
+    XCTAssertEqual(plan.workouts.count, 3)
+    XCTAssertEqual(plan.routines.count, 1)
+    XCTAssertEqual(plan.exercises.count, 2)
+    XCTAssertTrue(log.history.isEmpty)
+    let saved = plan.applying(to: log)
+    XCTAssertTrue(saved.validForRestore)
+    XCTAssertEqual(saved.rest(for: press), 65)
+    XCTAssertEqual(saved.previous(for: press)?.sets.last?.rpe, 8.5)
+    XCTAssertEqual(
+      saved.monthStats(
+        try HistoryDate.local("2026-03-15"), calendar: .current,
+        now: try HistoryDate.local("2026-03-16")
+      ).workouts, 3)
+    let again = try ImportPlan(
+      files.combined(library: saved.library(Self.catalog)), into: saved, catalog: Self.catalog)
+    XCTAssertEqual(again.changes, 0)
+  }
+
+  func testLibraryResolvesCustomAliasesInEitherFileOrder() throws {
+    let routine = (
+      "plan.json",
+      Data(
+        #"{"routines":[{"name":"Pull","unit":"kg","exercises":[{"name":"Paused Band Row","sets":[{"reps":10,"weight":5}]}]}]}"#
+          .utf8)
+    )
+    let library = ("library.csv", ImportExample.exercises.data)
+    for order in [[routine, library], [library, routine]] {
+      let pack = try stage(order).combined(library: Self.catalog)
+      XCTAssertEqual(pack.exercises.count, 2)
+      XCTAssertEqual(
+        pack.routines.first?.blocks.first?.exercise.name, "Single-Arm Band Row With Pause")
+    }
+  }
+
+  func testOneBadFileRejectsBatchAndNamesOffender() throws {
+    let good = ("workouts.json", ImportExample.history.data)
+    for data in [Data(), Data("bad".utf8), Data([0xff, 0xfe])] {
+      XCTAssertThrowsError(try stage([good, ("broken.csv", data)]).combined(library: Self.catalog))
+      {
+        XCTAssertTrue($0.localizedDescription.contains("broken.csv"))
+      }
+    }
+    XCTAssertThrowsError(try stage([good, ("extra.csv", Data("x".utf8))], limit: good.1.count))
+    XCTAssertThrowsError(
+      try ImportFiles(urls: [
+        FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+      ]))
+  }
+
+  func testOverlappingExportsAndConflictingVersions() throws {
+    let pack = try read(.history)
+    let file = try pack.encoded()
+    let twice = try stage([("one.json", file), ("copy.json", file)]).combined(library: Self.catalog)
+    XCTAssertEqual(twice.workouts.count, 1)
+    var other = pack
+    other.workouts[0].name = "Different"
+    XCTAssertThrowsError(
+      try stage([("one.json", file), ("edit.json", try other.encoded())]).combined(
+        library: Self.catalog))
+  }
+
+  func testSeparateStrongUnits() throws {
+    func csv(_ day: String) -> Data {
+      Data(
+        "Date,Workout Name,Exercise Name,Set Order,Weight,Reps,Distance,Seconds\n2025-01-\(day) 10:00:00,Push,Bench Press,1,100,8,0,0"
+          .utf8)
+    }
+    let batch = try stage([("kg.csv", csv("11")), ("lb.csv", csv("12"))])
+    XCTAssertEqual(batch.strongIndices, [0, 1])
+    XCTAssertThrowsError(try batch.combined(library: Self.catalog, units: [0: .kg]))
+    let result = try batch.combined(library: Self.catalog, units: [0: .kg, 1: .lb])
+    XCTAssertEqual(result.workouts.map { $0.blocks[0].sets[0].kg }, [100, Unit.lb.kilos(100)])
+  }
+}

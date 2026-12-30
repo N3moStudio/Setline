@@ -191,3 +191,133 @@ extension SetlinePack {
     return result
   }
 }
+
+/// Stage the entire selection before building a single review. No journal writes here.
+struct ImportFiles {
+  static let byteLimit = 32 * 1024 * 1024
+  let files: [TransferFile]
+
+  init(urls: [URL], limit: Int = Self.byteLimit) throws {
+    guard !urls.isEmpty else { throw TransferError("Choose at least one file.") }
+    var remaining = limit
+    var staged = [TransferFile]()
+    for url in urls {
+      let name = url.lastPathComponent
+      do {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        var data = Data()
+        while let chunk = try handle.read(upToCount: min(256 * 1024, remaining + 1)), !chunk.isEmpty
+        {
+          guard chunk.count <= remaining else {
+            throw TransferError("Choose up to 32 MB at a time.")
+          }
+          data.append(chunk)
+          remaining -= chunk.count
+        }
+        guard !data.isEmpty else { throw TransferError("This file is empty.") }
+        staged.append(TransferFile(name, data))
+      } catch {
+        throw TransferError("\(name) — \(error.localizedDescription)")
+      }
+    }
+    files = staged
+  }
+
+  var strongIndices: [Int] {
+    files.indices.filter {
+      SetlineCSV.isStrong(String(decoding: files[$0].data.prefix(2048), as: UTF8.self))
+    }
+  }
+
+  // A CSV exercise library can define aliases used in other selected files.
+  // Read it first regardless of the selection order in Files.
+  private func priority(_ index: Int) -> Int {
+    let prefix = String(decoding: files[index].data.prefix(4096), as: UTF8.self)
+      .trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{feff}")))
+    if prefix.first == "{" || prefix.first == "[" || prefix.hasPrefix("```") { return 1 }
+    let keys = Set(
+      prefix.prefix { !$0.isNewline }.split { $0 == "," || $0 == "\t" }.map { String($0).matchKey })
+    return keys.isDisjoint(with: ["date", "start", "start time", "set order"]) ? 0 : 2
+  }
+
+  func combined(library: [Exercise], units: [Int: Unit] = [:]) throws -> SetlinePack {
+    var result = SetlinePack()
+    var definitions = [String: Int]()
+    var routines = [UUID: Int]()
+    var workouts = [UUID: Int]()
+    var available = library
+    let local = Dictionary(library.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    var known = Set(local.keys)
+    let order = files.indices.map { ($0, priority($0)) }.sorted { $0.1 < $1.1 }
+    let strong = Set(strongIndices)
+    for (index, _) in order {
+      let file = files[index]
+      do {
+        let part: SetlinePack
+        if strong.contains(index) {
+          guard let unit = units[index], let text = String(data: file.data, encoding: .utf8) else {
+            throw TransferError("Select the weight unit for this UTF-8 Strong CSV.")
+          }
+          part = try SetlineCSV.parseStrong(text, library: available, unit: unit)
+          try part.validate()
+        } else {
+          part = try SetlinePack.read(file.data, library: available)
+        }
+        if files.count == 1 { return part }
+        for exercise in part.exercises {
+          if let i = definitions[exercise.id] {
+            let prior = result.exercises[i]
+            guard prior.metric == exercise.metric, prior.name.matchKey == exercise.name.matchKey
+            else {
+              throw TransferError(
+                "Conflicting definitions for \(exercise.name). Import these files separately.")
+            }
+            // History can inherit the local timer during decoding. Only two
+            // distinct incoming overrides are a conflict. ImportPlan controls
+            // whether to replace a manually configured timer.
+            let saved = local[exercise.id]?.restSeconds
+            if let rest = exercise.restSeconds, rest != saved {
+              guard
+                prior.restSeconds == nil || prior.restSeconds == saved || prior.restSeconds == rest
+              else {
+                throw TransferError(
+                  "Different rest timers for \(exercise.name). Import these files separately.")
+              }
+              result.exercises[i].restSeconds = rest
+            }
+          } else {
+            definitions[exercise.id] = result.exercises.count
+            result.exercises.append(exercise)
+            if known.insert(exercise.id).inserted { available.append(exercise) }
+          }
+        }
+        for (id, notes) in part.cues { result.cues[id] = notes.appendingTo(result.cues[id]) }
+        for routine in part.routines {
+          if let i = routines[routine.id] {
+            guard result.routines[i] == routine else {
+              throw TransferError("Two versions of \(routine.name). Choose only one.")
+            }
+          } else {
+            routines[routine.id] = result.routines.count
+            result.routines.append(routine)
+          }
+        }
+        for workout in part.workouts {
+          if let i = workouts[workout.id] {
+            guard result.workouts[i] == workout else {
+              throw TransferError("Two versions of \(workout.displayName). Choose only one.")
+            }
+          } else {
+            workouts[workout.id] = result.workouts.count
+            result.workouts.append(workout)
+          }
+        }
+      } catch {
+        throw TransferError("\(file.filename) — \(error.localizedDescription)")
+      }
+    }
+    try result.validate()
+    return result
+  }
+}

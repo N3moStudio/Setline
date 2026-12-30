@@ -18,12 +18,12 @@ The repository includes compiled exercise artwork and the library JSON. The iPho
 
 Open **Profile → Import & Export**. Choose a direction, then a source or destination. For single routines, hold a routine card and choose **Export**. Review the selected items and notes before saving.
 
-- **Import → Sample files** saves examples for routines, dated workouts, multi-session progress and custom exercises. Give the relevant example and the AI instructions to your assistant. Import its completed files with **Choose a file**. Import new custom movements before plans that reference them.
+- **Import → Sample files** saves examples for routines, dated workouts, multi-session progress and custom exercises. Give the relevant example and the AI instructions to your assistant. Use **Choose Files** to select one or more JSON, CSV or TSV files (32 MB combined). Select a custom exercise CSV alongside the plans that use it. Setline reads the library first. Review the selection and confirm once. If a file fails validation, nothing is saved.
 - Completed workouts contribute to the calendar, charts, exercise history and previous working sets on their recorded dates. Saved plans stay separate. Select **All time** to see older history.
 - After a successful routine transfer, Setline offers a separate history transfer. After history, you can review a Markdown file for Codex containing just the sessions transferred. Notes start off each time. You can choose **Done** after any step. Nothing goes to an AI service automatically.
 - For personal Hevy transfers, choose **Hevy** and use [your own Hevy Pro API key](https://developers.hevy.com/api-key) on your device. Setline keeps the key in memory for this flow. It makes direct requests to Hevy, with no background sync. Sharing a file or using a public OAuth integration is separate from this personal connection. See [Hevy authentication](https://developers.hevy.com/authentication) and [developer terms](https://developers.hevy.com/terms).
 - Hevy uploads create new items. Matching routine names and matching workout titles with the same start time are skipped. Unsupported sets or missing exercise matches can stop a batch. After a connection error, check Hevy before retrying because some items may already have been saved. Use a Setline file for a lossless transfer between devices.
-- The file picker also accepts Hevy workout exports and English Strong CSVs. Confirm the export weight unit for Strong. The Strong conversion for Hevy is experimental and only carries workout history.
+- The file picker also accepts Hevy workout exports and English Strong CSVs. Confirm the weight unit for each Strong file. The Strong conversion for Hevy is experimental and only carries workout history.
 
 ## Workout changes in 0.6.0
 
@@ -80,7 +80,7 @@ Open **Profile → Import & Export**. Choose a direction, then a source or desti
 ### Workouts logged in ChatGPT
 
 1. Open **Profile → Import & Export → Import → Paste workout history**. Tap **Copy ChatGPT Prompt**. Paste it into the conversation where you recorded your workouts and add the dates you want.
-2. Paste the JSON reply into Setline and tap **Review**. You can also use **Choose a file** for a saved JSON or CSV file. Setline reads the text locally and never requests access to your conversations.
+2. Paste the JSON reply into Setline and tap **Review**. You can also use **Choose Files** for a saved JSON or CSV file. Setline reads the text locally and never requests access to your conversations.
 3. Use the circles to select sessions in **Review Import**. Tap a workout to edit its date and time and check its sets and notes. Choosing a subset leaves unrelated library items and routines out of the import. Moving a session preserves its duration.
 4. **Show pinned notes next time** adds distinct pinned reminders to the exercise without deleting existing ones. Turn it off to keep pins in the imported history only. Workout notes stay with the session. Exercise notes stay with that exercise on that day. Set comments appear as exercise notes labeled with the set number.
 5. Tap the import button at the bottom of the review. Find the workouts under **Profile → Calendar** or in your workout history. The importer skips existing workout IDs and sessions with the same name and start time. Give same-name workouts on one date different times in the review.

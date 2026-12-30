@@ -1154,7 +1154,16 @@ final class NavigationTests: XCTestCase {
     XCTAssertFalse(app.buttons["transfer-next"].exists)
     snapshot("113-ImportSamples")
     transferControl(app, "transfer-back").tap()
-    XCTAssertTrue(transferControl(app, "import-file").isEnabled)
+    let choose = transferControl(app, "import-file")
+    XCTAssertTrue(choose.isEnabled)
+    choose.tap()
+    let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "Close"]))
+      .firstMatch
+    XCTAssertTrue(cancel.waitForExistence(timeout: 35))
+    snapshot("120-ChooseFiles")
+    cancel.tap()
+    XCTAssertTrue(choose.waitForExistence(timeout: 15))
+    XCTAssertFalse(app.buttons["apply-import"].exists)
   }
 
   @MainActor
