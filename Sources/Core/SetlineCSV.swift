@@ -152,14 +152,132 @@ enum SetlineCSV {
     return csv
   }
 
+  /// Older Strong files do not label their weight units. Ask before reading any loads.
+  static func isStrong(_ text: String) -> Bool {
+    let first = text.prefix(while: { !$0.isNewline }).lowercased()
+    return first.contains("workout name") && first.contains("exercise name")
+      && first.contains("set order")
+  }
+
+  static func parseStrong(_ text: String, library: [Exercise], unit: Unit) throws -> SetlinePack {
+    let csv = text.trimmingCharacters(in: CharacterSet(charactersIn: "\u{feff}"))
+    guard csv.utf8.count <= 32 * 1024 * 1024, isStrong(csv) else {
+      throw TransferError("Choose an English Strong workout CSV of 32 MB or less.")
+    }
+    let separator: Character = csv.prefix(while: { !$0.isNewline }).contains(";") ? ";" : ","
+    let rows = try records(csv, delimiter: separator)
+    guard let header = rows.first, rows.count > 1 else {
+      throw TransferError("The Strong file has no workouts.")
+    }
+    let keys = header.map { $0.matchKey }
+    let fields = Set(keys)
+    let required: Set<String> = [
+      "date", "workout name", "exercise name", "set order", "reps", "seconds",
+    ]
+    let optional: Set<String> = [
+      "workout", "duration", "duration sec", "notes", "workout notes", "rpe",
+    ]
+    let loads = fields.intersection(["weight", "weight kg", "weight lb", "weight lbs"])
+    let distances = fields.intersection(["distance", "distance meters", "distance km"])
+    guard fields.count == keys.count, required.isSubset(of: fields),
+      fields.isSubset(of: required.union(optional).union(loads).union(distances)),
+      loads.count == 1, let load = loads.first, distances.count == 1,
+      let distance = distances.first,
+      !(fields.contains("duration") && fields.contains("duration sec"))
+    else { throw TransferError("Check the column names in the English Strong export.") }
+    guard
+      load == "weight"
+        || (unit == .kg ? load == "weight kg" : ["weight lb", "weight lbs"].contains(load))
+    else {
+      throw TransferError("The selected weight unit does not match the Strong header.")
+    }
+    var builder = CSVBuilder(library: library)
+    var workoutIDs = [String: UUID]()
+    for (index, row) in rows.dropFirst().enumerated() {
+      do {
+        guard keys.count == row.count else { throw TransferError("Check the column count.") }
+        let source = Dictionary(uniqueKeysWithValues: zip(keys, row))
+        guard let stamp = source["date"]?.nonBlank,
+          let name = source["exercise name"]?.nonBlank,
+          let label = source["set order"]?.nonBlank
+        else { throw TransferError("Include date, exercise name and set order.") }
+        var values = ["start": stamp, "exercise": name, "unit": unit.rawValue]
+        if let identifier = source["workout"]?.nonBlank {
+          if workoutIDs[identifier] == nil { workoutIDs[identifier] = UUID() }
+          values["workout id"] = workoutIDs[identifier]?.uuidString
+        }
+        values["workout"] = source["workout name"]
+        values["workout note"] = source["workout notes"]
+        values["exercise note"] = source["notes"]
+        values["reps"] = source["reps"]
+        values["seconds"] = source["seconds"]
+        values[distance == "distance meters" ? "meters" : "distance km"] = source[distance]
+        if let effort = source["rpe"]?.nonBlank, Double(effort) != 0 { values["rpe"] = effort }
+        // Strong writes zero placeholders for non-weighted movements. Keep
+        // explicit zero load only where the matched exercise uses weights.
+        let known =
+          builder.lookup[name.matchKey] ?? Exercise.foreignID(name).flatMap { builder.lookup[$0] }
+        if let weight = source[load]?.nonBlank, Double(weight) != 0 || known?.metric.weight == true
+        {
+          values["weight"] = weight
+        }
+        switch label.uppercased() {
+        case "W": values["set type"] = "warmup"
+        case "F": values["set type"] = "failure"
+        case "D": values["set type"] = "dropset"
+        default:
+          guard let number = Int(label), number > 0 else {
+            throw TransferError("Unknown set order.")
+          }
+        }
+        if let raw = source["duration sec"]?.nonBlank ?? source["duration"]?.nonBlank {
+          let seconds = try strongSeconds(raw, numeric: fields.contains("duration sec"))
+          values["duration minutes"] = String(Double(seconds) / 60)
+        }
+        try builder.add(values, workout: true, hevy: false)
+      } catch { throw TransferError("Row \(index + 2) · " + error.localizedDescription) }
+    }
+    try builder.pack.validate()
+    return builder.pack
+  }
+
+  private static func strongSeconds(_ raw: String, numeric: Bool) throws -> Int {
+    let issue = TransferError("Check the Strong workout duration.")
+    if numeric {
+      guard let value = Int(raw), (0...9_999_999).contains(value) else { throw issue }
+      return value
+    }
+    var digits = ""
+    var seconds = 0
+    var prior = 3601
+    for c in raw.lowercased() where !c.isWhitespace {
+      if c.isNumber {
+        digits.append(c)
+        continue
+      }
+      guard let multiplier = ["h": 3600, "m": 60, "s": 1][String(c)],
+        multiplier < prior, let n = Int(digits), n <= 9_999_999 / multiplier
+      else { throw issue }
+      seconds += n * multiplier
+      digits = ""
+      prior = multiplier
+    }
+    guard digits.isEmpty, prior < 3601, seconds <= 9_999_999 else { throw issue }
+    return seconds
+  }
+
   /// A single logical record may include commas, CRLF and quoted line breaks.
   static func records(_ text: String) throws -> [[String]] {
+    let delimiter: Character = text.prefix(while: { !$0.isNewline }).contains("\t") ? "\t" : ","
+    return try records(text, delimiter: delimiter)
+  }
+
+  private static func records(_ text: String, delimiter: Character) throws -> [[String]] {
     var rows = [[String]]()
     var row = [String]()
     var field = ""
     var quoted = false
     var closed = false
-    let delimiter: Character = text.prefix(while: { !$0.isNewline }).contains("\t") ? "\t" : ","
     func finishField() {
       row.append(field)
       field = ""

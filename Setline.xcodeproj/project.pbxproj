@@ -45,12 +45,12 @@
 		C97FAB3A79C93EECACE755F3 /* Live Debug */ = {isa = XCBuildConfiguration; buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 24;
+				CURRENT_PROJECT_VERSION = 25;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Sources/LiveActivity/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Setline;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 0.6.0;
+				MARKETING_VERSION = 0.7.0;
 				PRODUCT_BUNDLE_IDENTIFIER = studio.n3mo.setline.live;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -61,12 +61,12 @@
 		F57E2BBD48D4690A1BC89490 /* Live Release */ = {isa = XCBuildConfiguration; buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 24;
+				CURRENT_PROJECT_VERSION = 25;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Sources/LiveActivity/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Setline;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 0.6.0;
+				MARKETING_VERSION = 0.7.0;
 				PRODUCT_BUNDLE_IDENTIFIER = studio.n3mo.setline.live;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -126,6 +126,14 @@
 		485ADAF03E7EB5FA6BB3EBE1 /* SetupPager.swift in build */ = {isa = PBXBuildFile; fileRef = A692898D4BC00D85278FB424; };
 		B44C4E6EEC2744A126EA15D7 /* TrainingInsights.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/TrainingInsights.swift"; sourceTree = "<group>"; };
 		CD2FAF3CCCCA07C35992B28C /* TrainingInsights.swift in build */ = {isa = PBXBuildFile; fileRef = B44C4E6EEC2744A126EA15D7; };
+		5D705C64A8674F31B379750A /* TransferWorkflow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Core/TransferWorkflow.swift"; sourceTree = "<group>"; };
+		419F30CBBFF34CB1A39D9FC8 /* TransferWorkflow.swift in build */ = {isa = PBXBuildFile; fileRef = 5D705C64A8674F31B379750A; };
+		5009616BC7C4443AB7EB8020 /* ImportExamples.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Core/ImportExamples.swift"; sourceTree = "<group>"; };
+		D791766FC6514F569FD6D0AB /* ImportExamples.swift in build */ = {isa = PBXBuildFile; fileRef = 5009616BC7C4443AB7EB8020; };
+		AA45C9D3C03A4DDE813D166F /* HevyClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Core/HevyClient.swift"; sourceTree = "<group>"; };
+		A75F69046BD145618399C951 /* HevyClient.swift in build */ = {isa = PBXBuildFile; fileRef = AA45C9D3C03A4DDE813D166F; };
+		CCE79C68654F4527AC96F53B /* HevyMapping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/Core/HevyMapping.swift"; sourceTree = "<group>"; };
+		8FD05BFAFD4847D79579A62A /* HevyMapping.swift in build */ = {isa = PBXBuildFile; fileRef = CCE79C68654F4527AC96F53B; };
 		0F3E6C3738032C31008B887B /* TransferView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/TransferView.swift"; sourceTree = "<group>"; };
 		EE2E7C1A9085D0D4FA54487F /* TransferView.swift in build */ = {isa = PBXBuildFile; fileRef = 0F3E6C3738032C31008B887B; };
 		4C644756450DB82DD47CE589 /* WorkoutControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/App/WorkoutControls.swift"; sourceTree = "<group>"; };
@@ -220,6 +228,10 @@
 				A692898D4BC00D85278FB424,
 				B44C4E6EEC2744A126EA15D7,
 				0F3E6C3738032C31008B887B,
+				CCE79C68654F4527AC96F53B,
+				AA45C9D3C03A4DDE813D166F,
+				5009616BC7C4443AB7EB8020,
+				5D705C64A8674F31B379750A,
 				4C644756450DB82DD47CE589,
 				78B6125E7257F2B058C58694,
 				5116739B0B4DF29A57379DD7,
@@ -282,6 +294,10 @@
 				485ADAF03E7EB5FA6BB3EBE1,
 				CD2FAF3CCCCA07C35992B28C,
 				EE2E7C1A9085D0D4FA54487F,
+				8FD05BFAFD4847D79579A62A,
+				A75F69046BD145618399C951,
+				D791766FC6514F569FD6D0AB,
+				419F30CBBFF34CB1A39D9FC8,
 				4E5D617C39DEE899D900A183,
 				7A1154C1E9BAB32E67C2E0E4,
 				864DBDC5243C8292BBE82039,
@@ -342,8 +358,8 @@
 				PRODUCT_BUNDLE_IDENTIFIER = studio.n3mo.setline;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
-				MARKETING_VERSION = 0.6.0;
-				CURRENT_PROJECT_VERSION = 24;
+				MARKETING_VERSION = 0.7.0;
+				CURRENT_PROJECT_VERSION = 25;
 				CODE_SIGN_STYLE = Automatic;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -362,8 +378,8 @@
 				PRODUCT_BUNDLE_IDENTIFIER = studio.n3mo.setline;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
-				MARKETING_VERSION = 0.6.0;
-				CURRENT_PROJECT_VERSION = 24;
+				MARKETING_VERSION = 0.7.0;
+				CURRENT_PROJECT_VERSION = 25;
 				CODE_SIGN_STYLE = Automatic;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				GENERATE_INFOPLIST_FILE = YES;

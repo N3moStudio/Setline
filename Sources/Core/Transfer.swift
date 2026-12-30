@@ -98,10 +98,16 @@ struct SetlinePack: Codable, Equatable {
           throw TransferError(
             "That’s a full journal backup. Open Backup and Restore in Settings to restore it.")
         }
-        guard object?["workouts"] != nil, object?["format"] == nil else {
-          throw TransferError("Use Setline JSON or the workout format in Copy ChatGPT Prompt.")
+        if object?["routines"] != nil, object?["format"] == nil {
+          guard object?.count == 1 else {
+            throw TransferError("Keep routines in their own JSON file. Use the routines example.")
+          }
+          package = try RoutineImport.decode(bytes, library: library)
+        } else if object?["workouts"] != nil, object?["format"] == nil {
+          package = try ChatHistory.decode(bytes, library: library)
+        } else {
+          throw TransferError("Use Setline JSON or the routines or workout history example.")
         }
-        package = try ChatHistory.decode(bytes, library: library)
       }
       try package.validate()
       return package

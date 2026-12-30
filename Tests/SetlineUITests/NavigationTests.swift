@@ -798,6 +798,25 @@ final class NavigationTests: XCTestCase {
   }
 
   @MainActor
+  private func transferControl(
+    _ app: XCUIApplication, _ identifier: String, file: StaticString = #filePath, line: UInt = #line
+  ) -> XCUIElement {
+    let control = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    XCTAssertTrue(control.waitForExistence(timeout: 12), identifier, file: file, line: line)
+    return control
+  }
+
+  @MainActor
+  private func openProfileTransfers() -> XCUIApplication {
+    let app = launch()
+    XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 25))
+    app.tabBars.buttons["Profile"].tap()
+    transferControl(app, "profile-transfer").tap()
+    XCTAssertTrue(app.navigationBars["Import & Export"].waitForExistence(timeout: 10))
+    return app
+  }
+
+  @MainActor
   func testRoutineTransfers() {
     let app = launch()
     XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 25))
@@ -806,10 +825,26 @@ final class NavigationTests: XCTestCase {
       .firstMatch
     XCTAssertTrue(transfer.waitForExistence(timeout: 10))
     transfer.tap()
-    XCTAssertTrue(app.buttons["import-file"].firstMatch.waitForExistence(timeout: 10))
-    XCTAssertTrue(app.buttons["save-setline"].firstMatch.isEnabled)
+    transferControl(app, "transfer-import").tap()
+    XCTAssertTrue(transferControl(app, "import-file").isEnabled)
     XCTAssertFalse(app.buttons["paste-workout-history"].exists)
+    transferControl(app, "transfer-back").tap()
+    transferControl(app, "transfer-export").tap()
+    transferControl(app, "transfer-setline").tap()
+    XCTAssertFalse(transferControl(app, "review-export").isEnabled)
+    transferControl(app, "select-all").tap()
+    let review = transferControl(app, "review-export")
+    XCTAssertTrue(review.isEnabled)
+    review.tap()
+    XCTAssertTrue(transferControl(app, "save-setline").isEnabled)
+    XCTAssertFalse(app.buttons["transfer-next"].exists)
     snapshot("76-RoutineTransfer")
+    transferControl(app, "transfer-back").tap()
+    XCTAssertTrue(transferControl(app, "review-export").isEnabled)
+    transferControl(app, "transfer-back").tap()
+    XCTAssertTrue(transferControl(app, "transfer-setline").isEnabled)
+    transferControl(app, "transfer-back").tap()
+    XCTAssertTrue(transferControl(app, "transfer-export").isEnabled)
     app.navigationBars["Import & Export Routines"].buttons.firstMatch.tap()
     let title = app.buttons["edit-routine-Upper Day"].firstMatch
     XCTAssertTrue(title.waitForExistence(timeout: 10))
@@ -818,7 +853,8 @@ final class NavigationTests: XCTestCase {
     XCTAssertTrue(export.waitForExistence(timeout: 8))
     export.tap()
     XCTAssertTrue(app.navigationBars["Export Routine"].waitForExistence(timeout: 10))
-    XCTAssertTrue(app.buttons["save-setline"].firstMatch.isEnabled)
+    transferControl(app, "transfer-setline").tap()
+    XCTAssertTrue(transferControl(app, "save-setline").isEnabled)
     XCTAssertFalse(app.buttons["import-file"].exists)
     snapshot("77-ExportRoutine")
   }
@@ -1065,26 +1101,50 @@ final class NavigationTests: XCTestCase {
   }
 
   @MainActor
+  func testImportSamplesAvailableBeforeChoosingAFile() {
+    let app = openProfileTransfers()
+    transferControl(app, "transfer-import").tap()
+    transferControl(app, "transfer-samples").tap()
+    for type in ["routines", "history", "exercises", "instructions"] {
+      XCTAssertTrue(transferControl(app, "sample-" + type).isEnabled, type)
+    }
+    XCTAssertFalse(app.buttons["apply-import"].exists)
+    XCTAssertFalse(app.buttons["transfer-next"].exists)
+    snapshot("113-ImportSamples")
+    transferControl(app, "transfer-back").tap()
+    XCTAssertTrue(transferControl(app, "import-file").isEnabled)
+  }
+
+  @MainActor
+  func testHevyExportRequiresConnection() {
+    let app = openProfileTransfers()
+    transferControl(app, "transfer-export").tap()
+    transferControl(app, "transfer-hevy").tap()
+    XCTAssertFalse(transferControl(app, "transfer-history").isEnabled)
+    snapshot("114-HevyDestinations")
+    transferControl(app, "transfer-routines").tap()
+    XCTAssertTrue(app.secureTextFields["hevy-key"].firstMatch.waitForExistence(timeout: 10))
+    XCTAssertFalse(transferControl(app, "hevy-continue").isEnabled)
+    XCTAssertFalse(app.buttons["transfer-next"].exists)
+    transferControl(app, "transfer-back").tap()
+    XCTAssertTrue(transferControl(app, "transfer-routines").isEnabled)
+  }
+
+  @MainActor
   func testImportMenu() {
-    let app = launch()
-    XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 25))
-    app.tabBars.buttons["Profile"].tap()
-    let transfer = app.descendants(matching: .any).matching(identifier: "profile-transfer")
-      .firstMatch
-    XCTAssertTrue(transfer.waitForExistence(timeout: 10))
-    transfer.tap()
-    XCTAssertTrue(app.navigationBars["Import & Export"].waitForExistence(timeout: 10))
+    let app = openProfileTransfers()
     snapshot("21-Transfer")
-    app.buttons["paste-workout-history"].firstMatch.tap()
+    transferControl(app, "transfer-import").tap()
+    transferControl(app, "paste-workout-history").tap()
     let input = app.textViews.firstMatch
     XCTAssertTrue(input.waitForExistence(timeout: 10))
     snapshot("30-Paste")
     input.tap()
     input.typeText(
       """
-      Date,Workout,Exercise,Weight,Unit,Reps,Workout note,Exercise note,Pinned note
-      2025-02-04,Upper Day,Bench Press,115,lb,6,Early start,Smooth,Pause
-      2025-02-08,Lower Day,Squat,135,lb,8,Quiet gym,Felt good,Brace
+      Date,Workout,Exercise,Weight,Unit,Reps,RPE,Workout note,Exercise note,Pinned note
+      2025-02-04,Upper Day,Bench Press,115,lb,6,8.5,Early start,Smooth,Pause
+      2025-02-08,Lower Day,Squat,135,lb,8,7,Quiet gym,Felt good,Brace
       """)
     app.buttons["review-history"].firstMatch.tap()
     XCTAssertTrue(app.navigationBars["Review Import"].waitForExistence(timeout: 12))
@@ -1099,11 +1159,27 @@ final class NavigationTests: XCTestCase {
     app.buttons["save-dates"].firstMatch.tap()
     let apply = app.buttons["apply-import"].firstMatch
     XCTAssertTrue(apply.waitForExistence(timeout: 10))
+    XCTAssertFalse(app.buttons["transfer-next"].exists)
     snapshot("32-Review")
     apply.tap()
-    let ok = app.alerts.buttons["OK"].firstMatch
-    XCTAssertTrue(ok.waitForExistence(timeout: 10))
-    ok.tap()
+    let next = transferControl(app, "transfer-next")
+    snapshot("115-ImportComplete")
+    next.tap()
+    XCTAssertTrue(app.navigationBars["History for Codex"].waitForExistence(timeout: 10))
+    XCTAssertTrue(transferControl(app, "save-markdown").isEnabled)
+    let notes = app.switches["transfer-notes"].firstMatch
+    XCTAssertTrue(notes.waitForExistence(timeout: 10))
+    XCTAssertEqual(notes.value as? String, "0")
+    let rows = app.descendants(matching: .any)
+    XCTAssertTrue(
+      rows.matching(NSPredicate(format: "label CONTAINS %@", "Upper Day")).firstMatch.exists)
+    XCTAssertFalse(
+      rows.matching(NSPredicate(format: "label CONTAINS %@", "Lower Day")).firstMatch.exists)
+    XCTAssertFalse(app.buttons["transfer-next"].exists)
+    snapshot("116-SelectedHistoryForCodex")
+    transferControl(app, "transfer-back").tap()
+    transferControl(app, "transfer-done").tap()
+    XCTAssertTrue(transferControl(app, "transfer-import").isEnabled)
     app.navigationBars["Import & Export"].buttons.firstMatch.tap()
     let saved = app.descendants(matching: .any).matching(identifier: "session-Upper Day").firstMatch
     XCTAssertTrue(saved.waitForExistence(timeout: 10))
@@ -1112,6 +1188,20 @@ final class NavigationTests: XCTestCase {
     saved.tap()
     XCTAssertTrue(app.navigationBars["Upper Day"].waitForExistence(timeout: 10))
     snapshot("33-History")
+    // Use the just-imported workout in this launch, before any reload of the journal.
+    app.tabBars.buttons["Routines"].tap()
+    let start = app.buttons["start-Upper Day"].firstMatch
+    XCTAssertTrue(start.waitForExistence(timeout: 10))
+    start.tap()
+    let previous = app.buttons.matching(
+      NSPredicate(format: "label BEGINSWITH %@", "Previous 115 lb")
+    ).firstMatch
+    XCTAssertTrue(previous.waitForExistence(timeout: 12))
+    XCTAssertTrue(previous.label.contains("6 reps"))
+    assertWeight(app.textFields["set-input-lb"].firstMatch, "115")
+    XCTAssertEqual(app.textFields["set-input-reps"].firstMatch.value as? String, "6")
+    XCTAssertEqual(app.buttons["Select RPE"].firstMatch.value as? String, "8.5")
+    snapshot("117-ImportedPreviousSet")
   }
   @MainActor
   func testDifferentLoadsAndMultiplePins() {
@@ -1189,6 +1279,9 @@ final class NavigationTests: XCTestCase {
     XCTAssertTrue(stats.waitForExistence(timeout: 10))
     stats.tap()
     XCTAssertTrue(app.navigationBars["Statistics"].waitForExistence(timeout: 10))
+    // The latest imported session is within the seven-day activity strip.
+    let activeDay = app.buttons.matching(NSPredicate(format: "value == %@", "Workout")).firstMatch
+    XCTAssertTrue(activeDay.waitForExistence(timeout: 10))
     snapshot("23-Muscles")
     app.swipeUp(velocity: .slow)
     let comparison = app.descendants(matching: .any).matching(

@@ -167,7 +167,7 @@ struct ChatHistory: Decodable {
 }
 
 extension DecodingError {
-  fileprivate var contextPath: String {
+  var contextPath: String {
     let keys: [CodingKey]
     switch self {
     case .keyNotFound(let key, let context): keys = context.codingPath + [key]
