@@ -715,6 +715,11 @@ final class NavigationTests: XCTestCase {
     }
     tap("edit-routine-Upper Day")
     tap("detail-edit")
+    tap("routine-set-options")
+    tap("choose-dropset")
+    XCTAssertEqual(app.buttons["routine-set-options"].firstMatch.label, "Set 1, Drop Set")
+    tap("routine-set-options")
+    tap("choose-normal")
     tap("routine-set-target")
     let picker = app.segmentedControls["target-mode"].firstMatch
     XCTAssertTrue(picker.waitForExistence(timeout: 8))
@@ -858,6 +863,39 @@ final class NavigationTests: XCTestCase {
     XCTAssertFalse(app.buttons["import-file"].exists)
     snapshot("77-ExportRoutine")
   }
+  @MainActor
+  func testSetTypesAndHelpKeepWorkingValues() {
+    let app = launch()
+    XCTAssertTrue(app.buttons["start-workout"].waitForExistence(timeout: 25))
+    app.tabBars.buttons["Routines"].tap()
+    func tap(_ id: String) {
+      let button = app.buttons[id].firstMatch
+      XCTAssertTrue(button.waitForExistence(timeout: 15), id)
+      button.tap()
+    }
+    tap("start-Upper Day")
+    let field = app.textFields["set-input-lb"].firstMatch
+    XCTAssertTrue(field.waitForExistence(timeout: 12))
+    field.tap()
+    field.typeText("115")
+    tap("set-options")
+    XCTAssertTrue(app.staticTexts["Select Set Type"].waitForExistence(timeout: 10))
+    snapshot("118-SetTypeSheet")
+    tap("explain-failure")
+    XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 8))
+    app.alerts.firstMatch.buttons["OK"].tap()
+    for (key, label) in [
+      ("warmup", "Warm-up Set"), ("failure", "Failure Set"),
+      ("dropset", "Drop Set"), ("normal", "Normal Set"),
+    ] {
+      if key != "warmup" { tap("set-options") }
+      tap("choose-" + key)
+      let badge = app.buttons["set-options"].firstMatch
+      XCTAssertEqual(badge.label, "Set 1, " + label)
+      assertWeight(field, "115")
+    }
+  }
+
   @MainActor
   func testRoutineAndEffort() {
     let app = launch()
@@ -1426,7 +1464,7 @@ extension NavigationTests {
     insert.tap()
     let first = app.buttons["set-options"].firstMatch
     XCTAssertTrue(first.waitForExistence(timeout: 10))
-    XCTAssertEqual(first.label, "W")
+    XCTAssertEqual(first.label, "Set 1, Warm-up Set")
     let loads = app.textFields.matching(identifier: "set-input-lb")
     assertWeight(loads.firstMatch, "90")
     first.tap()
@@ -1440,7 +1478,7 @@ extension NavigationTests {
     for (index, weight) in ["90", "135", "180", "225"].enumerated() {
       assertWeight(loads.element(boundBy: index), weight)
     }
-    XCTAssertEqual(first.label, "W")
+    XCTAssertEqual(first.label, "Set 1, Warm-up Set")
     XCTAssertFalse(app.buttons["Skip"].exists)
     XCTAssertFalse(
       app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Per side")).firstMatch

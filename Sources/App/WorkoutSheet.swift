@@ -701,6 +701,163 @@ private struct SwipeSet: ViewModifier {
   }
 }
 
+extension SetType {
+  fileprivate var pickerTitle: String {
+    switch self {
+    case .warmup: "Warm-up Set"
+    case .normal: "Normal Set"
+    case .failure: "Failure Set"
+    case .dropset: "Drop Set"
+    }
+  }
+
+  fileprivate var explanation: String {
+    switch self {
+    case .warmup:
+      "A lighter set to prepare for the exercise. It stays separate from your working sets."
+    case .normal: "A working set at your planned weight and reps."
+    case .failure: "You tried another rep but couldn’t finish it. Log only the reps you completed."
+    case .dropset:
+      "Reduce the weight and continue with little or no rest. Log the lighter weight and its reps here."
+    }
+  }
+
+  fileprivate func badge(_ number: Int, text: Color, light: Bool) -> some View {
+    let color: Color =
+      switch self {
+      case .normal: text
+      case .warmup: light ? Color(red: 0.58, green: 0.34, blue: 0) : .yellow
+      case .failure: light ? Color(red: 0.76, green: 0.10, blue: 0.12) : .red
+      case .dropset: light ? Color(red: 0, green: 0.34, blue: 0.74) : .cyan
+      }
+    return Text(self == .normal ? String(number) : String(title.prefix(1)))
+      .font(.body.weight(.semibold)).foregroundStyle(color)
+  }
+}
+
+struct SetTypeButton: View {
+  @Environment(\.palette) private var palette
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.dynamicTypeSize) private var size
+  @Binding var kind: SetType
+  let number: Int
+  var completed = false
+  var planning = false
+  var beforeOpen: () -> Void = {}
+  var adjust: (() -> Void)?
+  var zeroTitle: String?
+  var toggleZero: (() -> Void)?
+  var remove: (() -> Void)?
+  @State private var presented = false
+  @State private var showingHelp = false
+  @State private var help = SetType.normal
+  @State private var afterDismiss: (() -> Void)?
+
+  var body: some View {
+    Button {
+      beforeOpen()
+      presented = true
+    } label: {
+      if size.isAccessibilitySize {
+        Text("Set \(number) · " + kind.title).foregroundStyle(palette.text).logCell(
+          filled: !completed)
+      } else {
+        kind.badge(number, text: palette.text, light: scheme == .light).logCell(filled: !completed)
+      }
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel("Set \(number), " + kind.pickerTitle)
+    .accessibilityHint("Choose a set type or view set options.")
+    .accessibilityIdentifier(planning ? "routine-set-options" : "set-options")
+    .sheet(
+      isPresented: $presented,
+      onDismiss: {
+        let action = afterDismiss
+        afterDismiss = nil
+        action?()
+      }
+    ) {
+      options
+    }
+  }
+
+  private var options: some View {
+    VStack(spacing: 0) {
+      Text("Select Set Type").font(.headline).padding(.top, 25).padding(.bottom, 15)
+        .accessibilityAddTraits(.isHeader)
+      Divider()
+      ScrollView {
+        VStack(spacing: 0) {
+          ForEach([SetType.warmup, .normal, .failure, .dropset], id: \.self) { option in
+            HStack(spacing: 0) {
+              Button {
+                kind = option
+                presented = false
+              } label: {
+                HStack(spacing: 10) {
+                  option.badge(number, text: palette.text, light: scheme == .light).frame(
+                    minWidth: 28)
+                  Text(option.pickerTitle).multilineTextAlignment(.leading)
+                  Spacer(minLength: 2)
+                }.padding(.leading, 12).frame(minHeight: 54).contentShape(Rectangle())
+              }
+              .accessibilityLabel(option.pickerTitle)
+              .accessibilityIdentifier("choose-" + option.rawValue)
+              .accessibilityAddTraits(kind == option ? .isSelected : [])
+              Button {
+                help = option
+                showingHelp = true
+              } label: {
+                Image(systemName: "questionmark.circle").foregroundStyle(palette.muted)
+                  .frame(minWidth: 52, minHeight: 54).contentShape(Rectangle())
+              }.accessibilityLabel("About " + option.pickerTitle)
+                .accessibilityIdentifier("explain-" + option.rawValue)
+            }
+            Divider().padding(.leading, 50)
+          }
+          if let remove {
+            actionRow("Remove set", icon: "xmark", color: .red, action: remove)
+          }
+        }.background(palette.surface, in: RoundedRectangle(cornerRadius: 16))
+        if let adjust {
+          actionRow(
+            "Adjust Values", icon: "slider.horizontal.3", color: palette.accent, action: adjust)
+        }
+        if let zeroTitle, let toggleZero {
+          actionRow(zeroTitle, icon: "scalemass", color: palette.accent, action: toggleZero)
+        }
+      }.contentMargins(.horizontal, 16).contentMargins(.top, 12)
+    }
+    .foregroundStyle(palette.text).background(palette.canvas)
+    .buttonStyle(.plain)
+    .presentationDragIndicator(.visible)
+    .presentationDetents(
+      size.isAccessibilitySize
+        ? [.large] : [.height(adjust == nil ? 370 : (zeroTitle == nil ? 424 : 478)), .large]
+    )
+    .alert(help.pickerTitle, isPresented: $showingHelp) {
+      Button("OK", role: .cancel) {}
+    } message: {
+      Text(help.explanation)
+    }
+  }
+
+  private func actionRow(_ title: String, icon: String, color: Color, action: @escaping () -> Void)
+    -> some View
+  {
+    Button {
+      afterDismiss = action
+      presented = false
+    } label: {
+      HStack(spacing: 10) {
+        Image(systemName: icon).frame(minWidth: 28).foregroundStyle(color)
+        Text(title)
+        Spacer()
+      }.padding(.leading, 12).frame(minHeight: 54).contentShape(Rectangle())
+    }.accessibilityLabel(Text(title))
+  }
+}
+
 private struct SetRow: View {
   @Environment(\.palette) private var palette
   @Environment(Store.self) var store
@@ -723,32 +880,14 @@ private struct SetRow: View {
       ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
       : AnyLayout(HStackLayout(spacing: 6))
     layout {
-      Menu {
-        if !entry.done && entry.started == nil {
-          Button("Adjust Values", systemImage: "slider.horizontal.3") {
-            editing.wrappedValue = false
-            adjusting = true
-          }
-        }
-        Picker("Set type", selection: $entry.type) {
-          ForEach(SetType.allCases, id: \.self) { Text($0.title).tag($0) }
-        }
-        if metric.weight && entry.kg == 0 && !entry.done {
-          Button(entry.zeroLoad == true ? "Require weight" : "Log zero weight") {
-            entry.zeroLoad = entry.zeroLoad == true ? nil : true
-          }
-        }
-        Button("Remove set", role: .destructive) {
-          remove()
-        }
-      } label: {
-        Text(
-          type.isAccessibilitySize
-            ? "Set \(number) · " + entry.type.title
-            : (entry.type == .normal ? String(number) : String(entry.type.title.prefix(1)))
-        )
-        .font(.body.weight(.medium)).foregroundStyle(palette.text).logCell(filled: !entry.done)
-      }.buttonStyle(.plain).accessibilityIdentifier("set-options")
+      SetTypeButton(
+        kind: $entry.type, number: number, completed: entry.done,
+        beforeOpen: { editing.wrappedValue = false },
+        adjust: !entry.done && entry.started == nil ? { adjusting = true } : nil,
+        zeroTitle: metric.weight && entry.kg == 0 && !entry.done
+          ? (entry.zeroLoad == true ? "Require weight" : "Log zero weight") : nil,
+        toggleZero: { entry.zeroLoad = entry.zeroLoad == true ? nil : true },
+        remove: remove)
       PreviousSetButton(
         previous: previous, entry: $entry, unit: unit,
         showBasis: exercise.usesPerSideReps || mixedCounts

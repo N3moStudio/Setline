@@ -330,7 +330,8 @@ private struct RoutineTargets: View {
         // A metric change also clears incompatible targets when the routine starts.
         let target =
           exercise.metric == block.exercise.metric ? set : exercise.newSet(warmup: set.warmup)
-        let title = "Set \(index + 1)"
+        let number = block.sets.prefix(index).filter { !$0.warmup }.count + 1
+        let title = target.type == .normal ? "Set \(number)" : target.type.title
         let summary = target.summary(unit).nonBlank ?? "No target"
         if type.isAccessibilitySize {
           VStack(alignment: .leading, spacing: 4) {
@@ -339,7 +340,7 @@ private struct RoutineTargets: View {
           }.padding(.vertical, 6)
         } else {
           row(
-            target, label: target.type == .normal ? "\(index + 1)" : target.type.title,
+            target, label: target.type == .normal ? "\(number)" : target.type.title,
             metric: exercise.metric, unit: unit
           )
           .font(.body.monospacedDigit()).frame(minHeight: 30)
@@ -595,6 +596,13 @@ private struct RoutineBlock: View {
   let replace: () -> Void
   @State private var target: Entry?
   @State private var warmUps = false
+  @State private var removed: (entry: Entry, index: Int)?
+  private func remove(_ entry: Entry) {
+    guard block.sets.count > 1, let index = block.sets.firstIndex(where: { $0.id == entry.id })
+    else { return }
+    removed = (block.sets.remove(at: index), index)
+  }
+
   var body: some View {
     let exercise = store.exercise(block.exercise)
     let unit = store.log.settings.weightUnit(for: exercise)
@@ -624,21 +632,37 @@ private struct RoutineBlock: View {
         .font(.footnote).foregroundStyle(palette.muted)
       }
       ForEach(block.sets) { entry in
-        Button {
-          target = entry
-        } label: {
-          let text = entry.summary(unit)
-          HStack {
-            Text(
-              entry.warmup
-                ? "Warm-up"
-                : "Set \(block.sets.prefix { $0.id != entry.id }.filter { !$0.warmup }.count + 1)"
-            ).foregroundStyle(palette.muted)
-            Spacer()
-            Text(text.isEmpty ? "Set target" : text)
-            Image(systemName: "chevron.right").font(.caption)
-          }.font(.subheadline)
-        }.buttonStyle(.borderless).accessibilityIdentifier("routine-set-target")
+        let number = block.sets.prefix { $0.id != entry.id }.filter { !$0.warmup }.count + 1
+        let kind = Binding<SetType>(
+          get: { block.sets.first { $0.id == entry.id }?.type ?? entry.type },
+          set: { new in
+            if let i = block.sets.firstIndex(where: { $0.id == entry.id }) {
+              block.sets[i].type = new
+            }
+          })
+        HStack {
+          SetTypeButton(
+            kind: kind, number: number, planning: true,
+            remove: block.sets.count > 1 ? { remove(entry) } : nil)
+          Button {
+            target = entry
+          } label: {
+            let text = entry.summary(unit)
+            HStack {
+              Spacer(minLength: 0)
+              Text(text.isEmpty ? "Set target" : text)
+              Image(systemName: "chevron.right").font(.caption)
+            }.font(.subheadline).frame(minHeight: 44).contentShape(Rectangle())
+          }.buttonStyle(.borderless).accessibilityIdentifier("routine-set-target")
+        }
+      }
+      if let undo = removed {
+        Button("Undo Remove Set", systemImage: "arrow.uturn.backward") {
+          if !block.sets.contains(where: { $0.id == undo.entry.id }) {
+            block.sets.insert(undo.entry, at: min(block.sets.count, undo.index))
+          }
+          removed = nil
+        }.buttonStyle(.borderless)
       }
       if WarmUpPlan.supports(exercise) {
         Button("Add Warm-up Sets", systemImage: "flame") { warmUps = true }
@@ -648,7 +672,9 @@ private struct RoutineBlock: View {
         setCountLabel(block.sets.count),
         onIncrement: {
           block.sets.append(block.sets.last?.next() ?? exercise.newSet())
-        }, onDecrement: block.sets.count > 1 ? { block.sets.removeLast() } : nil)
+        },
+        onDecrement: block.sets.count > 1 ? { if let last = block.sets.last { remove(last) } } : nil
+      )
     }.padding(.vertical, 6)
       .sheet(isPresented: $warmUps) {
         WarmUpCalculator(block: block) { sets in block.applyWarmUps(sets) }
