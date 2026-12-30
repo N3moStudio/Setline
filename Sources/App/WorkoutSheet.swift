@@ -749,8 +749,6 @@ struct SetTypeButton: View {
   var toggleZero: (() -> Void)?
   var remove: (() -> Void)?
   @State private var presented = false
-  @State private var showingHelp = false
-  @State private var help = SetType.normal
   @State private var afterDismiss: (() -> Void)?
 
   var body: some View {
@@ -777,11 +775,32 @@ struct SetTypeButton: View {
         action?()
       }
     ) {
-      options
+      SetTypeSheet(
+        kind: $kind, number: number, adjust: adjust, zeroTitle: zeroTitle, toggleZero: toggleZero,
+        remove: remove
+      ) { action in
+        afterDismiss = action
+        presented = false
+      }
     }
   }
+}
 
-  private var options: some View {
+private struct SetTypeSheet: View {
+  @Environment(\.palette) private var palette
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.dynamicTypeSize) private var size
+  @Binding var kind: SetType
+  let number: Int
+  let adjust: (() -> Void)?
+  let zeroTitle: String?
+  let toggleZero: (() -> Void)?
+  let remove: (() -> Void)?
+  let close: ((() -> Void)?) -> Void
+  @State private var help: SetType?
+  @AccessibilityFocusState private var readingHelp: Bool
+
+  var body: some View {
     VStack(spacing: 0) {
       Text("Select Set Type").font(.headline).padding(.top, 25).padding(.bottom, 15)
         .accessibilityAddTraits(.isHeader)
@@ -792,7 +811,7 @@ struct SetTypeButton: View {
             HStack(spacing: 0) {
               Button {
                 kind = option
-                presented = false
+                close(nil)
               } label: {
                 HStack(spacing: 10) {
                   option.badge(number, text: palette.text, light: scheme == .light).frame(
@@ -806,7 +825,6 @@ struct SetTypeButton: View {
               .accessibilityAddTraits(kind == option ? .isSelected : [])
               Button {
                 help = option
-                showingHelp = true
               } label: {
                 Image(systemName: "questionmark.circle").foregroundStyle(palette.muted)
                   .frame(minWidth: 52, minHeight: 54).contentShape(Rectangle())
@@ -835,10 +853,31 @@ struct SetTypeButton: View {
       size.isAccessibilitySize
         ? [.large] : [.height(adjust == nil ? 370 : (zeroTitle == nil ? 424 : 478)), .large]
     )
-    .alert(help.pickerTitle, isPresented: $showingHelp) {
-      Button("OK", role: .cancel) {}
-    } message: {
-      Text(help.explanation)
+    .accessibilityHidden(help != nil)
+    .overlay {
+      if let help {
+        ZStack {
+          Color.black.opacity(0.55).ignoresSafeArea()
+            .onTapGesture { self.help = nil }.accessibilityHidden(true)
+          VStack(spacing: 16) {
+            Text(help.pickerTitle).font(.headline).accessibilityFocused($readingHelp)
+            ViewThatFits(in: .vertical) {
+              Text(help.explanation).fixedSize(horizontal: false, vertical: true)
+              ScrollView { Text(help.explanation) }
+            }.multilineTextAlignment(.center)
+            Button {
+              self.help = nil
+            } label: {
+              Text("OK").frame(maxWidth: .infinity, minHeight: 44)
+            }.buttonStyle(.borderedProminent).tint(palette.accent)
+              .accessibilityIdentifier("dismiss-set-help")
+          }.foregroundStyle(palette.text)
+            .padding(20).frame(maxWidth: 340)
+            .background(palette.surface, in: RoundedRectangle(cornerRadius: 19))
+            .padding(20).onAppear { readingHelp = true }
+            .accessibilityAction(.escape) { self.help = nil }
+        }
+      }
     }
   }
 
@@ -846,8 +885,7 @@ struct SetTypeButton: View {
     -> some View
   {
     Button {
-      afterDismiss = action
-      presented = false
+      close(action)
     } label: {
       HStack(spacing: 10) {
         Image(systemName: icon).frame(minWidth: 28).foregroundStyle(color)

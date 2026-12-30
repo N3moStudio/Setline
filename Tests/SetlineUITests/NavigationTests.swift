@@ -882,8 +882,12 @@ final class NavigationTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["Select Set Type"].waitForExistence(timeout: 10))
     snapshot("118-SetTypeSheet")
     tap("explain-failure")
-    XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 8))
-    app.alerts.firstMatch.buttons["OK"].tap()
+    let explanation = app.staticTexts.matching(
+      NSPredicate(format: "label BEGINSWITH %@", "You tried another rep")
+    ).firstMatch
+    XCTAssertTrue(explanation.waitForExistence(timeout: 15))
+    snapshot("119-SetTypeHelp")
+    tap("dismiss-set-help")
     for (key, label) in [
       ("warmup", "Warm-up Set"), ("failure", "Failure Set"),
       ("dropset", "Drop Set"), ("normal", "Normal Set"),
